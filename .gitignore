@@ -1,0 +1,14 @@
+# Local-only candidate information and credentials
+.env
+.env.*
+!.env.example
+jobfinder.yml
+master/*.tex
+*.db
+*.db-*
+*.sqlite*
+.venv/
+__pycache__/
+.pytest_cache/
+output/*
+!output/.gitkeep
