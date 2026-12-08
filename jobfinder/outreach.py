@@ -1,0 +1,130 @@
+"""User-authored correspondence and follow-up dates. No sending or contact enrichment."""
+
+from datetime import date
+from pathlib import Path
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+from . import store
+
+router = APIRouter()
+CHANNELS = ("HR email", "LinkedIn connection", "Founder or CTO", "Follow-up")
+STATES = ("Drafted", "Sent by me", "Replied", "Closed")
+# Template arguments are explicitly supplied by the owner and remain in browser memory.
+TEMPLATES = {
+    "HR email": "Subject: {role} at {company}\n\nHi {name},\n\nI saw the {role} opening at {company}. {proof}\n\n{reason} Would this background be relevant to the team? The opening I’m referring to is {link}.\n\nThank you,\n{sender}",
+    "LinkedIn connection": "Hi {name}, I came across the {role} opening at {company}. {proof} I’d like to connect and learn more about the team.",
+    "Founder or CTO": "Hi {name},\n\n{reason} I’m interested in engineering work at {company}. {proof}\n\nAre you the right person to ask about {role}, or is there a hiring contact you recommend?\n\nThanks,\n{sender}",
+    "Follow-up": "Hi {name},\n\nFollowing up on my note about {role} at {company}. {proof} If the role is still open, I’d appreciate any guidance on the best next step.\n\nThank you,\n{sender}",
+}
+
+
+def prepare(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS outreach_log(
+      id INTEGER PRIMARY KEY, job_id INTEGER REFERENCES jobs(id), company TEXT NOT NULL,
+      role TEXT NOT NULL, channel TEXT NOT NULL, state TEXT NOT NULL, due TEXT, touched TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS outreach_events(
+      id INTEGER PRIMARY KEY, log_id INTEGER REFERENCES outreach_log(id), state TEXT NOT NULL,
+      recorded_at TEXT NOT NULL, due TEXT)""")
+
+
+class New(BaseModel):
+    job_id: int | None = None
+    company: str = Field(default="", max_length=150)
+    role: str = Field(default="", max_length=200)
+    channel: str
+
+
+class Change(BaseModel):
+    state: str
+    due: date | None = None
+
+
+def record(conn, *, job_id=None, company="", role="", channel):
+    if channel not in CHANNELS:
+        raise ValueError("Select an outreach channel.")
+    if job_id is not None:
+        job = store.get_job(conn, job_id)
+        if job is None:
+            raise ValueError("That job is not in your tracker.")
+        company, role = job["company"], job["title"]
+    if not company.strip() or not role.strip() or "@" in company + role:
+        raise ValueError("Use an employer and role. Keep contact details outside the ledger.")
+    prepare(conn)
+    stamp = store.now()
+    i = conn.execute(
+        """INSERT INTO outreach_log(job_id,company,role,channel,state,touched)
+       VALUES(?,?,?,?,?,?)""",
+        (job_id, company.strip(), role.strip(), channel, "Drafted", stamp),
+    ).lastrowid
+    conn.execute(
+        "INSERT INTO outreach_events(log_id,state,recorded_at) VALUES(?,?,?)", (i, "Drafted", stamp)
+    )
+    return i
+
+
+def update(conn, i, state, due=None):
+    prepare(conn)
+    r = conn.execute("SELECT * FROM outreach_log WHERE id=?", (i,)).fetchone()
+    if not r:
+        raise ValueError("No matching outreach entry.")
+    allowed = {
+        "Drafted": {"Drafted", "Sent by me", "Closed"},
+        "Sent by me": {"Sent by me", "Replied", "Closed"},
+        "Replied": {"Replied", "Closed"},
+        "Closed": {"Closed"},
+    }
+    if state not in allowed[r["state"]]:
+        raise ValueError("Choose a valid next stage for this entry.")
+    due = due.isoformat() if due and state not in ("Replied", "Closed") else None
+    if (state, due) == (r["state"], r["due"]):
+        return False
+    stamp = store.now()
+    conn.execute(
+        "UPDATE outreach_log SET state=?,due=?,touched=? WHERE id=?", (state, due, stamp, i)
+    )
+    conn.execute(
+        "INSERT INTO outreach_events(log_id,state,recorded_at,due) VALUES(?,?,?,?)",
+        (i, state, stamp, due),
+    )
+    return True
+
+
+def _local(request):
+    if request.headers.get("x-req-radar") != "local":
+        raise HTTPException(403, "Use the local outreach page.")
+
+
+@router.get("/outreach", response_class=HTMLResponse)
+def page():
+    return (Path(__file__).with_name("ui") / "outreach.html").read_text(encoding="utf-8")
+
+
+@router.get("/api/outreach")
+def list_outreach():
+    with store.session() as conn:
+        prepare(conn)
+        rows = conn.execute(
+            "SELECT * FROM outreach_log ORDER BY (state IN ('Replied','Closed')), (due IS NULL), due,id DESC"
+        )
+        return {"templates": TEMPLATES, "rows": [dict(r) for r in rows]}
+
+
+@router.post("/api/outreach")
+def create(payload: New, request: Request):
+    _local(request)
+    try:
+        with store.session() as conn:
+            return {"id": record(conn, **payload.model_dump())}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/api/outreach/{i}")
+def change(i: int, payload: Change, request: Request):
+    _local(request)
+    try:
+        with store.session() as conn:
+            return {"changed": update(conn, i, payload.state, payload.due)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

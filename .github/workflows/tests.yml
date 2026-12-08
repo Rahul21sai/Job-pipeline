@@ -1,0 +1,68 @@
+name: tests
+
+# The suite makes no network calls and spends nothing on APIs: an autouse
+# fixture in tests/conftest.py patches socket so any accidental real request
+# fails immediately. That is why this can run on every push without a budget or
+# a rate-limit conversation, and why it needs no secrets at all.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          # Matches local: Python 3.13.14. Quoted so YAML keeps the trailing
+          # digit as a string.
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        # requirements.txt is the single source of truth for dependencies, and
+        # pyproject.toml deliberately carries no [project] table, so there is
+        # nothing to `pip install .` here.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Lint Python
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install ruff==0.17.6
+          python -m ruff check
+
+      - name: Show environment
+        run: |
+          python --version
+          python -m pytest --version
+
+      - name: Run tests
+        run: python -m pytest tests/ -q
+
+      - name: Run application-assistant tests including a real browser fixture
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          node --test tools/apply-assist/tests/*.mjs

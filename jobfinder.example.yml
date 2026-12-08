@@ -1,0 +1,53 @@
+# Copy to jobfinder.yml and enter your own details locally.
+# author: Your Name
+# master_tex: master/resume.tex
+
+target_titles:
+  - Software Development Engineer
+  - Applied AI Engineer
+
+# Extra skills for fit scoring. Skills are read from the master resume's
+# Technical Skills table automatically; add anything not listed there.
+skills: []
+
+locations:
+  - Bengaluru
+  - Hyderabad
+  - Remote
+
+# Postings whose title contains any of these are heavily penalised.
+# ⚠ An avoid_titles: key REPLACES the default list, it does not extend it.
+# profile.load_profile does `profile.avoid_titles or DEFAULT_AVOID_TITLES`, so
+# uncommenting a short list here silently stops penalising everything missing
+# from it. This block used to ship active with six terms, which quietly dropped
+# the other thirteen.
+#
+# The full shipped default is below. Uncomment the whole block and edit it, or
+# leave it commented and get all nineteen from config.DEFAULT_AVOID_TITLES.
+#
+# avoid_titles:
+#   - sales
+#   - recruiter
+#   - manager
+#   - director
+#   - intern
+#   - principal
+#   - staff
+#   - architect
+#   - support engineer
+#   - qa analyst
+#   - data entry
+#   - test automation
+#   - sdet
+#   - test engineer
+#   - quality engineer
+#   - quality assurance
+#   - release engineer
+#   - automation engineer
+#   - automation platform
+
+# Terms the fabrication guard should stop flagging. Add here ONLY when the
+# claim is genuinely true and simply absent from the master resume — e.g. a
+# technology used at work that the one-page resume has no room for.
+# Anything listed here is a claim you must be able to defend in an interview.
+keyword_allowlist: []

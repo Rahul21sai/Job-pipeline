@@ -1,0 +1,83 @@
+%!TEX program = pdflatex
+% Synthetic candidate and work history for regression tests.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.65in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{tabularx}
+
+\definecolor{accent}{HTML}{1B4F72}
+\hypersetup{
+  colorlinks=true,
+  urlcolor=accent,
+  linkcolor=accent,
+  pdftitle={Morgan Example - Resume},
+  pdfauthor={Morgan Example}
+}
+\pagestyle{empty}
+\raggedright
+
+\newcommand{\role}[4]{\textbf{#1} \hfill \textit{#2} \\ \textit{#3} \hfill \textit{#4}}
+\newcommand{\proj}[3]{\textbf{#1} \; {\small #2} \hfill \textit{\small #3}}
+\setlist[itemize]{leftmargin=14pt, itemsep=0pt, topsep=1pt}
+
+\ifdefined\pdfgentounicode
+  \input glyphtounicode
+  \pdfgentounicode=1
+\fi
+
+\begin{document}
+
+\begin{center}
+  {\Huge \textbf{Morgan Example}} \\[5pt]
+  202-555-0142 \quad \href{mailto:morgan@example.test}{morgan@example.test} \\
+  \href{https://example.test/morgan}{example.test/morgan}
+\end{center}
+
+AI/ML engineer and full-stack developer building at the intersection of LLM tooling and production software.
+
+\section*{Education}
+\role{Example Coast Institute}{May 2021}{BS, Information Science}{}
+
+\section*{Experience}
+\role{Acme Archive Systems}{Mar 2022 -- Present}{Software Developer, Team\_Atlas}{Remote}
+\begin{itemize}
+  \item Build and ship reusable components, templates, and workflows for an online museum catalog, coordinating with support to deliver dependable release notes.
+  \item Designed and built an \textbf{schema validation tool} with a preview for collection managers, reducing manual catalog review.
+  \item Documented steps for archiving asset thumbnails and implemented retries for the metadata import queue.
+\end{itemize}
+\role{Example Regional Library}{Jun 2021 -- Feb 2022}{Data Assistant}{Remote}
+\begin{itemize}
+  \item Reviewed and scored document extraction output against a rubric for digitized neighborhood maps.
+  \item Triaged empty fields and grouped extraction failures into examples for the indexing team.
+\end{itemize}
+
+\section*{Projects}
+\proj{Shelf Survey}{Python, REST APIs}{Independent}
+\begin{itemize}
+  \item Built a public catalog client that combines acquisition and loan histories using the \texttt{DATA\_RULES.md} schema reference.
+\end{itemize}
+\proj{Map Series}{SQLite, JavaScript}{Course project}
+\begin{itemize}
+  \item Organized 48 imaginary map tiles by survey period and built a simple search interface.
+\end{itemize}
+
+\section*{Technical Skills}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+  \textbf{Languages:} & Java, Python, JavaScript \\
+  \textbf{Machine Learning:} & LLMs, PyTorch, model evaluation \\
+  \textbf{Full-Stack:} & React.js, Node.js, REST APIs \\
+  \textbf{Cloud \& Tools:} & AWS, Git, GitHub, Maven \\
+  \textbf{Databases:} & MongoDB, PostgreSQL, SQL, Vector DBs, SQLite \\
+\end{tabularx}
+
+\section*{Additional Training}
+\begin{itemize}
+  \item Certified in Testing \& Reliability by Example Skills Lab.
+\end{itemize}
+
+\end{document}

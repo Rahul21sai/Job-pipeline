@@ -1,0 +1,46 @@
+{
+  "annual_base_targets": {},
+  "records": [
+    {
+      "company": "Amazon",
+      "kind": "fortune500",
+      "edition": 2026,
+      "as_of": "2026-12-09",
+      "source_url": "https://fortune.com/ranking/fortune500/2026/"
+    },
+    {
+      "company": "Walmart",
+      "kind": "fortune500",
+      "edition": 2026,
+      "as_of": "2026-12-09",
+      "source_url": "https://fortune.com/ranking/fortune500/2026/"
+    },
+    {
+      "company": "Apple",
+      "kind": "fortune500",
+      "edition": 2026,
+      "as_of": "2026-12-09",
+      "source_url": "https://fortune.com/ranking/fortune500/2026/"
+    },
+    {
+      "company": "Alphabet",
+      "kind": "fortune500",
+      "edition": 2026,
+      "as_of": "2026-12-09",
+      "source_url": "https://fortune.com/ranking/fortune500/2026/"
+    },
+    {
+      "company": "UnitedHealth Group",
+      "kind": "fortune500",
+      "edition": 2026,
+      "as_of": "2026-12-09",
+      "source_url": "https://fortune.com/ranking/fortune500/2026/"
+    },
+    {
+      "company": "Vahan",
+      "kind": "startup",
+      "as_of": "2026-12-09",
+      "source_url": "https://www.ycombinator.com/companies/vahan"
+    }
+  ]
+}

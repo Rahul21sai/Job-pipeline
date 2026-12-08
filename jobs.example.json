@@ -1,0 +1,12 @@
+[
+  {
+    "company": "Example Archive",
+    "role": "Backend Engineer",
+    "jd_text": "Build public catalog APIs in Python. Develop SQL queries and tests. Document how the service handles indexing failures."
+  },
+  {
+    "company": "Example Research Lab",
+    "role": "Software Engineer",
+    "jd_text": "Maintain small data processing services. Collaborate on code reviews and add automated validation for recurring imports."
+  }
+]

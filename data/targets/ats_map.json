@@ -1,0 +1,1301 @@
+{
+ "verified": [
+  {
+   "ats": "greenhouse",
+   "slug": "okta",
+   "total": 333,
+   "india": 98,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/okta/jobs?content=true",
+   "company": "Okta",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "databricks",
+   "total": 887,
+   "india": 96,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/databricks/jobs?content=true",
+   "company": "Databricks",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "mongodb",
+   "total": 396,
+   "india": 77,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/mongodb/jobs?content=true",
+   "company": "MongoDB",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "zscaler",
+   "total": 380,
+   "india": 68,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/zscaler/jobs?content=true",
+   "company": "Zscaler",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "stripe",
+   "total": 702,
+   "india": 42,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs?content=true",
+   "company": "Stripe",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "nice",
+   "total": 178,
+   "india": 35,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/nice/jobs?content=true",
+   "company": "NiCE",
+   "sources": [
+    "sheets_2_daily"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "rubrik",
+   "total": 140,
+   "india": 33,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/rubrik/jobs?content=true",
+   "company": "Rubrik",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "roku",
+   "total": 251,
+   "india": 32,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/roku/jobs?content=true",
+   "company": "Roku",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "gitlab",
+   "total": 199,
+   "india": 30,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true",
+   "company": "GitLab",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "appian",
+   "total": 174,
+   "india": 30,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/appian/jobs?content=true",
+   "company": "Appian",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "kaseya",
+   "total": 85,
+   "india": 22,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/kaseya/jobs?content=true",
+   "company": "Kaseya",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "g2",
+   "total": 44,
+   "india": 21,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/g2?includeCompensation=true",
+   "company": "G2",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "fivetran",
+   "total": 192,
+   "india": 19,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/fivetran/jobs?content=true",
+   "company": "Fivetran",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "smartsheet",
+   "total": 92,
+   "india": 17,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/smartsheet/jobs?content=true",
+   "company": "Smartsheet",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "hackerrank",
+   "total": 27,
+   "india": 17,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/hackerrank/jobs?content=true",
+   "company": "HackerRank",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "zoominfo",
+   "total": 99,
+   "india": 16,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/zoominfo/jobs?content=true",
+   "company": "ZoomInfo",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "elastic",
+   "total": 384,
+   "india": 15,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/elastic/jobs?content=true",
+   "company": "Elastic",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "snowflake",
+   "total": 349,
+   "india": 14,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/snowflake?includeCompensation=true",
+   "company": "Snowflake",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based",
+    "sheets_2_daily"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "twilio",
+   "total": 138,
+   "india": 14,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/twilio/jobs?content=true",
+   "company": "Twilio",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "druva",
+   "total": 35,
+   "india": 12,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/druva/jobs?content=true",
+   "company": "Druva",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "coinbase",
+   "total": 210,
+   "india": 11,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/coinbase/jobs?content=true",
+   "company": "Coinbase",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "openai",
+   "total": 830,
+   "india": 10,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/openai?includeCompensation=true",
+   "company": "OpenAI",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "datadog",
+   "total": 449,
+   "india": 10,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/datadog/jobs?content=true",
+   "company": "Datadog",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "airbnb",
+   "total": 159,
+   "india": 8,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/airbnb/jobs?content=true",
+   "company": "Airbnb",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "flexport",
+   "total": 199,
+   "india": 7,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/flexport/jobs?content=true",
+   "company": "Flexport",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "groww",
+   "total": 7,
+   "india": 7,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/groww/jobs?content=true",
+   "company": "Groww",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "observeai",
+   "total": 14,
+   "india": 6,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/observeai/jobs?content=true",
+   "company": "Observe.AI",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "anthropic",
+   "total": 618,
+   "india": 4,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/anthropic/jobs?content=true",
+   "company": "Anthropic",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "adyen",
+   "total": 210,
+   "india": 4,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/adyen/jobs?content=true",
+   "company": "Adyen",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "notion",
+   "total": 128,
+   "india": 4,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/notion?includeCompensation=true",
+   "company": "Notion",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "mixpanel",
+   "total": 72,
+   "india": 4,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/mixpanel/jobs?content=true",
+   "company": "Mixpanel",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "turing",
+   "total": 34,
+   "india": 4,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/turing/jobs?content=true",
+   "company": "Turing",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "fastly",
+   "total": 40,
+   "india": 3,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/fastly/jobs?content=true",
+   "company": "Fastly",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "vercel",
+   "total": 88,
+   "india": 2,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/vercel/jobs?content=true",
+   "company": "Vercel",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "amplitude",
+   "total": 37,
+   "india": 2,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/amplitude/jobs?content=true",
+   "company": "Amplitude",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "cloudflare",
+   "total": 394,
+   "india": 1,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs?content=true",
+   "company": "Cloudflare",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "figma",
+   "total": 163,
+   "india": 1,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/figma/jobs?content=true",
+   "company": "Figma",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "docker",
+   "total": 58,
+   "india": 1,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/docker?includeCompensation=true",
+   "company": "Docker",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "wrike",
+   "total": 57,
+   "india": 1,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/wrike/jobs?content=true",
+   "company": "Wrike",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "confluent",
+   "total": 20,
+   "india": 1,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/confluent?includeCompensation=true",
+   "company": "Confluent",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "zapier",
+   "total": 10,
+   "india": 1,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/zapier?includeCompensation=true",
+   "company": "Zapier",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "canonical",
+   "total": 306,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/canonical/jobs?content=true",
+   "company": "Canonical",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "brex",
+   "total": 259,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/brex/jobs?content=true",
+   "company": "Brex",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "paytm",
+   "total": 174,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/paytm?mode=json",
+   "company": "Paytm",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "robinhood",
+   "total": 159,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/robinhood/jobs?content=true",
+   "company": "Robinhood",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "ramp",
+   "total": 158,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/ramp?includeCompensation=true",
+   "company": "Ramp",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "klaviyo",
+   "total": 148,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/klaviyo/jobs?content=true",
+   "company": "Klaviyo",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "cohere",
+   "total": 147,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/cohere?includeCompensation=true",
+   "company": "Cohere",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "plaid",
+   "total": 122,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/plaid?includeCompensation=true",
+   "company": "Plaid",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "intercom",
+   "total": 115,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/intercom/jobs?content=true",
+   "company": "Intercom",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "asana",
+   "total": 97,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/asana/jobs?content=true",
+   "company": "Asana",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "tcs",
+   "total": 90,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/tcs/jobs?content=true",
+   "company": "TCS",
+   "sources": [
+    "sheets_2_daily"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "spotify",
+   "total": 79,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/spotify?mode=json",
+   "company": "Spotify",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "replit",
+   "total": 75,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/replit?includeCompensation=true",
+   "company": "Replit",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "supabase",
+   "total": 56,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/supabase?includeCompensation=true",
+   "company": "Supabase",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "clickup",
+   "total": 53,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/clickup?includeCompensation=true",
+   "company": "ClickUp",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "tailscale",
+   "total": 52,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/tailscale/jobs?content=true",
+   "company": "Tailscale",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "pagerduty",
+   "total": 51,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/pagerduty/jobs?content=true",
+   "company": "PagerDuty",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "dropbox",
+   "total": 44,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/dropbox/jobs?content=true",
+   "company": "Dropbox",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "mendix",
+   "total": 44,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/mendix?mode=json",
+   "company": "Mendix",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "render",
+   "total": 40,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/render?includeCompensation=true",
+   "company": "Render",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "modal",
+   "total": 39,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/modal?includeCompensation=true",
+   "company": "Modal",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "algolia",
+   "total": 35,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/algolia/jobs?content=true",
+   "company": "Algolia",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "squarespace",
+   "total": 34,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/squarespace/jobs?content=true",
+   "company": "Squarespace",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "gemini",
+   "total": 33,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/gemini/jobs?content=true",
+   "company": "Gemini",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "linear",
+   "total": 30,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/linear?includeCompensation=true",
+   "company": "Linear",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "miro",
+   "total": 28,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/miro?includeCompensation=true",
+   "company": "Miro",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "webflow",
+   "total": 27,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/webflow/jobs?content=true",
+   "company": "Webflow",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "runpod",
+   "total": 26,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/runpod?includeCompensation=true",
+   "company": "RunPod",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "paddle",
+   "total": 22,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/paddle?includeCompensation=true",
+   "company": "Paddle",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "crisp",
+   "total": 21,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/crisp?includeCompensation=true",
+   "company": "Crisp",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "pantheon",
+   "total": 21,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/pantheon/jobs?content=true",
+   "company": "Pantheon",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "midjourney",
+   "total": 18,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/midjourney?includeCompensation=true",
+   "company": "Midjourney",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "tebra",
+   "total": 15,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/tebra/jobs?content=true",
+   "company": "Tebra",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "circleci",
+   "total": 14,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/circleci/jobs?content=true",
+   "company": "CircleCI",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "nintex",
+   "total": 14,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/nintex/jobs?content=true",
+   "company": "Nintex",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "omnisend",
+   "total": 14,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/omnisend?mode=json",
+   "company": "Omnisend",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "activecampaign",
+   "total": 12,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/activecampaign?mode=json",
+   "company": "ActiveCampaign",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "assemblyai",
+   "total": 10,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/assemblyai/jobs?content=true",
+   "company": "AssemblyAI",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "helpscout",
+   "total": 10,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/helpscout?includeCompensation=true",
+   "company": "HelpScout",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "link",
+   "total": 8,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/link/jobs?content=true",
+   "company": "Link PWC",
+   "sources": [
+    "sheets_2_daily"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "pinecone",
+   "total": 7,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/pinecone?includeCompensation=true",
+   "company": "Pinecone",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "sisense",
+   "total": 7,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/sisense?includeCompensation=true",
+   "company": "Sisense",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "aweber",
+   "total": 6,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/aweber/jobs?content=true",
+   "company": "AWeber",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "proto",
+   "total": 6,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/proto/jobs?content=true",
+   "company": "Proto.io",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "porter",
+   "total": 5,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/porter/jobs?content=true",
+   "company": "Porter",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "lookout",
+   "total": 4,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/lookout/jobs?content=true",
+   "company": "Lookout",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "netlify",
+   "total": 4,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/netlify/jobs?content=true",
+   "company": "Netlify",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "airtable",
+   "total": 3,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/airtable/jobs?content=true",
+   "company": "Airtable",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "fastspring",
+   "total": 3,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/fastspring/jobs?content=true",
+   "company": "FastSpring",
+   "sources": [
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "weaviate",
+   "total": 3,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/weaviate?includeCompensation=true",
+   "company": "Weaviate",
+   "sources": [
+    "100_better_than_maang"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "fly",
+   "total": 1,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/fly?mode=json",
+   "company": "Fly.io",
+   "sources": [
+    "100_better_than_maang",
+    "500_product_based"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "unbounce",
+   "total": 1,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/unbounce/jobs?content=true",
+   "company": "Unbounce",
+   "sources": [
+    "500_product_based"
+   ]
+  }
+ ],
+ "rejected": [
+  {
+   "ats": "greenhouse",
+   "slug": "linkedin",
+   "total": 53,
+   "india": 2,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/linkedin/jobs?content=true",
+   "company": "LinkedIn",
+   "sources": [
+    "100_better_than_maang"
+   ],
+   "rejected_because": "Greenhouse board 'linkedin' resolves to 'LI Test Company', a sandbox board - not LinkedIn. LinkedIn runs its own ATS."
+  }
+ ],
+ "unresolved": [
+  "(Ace2Three)",
+  "1mg",
+  "Accenture",
+  "Adept",
+  "AdeptAI",
+  "Adobe",
+  "ADP",
+  "Alteryx",
+  "Amazon",
+  "Apple",
+  "Appwrite",
+  "Arya.ai",
+  "Atlassian",
+  "Auth0",
+  "Auto",
+  "Autodesk",
+  "Automattic",
+  "Avaamo",
+  "Balsamiq",
+  "Barclays",
+  "Baremetrics",
+  "Basecamp",
+  "BeatO",
+  "BharatPe",
+  "BigBasket",
+  "BiofuelCircle",
+  "Bitbucket",
+  "Bloomberg",
+  "Bottomline",
+  "Broadcom",
+  "BrowserStack",
+  "BYJU'S",
+  "Canva",
+  "Capgemini",
+  "Capterra",
+  "Chargebee",
+  "Checkout.com",
+  "Cisco",
+  "Citibank",
+  "Clarizen",
+  "Classplus",
+  "ClearTax",
+  "CleverTap",
+  "Cloudera",
+  "Coda",
+  "Cohesity",
+  "CoinDCX",
+  "CoinSwitch",
+  "ConvertKit",
+  "Couchbase",
+  "Creatio",
+  "CredAvenue",
+  "Cropin",
+  "CrowdStrike",
+  "Crunchbase",
+  "Darwinbox",
+  "DeepMind",
+  "Delhivery",
+  "Deutsche Bank",
+  "DigitalOcean",
+  "DocuSign",
+  "Domo",
+  "Doubtnut",
+  "Drift",
+  "Drip",
+  "Dunzo",
+  "Ekincare",
+  "Endava",
+  "Evernote",
+  "Exotel",
+  "Expedia",
+  "Facilio",
+  "FanFight",
+  "Fantain",
+  "FarEye",
+  "Flipkart",
+  "Fortinet",
+  "Framer",
+  "Freshworks",
+  "Fyllo",
+  "GanttPRO",
+  "GetResponse",
+  "GitHub",
+  "GreytHR",
+  "Groq",
+  "Growfin",
+  "GrowthX",
+  "Gumroad",
+  "HackerEarth",
+  "HashiCorp",
+  "HealthifyMe",
+  "Hortonworks",
+  "Hotjar",
+  "HSBC",
+  "HubSpot",
+  "IBM",
+  "Icertis",
+  "Indeed",
+  "Informatica",
+  "Infosys",
+  "Innovaccer",
+  "Instamojo",
+  "Instapage",
+  "Instoried",
+  "InterviewBit",
+  "Intuit",
+  "InVision",
+  "JetSynthesys",
+  "Jivox",
+  "Kayako",
+  "Khatabook",
+  "Kissflow",
+  "LambdaTest",
+  "Leadpages",
+  "Leadsquared",
+  "LiquidPlanner",
+  "Locus.sh",
+  "LogMeIn",
+  "LSEG",
+  "Lucidchart",
+  "Lucidity",
+  "Mailchimp",
+  "MailerLite",
+  "Majesco",
+  "Mavenlink",
+  "MediBuddy",
+  "MobiKwik",
+  "MoEngage",
+  "Monday.com",
+  "Moosend",
+  "MuleSoft",
+  "NetApp",
+  "Niki.ai",
+  "NirogStreet",
+  "NowFloats",
+  "Nutanix",
+  "Nvidia",
+  "Odoo",
+  "OKCredit",
+  "Optimizely",
+  "Optum India",
+  "Oracle",
+  "OutSystems",
+  "Ozonetel",
+  "PayPal",
+  "Pegasystems",
+  "Persistent Systems",
+  "Pharmeasy",
+  "PhonePe",
+  "Phreesia",
+  "Piano.io",
+  "PitchBook",
+  "PokerBaazi",
+  "Poshn",
+  "Postman",
+  "Practo",
+  "PrepInsta",
+  "ProfitWell",
+  "ProjectManager.com",
+  "Proofhub",
+  "Pulumi",
+  "Qlik",
+  "Quizizz",
+  "Ranorex",
+  "Rapid7",
+  "Razorpay",
+  "Recurly",
+  "Retool",
+  "Rippling",
+  "Rooter",
+  "Salesforce",
+  "SAP",
+  "Scaler",
+  "Scoro",
+  "Segment",
+  "Segment.io",
+  "Semaphore",
+  "SendGrid",
+  "Sendinblue",
+  "SentinelOne",
+  "ServiceNow",
+  "Shipsy",
+  "Shopify",
+  "SigTuple",
+  "Sketch",
+  "Skill-Lync",
+  "Smallcase",
+  "Snyk",
+  "SourceBae",
+  "Sourcegraph",
+  "Splashtop",
+  "Splunk",
+  "Sprinto",
+  "Stylumia",
+  "Tableau",
+  "Talend",
+  "Talview",
+  "Teachmint",
+  "TeamGantt",
+  "TeamViewer",
+  "Teamwork",
+  "Tenable",
+  "Testbook",
+  "ThoughtSpot",
+  "TravisCI",
+  "Trello",
+  "Unacademy",
+  "Uniphore",
+  "Upstox",
+  "UST",
+  "Vahan.ai",
+  "Vedantu",
+  "Vendasta",
+  "VersionOne",
+  "Virtusa",
+  "Vistex",
+  "VMware",
+  "VOIS",
+  "VWO",
+  "Whatfix",
+  "Whimsical",
+  "Wiingy",
+  "Wingify",
+  "WinZO",
+  "Wipro",
+  "Wix",
+  "Workday",
+  "Workzone",
+  "Yellow.ai",
+  "Zendesk",
+  "Zepto",
+  "Zerodha",
+  "Zoho",
+  "Zolve",
+  "Zoom",
+  "Zupee",
+  "Zycus"
+ ]
+}

@@ -1,0 +1,396 @@
+"""Local dashboard for recording actions after the owner takes them."""
+
+from __future__ import annotations
+
+from html import escape
+from urllib.parse import urlencode, quote
+from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse, Response
+from . import store, tracker as t
+
+router = APIRouter()
+MEDIA = {
+    "csv": "text/csv; charset=utf-8",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+OPTIONS = {
+    "careers_page": "Company careers page",
+    "hiring_manager_email": "Hiring manager email",
+    "recruiter_inbound": "Recruiter contacted me",
+    "cold_apply": "Cold application",
+    "referral": "Referral",
+    "job_board": "Job board",
+    "internal": "Internal",
+    "contest": "Contest",
+    "other": "Other",
+    "linkedin": "LinkedIn",
+    "hr_email": "Email to a recruiter",
+    "linkedin_connection": "LinkedIn connection request",
+    "referral_request": "Referral request",
+}
+STYLE = """
+:root{font:16px/1.5 system-ui,sans-serif;color:#172b31;background:#f4f7f6}
+*{box-sizing:border-box}body{max-width:1140px;margin:0 auto;padding:24px 18px 64px}
+a{color:#07594f}nav,.line,.stats,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+nav a:last-child{margin-left:auto}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;margin:24px 0 8px;letter-spacing:-.04em}
+h2{font-size:1.2rem;margin:0}h3{font-size:1.04rem;margin:0 0 .5em}
+.tag{letter-spacing:.12em;text-transform:uppercase;font-size:.76rem;font-weight:700;color:#116151}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));margin:20px 0}
+.stats div,.panel{background:white;border:1px solid #cadad4;border-radius:12px;padding:14px}
+.stats strong{font-size:1.7rem;display:block}.stats span,small,.meta{color:#495b60}.meta{margin:4px 0}
+.panel{margin:12px 0}details{margin-top:8px}summary{color:#124e45;cursor:pointer;font-weight:650}
+label{display:flex;flex-direction:column;font-weight:600;gap:4px;font-size:.9rem;max-width:100%}
+form{margin:12px 0;align-items:flex-end!important}
+input,select,button,.btn{font:inherit;padding:7px 10px;border-radius:7px;border:1px solid #a5bcb2;background:white;max-width:100%;color:inherit}
+button,.btn{cursor:pointer;background:#155449;color:white;border-color:#155449;font-weight:600;text-decoration:none}
+a:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #e48c18;outline-offset:2px}
+.badge{display:inline-block;padding:2px 9px;border-radius:15px;background:#e7f1eb;color:#18543a;font-size:.83rem}
+.attn{background:#fff0da;color:#704116}.facts{overflow-wrap:anywhere}code{font-size:.85rem}
+#notice{color:#992b28;font-weight:650}.empty{padding:25px;text-align:center;color:#42535a}
+table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px;border-bottom:1px solid #dde4e0;vertical-align:top;overflow-wrap:anywhere}
+@media(max-width:580px){body{padding:12px}.stats{grid-template-columns:1fr 1fr}nav a:last-child{margin-left:0}form.line{align-items:stretch!important}label{width:100%}}
+"""
+
+
+def esc(value):
+    return escape(str(value if value is not None else ""), quote=True)
+
+
+def options(values):
+    return "".join(
+        f'<option value="{esc(v)}">{esc(OPTIONS.get(v, v.title()))}</option>' for v in values
+    )
+
+
+def input_(label, key, typ="text", extra=""):
+    return f'<label>{label}<input type="{typ}" name="{key}" {extra}></label>'
+
+
+def form(path, fields, button):
+    return (
+        f'<form class="line" data-path="{path}">{fields}'
+        f'<button type="submit">{button}</button></form>'
+    )
+
+
+def validated_link(value):
+    if value:
+        try:
+            return t.url(value)
+        except ValueError:
+            pass
+    return None
+
+
+def detail(conn, r):
+    app = r["id"]
+    endpoint = f"/api/tracker/{app}"
+    stage = r["outcome"]
+    link = validated_link(r["job_url"])
+    desc = f"<h2>{esc(r['role'])} · {esc(r['company'])}</h2>"
+    desc += f'<p class="meta">Record {app} · {esc(stage.title())}'
+    if link:
+        desc += (
+            f' · <a href="{esc(link)}" target="_blank" rel="noopener noreferrer">Open posting ↗</a>'
+        )
+    desc += "</p>"
+    if r["applied_at"] or stage != "prepared":
+        desc += (
+            f'<p class="facts">Submitted <b>{esc(r["applied_at"] or "date unavailable")}</b>'
+            f" via {esc(OPTIONS.get(r['channel'], r['channel']) or 'unknown')}. "
+            f"Confirmation reference <b>{esc(r['receipt'] or 'not recorded')}</b>.</p>"
+        )
+        if r["resume_sha256"]:
+            desc += (
+                f'<p class="facts"><a href="{endpoint}/resume">Download the submitted PDF</a>'
+                f" · {esc(r['filename'])}<br><small>SHA-256 <code>{esc(r['resume_sha256'])}</code></small></p>"
+            )
+        else:
+            desc += f'<p class="meta">No PDF snapshot saved. Version on record: {esc(r["resume_version"] or "unknown")}.</p>'
+        desc += form(
+            endpoint + "/action",
+            '<input type="hidden" name="kind" value="stage">'
+            f'<label>New stage<select name="value">{options([s for s in store.OUTCOMES if s not in ("prepared", stage)])}</select></label>',
+            "Update stage",
+        )
+        if not r["first_response_at"]:
+            desc += form(
+                endpoint + "/action",
+                '<input type="hidden" name="kind" value="reply">'
+                + input_("When did a person first reply?", "value", "datetime-local", "required"),
+                "Record reply",
+            )
+        else:
+            desc += f'<p class="meta">First reply {esc(r["first_response_at"])}</p>'
+    else:
+        desc += "<p>After you submit, record when and how you applied and which PDF you used.</p>"
+        desc += form(
+            endpoint + "/sent",
+            input_("Submitted at", "at", "datetime-local", "required")
+            + f'<label>Channel<select name="channel">{options(t.CHANNELS)}</select></label>'
+            + input_("Confirmation reference (optional)", "receipt", "text", 'maxlength="200"')
+            + input_("Posting link", "posting", "url", f'value="{esc(link or "")}"')
+            + '<label>Resume used<select name="source"><option value="prepared">Current prepared PDF</option>'
+            '<option value="upload">Choose the exact PDF</option><option value="none">No copy available</option></select></label>'
+            + input_("PDF for “Choose the exact PDF”", "pdf", "file", 'accept="application/pdf"'),
+            "Record my submission",
+        )
+    if stage not in t.CLOSED:
+        desc += "<details><summary>Log a message you already sent</summary>"
+        desc += (
+            form(
+                endpoint + "/action",
+                '<input type="hidden" name="kind" value="outreach">'
+                + f'<label>Message type<select name="value">{options(t.OUTREACH)}</select></label>'
+                + input_("Sent at", "at", "datetime-local", "required"),
+                "Record outreach",
+            )
+            + "</details>"
+        )
+    if r["applied_at"] or stage != "prepared" or t.has_outreach(conn, app):
+        if stage not in t.CLOSED:
+            desc += form(
+                endpoint + "/action",
+                '<input type="hidden" name="kind" value="schedule">'
+                + input_(
+                    "Next follow-up", "value", "date", f'required value="{esc(r["follow_up"])}"'
+                ),
+                "Save follow-up date",
+            )
+            if r["follow_up"]:
+                desc += form(
+                    endpoint + "/action",
+                    '<input type="hidden" name="kind" value="done">'
+                    + f'<label>Followed up via<select name="value">{options(t.CONTACT_CHANNELS)}</select></label>',
+                    "Log completed follow-up",
+                )
+                desc += form(
+                    endpoint + "/action",
+                    '<input type="hidden" name="kind" value="cancel">',
+                    "Cancel follow-up",
+                )
+    events = t.history(conn, app)
+    if events:
+        desc += (
+            "<details><summary>Activity history</summary><table><thead><tr><th>Recorded (UTC)</th>"
+            "<th>Action</th><th>Details</th></tr></thead><tbody>"
+        )
+        for e in events:
+            desc += f"<tr><td>{esc(e['recorded'])}</td><td>{esc(e['event'])}</td><td>{esc(e['detail'])}</td></tr>"
+        desc += "</tbody></table></details>"
+    else:
+        desc += "<small>Earlier records may have no activity history.</small>"
+    return desc
+
+
+@router.get("/tracker", response_class=HTMLResponse)
+def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = ""):
+    with t.session() as conn:
+        d = t.dashboard(conn)
+        rows = d["rows"]
+        if view == "due":
+            index = {r["id"]: r for r in rows}
+            rows = [index[k] for k in d["due"]]
+        elif view == "draft":
+            rows = [r for r in rows if r["outcome"] == "prepared" and not r["applied_at"]]
+        if q:
+            rows = [r for r in rows if q.casefold() in (r["company"] + " " + r["role"]).casefold()]
+        counts = d["counts"]
+        stats = "".join(
+            f"<div><strong>{counts[k]}</strong><span>{v}</span></div>"
+            for k, v in (
+                ("prepared", "Not sent"),
+                ("sent", "Applications sent"),
+                ("replies", "First replies"),
+                ("due", "Follow-ups due"),
+            )
+        )
+        selected = (
+            conn.execute("SELECT 1 FROM applications WHERE id=?", (id,)).fetchone() if id else False
+        )
+        if id and not selected:
+            raise HTTPException(404, "No such application.")
+        focused = (
+            '<div class="panel">' + detail(conn, t.row(conn, id)) + "</div>" if selected else ""
+        )
+        if job_id:
+            job = store.get_job(conn, job_id)
+            if job is None:
+                raise HTTPException(404, "No such job.")
+            focused += (
+                '<div class="panel"><span class="tag">Discovered posting</span>'
+                f"<h2>{esc(job['title'])} · {esc(job['company'])}</h2>"
+                + form(
+                    "/api/tracker/from-job",
+                    f'<input type="hidden" name="job_id" value="{job_id}">',
+                    "Track this job",
+                )
+                + "</div>"
+            )
+        end = max(1, (len(rows) + 29) // 30)
+        p = max(1, min(p, end))
+        items = []
+        for r in rows[(p - 1) * 30 : p * 30]:
+            ident = r["id"]
+            due = (
+                f' <span class="badge attn">Follow up {esc(r["follow_up"])}</span>'
+                if r["follow_up"]
+                else ""
+            )
+            items.append(
+                f'<article class="panel"><span class="badge">{esc(r["outcome"].title())}</span>{due}'
+                f'<h2><a href="/tracker?id={ident}#record">{esc(r["role"])} · {esc(r["company"])}</a></h2>'
+                f"<small>Record {ident} · {esc(r['applied_at'] or 'No submission date')}</small></article>"
+            )
+        pager = " ".join(
+            f'<a href="/tracker?{esc(urlencode(dict(view=view, q=q, p=n)))}">{label}</a>'
+            for n, label in ((p - 1, "Previous"), (p + 1, "Next"))
+            if 1 <= n <= end
+        )
+        manual = form(
+            "/api/tracker/add",
+            input_("Company", "company", extra="required")
+            + input_("Role", "role", extra="required")
+            + input_("Job posting link", "posting", "url", "required"),
+            "Add to tracker",
+        )
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Application tracker · Req Radar</title><style>{STYLE}</style><body>
+    <nav><a href="/">← Job dashboard</a><a href="/markets">Browse markets</a><a href="/leads">Research inbox</a><a href="/outreach">Outreach and referrals</a></nav>
+    <h1>Application tracker</h1><p>Keep a record of what you sent, the resume you used, and when to follow up.</p>
+    <div class="stats">{stats}</div><div class="actions"><a class="btn" href="/api/tracker/export.xlsx">Download Excel</a>
+    <a href="/api/tracker/export.csv">Download CSV</a><a href="/tracker?view=due">Follow-ups due</a>
+    <a href="/tracker?view=draft">Prepared only</a><a href="/tracker">All applications</a></div>
+    <div id="notice" role="alert"></div><section id="record">{focused}</section>
+    <details class="panel"><summary>Add a job from another platform</summary>{manual}</details>
+    <form class="line" action="/tracker" method="get"><input type="hidden" name="view" value="{esc(view)}">
+    <label>Find a company or role<input name="q" value="{esc(q)}"></label><button>Search</button></form>
+    <h2>{"Due follow-ups" if view == "due" else "Prepared applications" if view == "draft" else "Applications"} ({len(rows)})</h2>
+    {"".join(items) or '<p class="panel empty">No applications in this view.</p>'}
+    <div class="line">{pager}</div><small>Dates for follow-ups use this computer’s local day, {esc(d["today"])}. Recorded timestamps use UTC.</small>
+    <script>{SCRIPT}</script></body></html>"""
+
+
+SCRIPT = """
+document.addEventListener('submit', async function(event){
+ const form=event.target;
+ if (!form.dataset.path) return;
+ event.preventDefault(); const submit=form.querySelector('button'), notice=document.getElementById('notice');
+ submit.disabled=true; notice.textContent='';
+ try {
+   const data=new FormData(form);
+   if (data.has("pdf") && !data.get("pdf").size) data.delete("pdf");
+   for (const f of form.querySelectorAll('[type=datetime-local]')) {
+     if(f.value) data.set(f.name,new Date(f.value).toISOString());
+   }
+   const r=await fetch(form.dataset.path,{method:'POST',headers:{'X-Req-Radar':'tracker'},body:data});
+   const result=await r.json();
+   if(!r.ok) throw Error(typeof result.detail==='string'?result.detail:'Please check the form fields.');
+   const next='/tracker?id='+encodeURIComponent(result.id)+'#record';
+   history.replaceState(null,"",next); location.reload();
+ } catch(e) {notice.textContent=e.message;notice.scrollIntoView({block:'center'});}
+ finally{submit.disabled=false;}
+});
+"""
+
+
+def write(app, fn, header):
+    if header != "tracker":
+        raise HTTPException(403, "Use the local tracker form.")
+    try:
+        with t.session(write=True) as conn:
+            result = fn(conn)
+        return {"id": app or result}
+    except KeyError:
+        raise HTTPException(404, "No such application.") from None
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
+@router.post("/api/tracker/from-job")
+def from_job(job_id: int = Form(...), x_req_radar: str = Header("")):
+    return write(None, lambda c: t.add_discovered(c, job_id), x_req_radar)
+
+
+@router.post("/api/tracker/add")
+def add(
+    company: str = Form(...),
+    role: str = Form(...),
+    posting: str = Form(...),
+    x_req_radar: str = Header(""),
+):
+    return write(None, lambda c: t.add_external(c, company, role, posting), x_req_radar)
+
+
+@router.post("/api/tracker/{app}/sent")
+def sent(
+    app: int,
+    at: str = Form(...),
+    channel: str = Form(...),
+    receipt: str = Form(""),
+    source: str = Form("prepared"),
+    posting: str = Form(""),
+    pdf: UploadFile | None = File(None),
+    x_req_radar: str = Header(""),
+):
+    def apply(c):
+        t.record_sent(
+            c,
+            app,
+            at=at,
+            channel=channel,
+            receipt=receipt,
+            source=source,
+            posting=posting,
+            name=pdf.filename if pdf else "",
+            uploaded=pdf.file.read(t.MAX_PDF + 1) if pdf and source == "upload" else None,
+        )
+
+    return write(app, apply, x_req_radar)
+
+
+@router.post("/api/tracker/{app}/action")
+def change(
+    app: int,
+    kind: str = Form(...),
+    value: str = Form(""),
+    at: str = Form(""),
+    x_req_radar: str = Header(""),
+):
+    return write(app, lambda c: t.action(c, app, kind, value, at), x_req_radar)
+
+
+@router.get("/api/tracker/{app}/resume")
+def get_resume(app: int):
+    with t.session() as conn:
+        r = conn.execute(
+            """SELECT d.filename,f.content FROM tracker_details d
+                          JOIN tracker_files f ON f.sha=d.sha WHERE d.app=?""",
+            (app,),
+        ).fetchone()
+    if not r:
+        raise HTTPException(404, "No submitted PDF copy was saved.")
+    return Response(
+        bytes(r["content"]),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''" + quote(r["filename"], safe=""),
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/api/tracker/export.{fmt}")
+def download(fmt: str):
+    if fmt not in MEDIA:
+        raise HTTPException(404, "Unknown report.")
+    with t.session() as conn:
+        content = t.export(conn, fmt)
+    return Response(
+        content,
+        media_type=MEDIA[fmt],
+        headers={
+            "Content-Disposition": f'attachment; filename="job-tracker.{fmt}"',
+            "Cache-Control": "no-store",
+        },
+    )

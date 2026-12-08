@@ -1,0 +1,3031 @@
+[
+ {
+  "name": "(Ace2Three)",
+  "urls": [
+   "https://www.a23.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "1mg",
+  "urls": [
+   "https://www.1mg.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Accenture",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "ActiveCampaign",
+  "urls": [
+   "https://www.activecampaign.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Adept",
+  "urls": [
+   "https://www.adept.ai/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "AdeptAI",
+  "urls": [
+   "https://www.adept.ai/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Adobe",
+  "urls": [
+   "https://careers.adobe.com",
+   "https://www.adobe.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ADP",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Adyen",
+  "urls": [
+   "https://careers.adyen.com"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Airbnb",
+  "urls": [
+   "https://careers.airbnb.com"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Airtable",
+  "urls": [
+   "https://airtable.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Algolia",
+  "urls": [
+   "https://www.algolia.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Alteryx",
+  "urls": [
+   "https://www.alteryx.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Amazon",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Amplitude",
+  "urls": [
+   "https://amplitude.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Anthropic",
+  "urls": [
+   "https://www.anthropic.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Appian",
+  "urls": [
+   "https://www.appian.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Apple",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Appwrite",
+  "urls": [
+   "https://appwrite.io"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Arya.ai",
+  "urls": [
+   "https://arya.ai"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Asana",
+  "urls": [
+   "https://asana.com",
+   "https://asana.com/jobs"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "AssemblyAI",
+  "urls": [
+   "https://www.assemblyai.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Atlassian",
+  "urls": [
+   "https://www.atlassian.com",
+   "https://www.atlassian.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Auth0",
+  "urls": [
+   "https://auth0.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Auto",
+  "urls": [
+   "https://tatamotors.com/careers"
+  ],
+  "sources": [
+   "sheets_1_india_table"
+  ],
+  "india_locations": "Pune, Jamshedpur Mahindra",
+  "roles": "Tech"
+ },
+ {
+  "name": "Autodesk",
+  "urls": [
+   "https://www.autodesk.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Automattic",
+  "urls": [
+   "https://automattic.com/work-with-us"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Avaamo",
+  "urls": [
+   "https://www.avaamo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "AWeber",
+  "urls": [
+   "https://www.aweber.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Balsamiq",
+  "urls": [
+   "https://balsamiq.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Barclays",
+  "urls": [
+   "https://home.barclays"
+  ],
+  "sources": [
+   "500_product_based",
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Baremetrics",
+  "urls": [
+   "https://baremetrics.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Basecamp",
+  "urls": [
+   "https://basecamp.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "BeatO",
+  "urls": [
+   "https://www.beatoapp.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "BharatPe",
+  "urls": [
+   "https://bharatpe.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "BigBasket",
+  "urls": [
+   "https://www.bigbasket.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "BiofuelCircle",
+  "urls": [
+   "https://biofuelcircle.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Bitbucket",
+  "urls": [
+   "https://bitbucket.org"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Bloomberg",
+  "urls": [
+   "https://www.bloomberg.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Bottomline",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Brex",
+  "urls": [
+   "https://www.brex.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Broadcom",
+  "urls": [
+   "https://www.broadcom.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "BrowserStack",
+  "urls": [
+   "https://www.browserstack.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "BYJU'S",
+  "urls": [
+   "https://byjus.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Canonical",
+  "urls": [
+   "https://canonical.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Canva",
+  "urls": [
+   "https://www.canva.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Capgemini",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Capterra",
+  "urls": [
+   "https://www.capterra.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Chargebee",
+  "urls": [
+   "https://www.chargebee.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Checkout.com",
+  "urls": [
+   "https://www.checkout.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "CircleCI",
+  "urls": [
+   "https://circleci.com",
+   "https://circleci.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Cisco",
+  "urls": [
+   "https://jobs.cisco.com",
+   "https://www.cisco.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Citibank",
+  "urls": [
+   "https://www.citigroup.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Clarizen",
+  "urls": [
+   "https://www.clarizen.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Classplus",
+  "urls": [
+   "https://classplusapp.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ClearTax",
+  "urls": [
+   "https://cleartax.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "CleverTap",
+  "urls": [
+   "https://clevertap.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ClickUp",
+  "urls": [
+   "https://clickup.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Cloudera",
+  "urls": [
+   "https://www.cloudera.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Cloudflare",
+  "urls": [
+   "https://www.cloudflare.com",
+   "https://www.cloudflare.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Coda",
+  "urls": [
+   "https://coda.io"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Cohere",
+  "urls": [
+   "https://cohere.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Cohesity",
+  "urls": [
+   "https://www.cohesity.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Coinbase",
+  "urls": [
+   "https://www.coinbase.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "CoinDCX",
+  "urls": [
+   "https://coindcx.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "CoinSwitch",
+  "urls": [
+   "https://coinswitch.co"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Confluent",
+  "urls": [
+   "https://www.confluent.io",
+   "https://www.confluent.io/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ConvertKit",
+  "urls": [
+   "https://convertkit.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Couchbase",
+  "urls": [
+   "https://www.couchbase.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Creatio",
+  "urls": [
+   "https://www.creatio.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "CredAvenue",
+  "urls": [
+   "https://www.yubi.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Crisp",
+  "urls": [
+   "https://crisp.chat"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Cropin",
+  "urls": [
+   "https://www.cropin.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "CrowdStrike",
+  "urls": [
+   "https://www.crowdstrike.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Crunchbase",
+  "urls": [
+   "https://www.crunchbase.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Darwinbox",
+  "urls": [
+   "https://darwinbox.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Databricks",
+  "urls": [
+   "https://www.databricks.com",
+   "https://www.databricks.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Datadog",
+  "urls": [
+   "https://www.datadoghq.com",
+   "https://www.datadoghq.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "DeepMind",
+  "urls": [
+   "https://deepmind.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Delhivery",
+  "urls": [
+   "https://www.delhivery.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Deutsche Bank",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "DigitalOcean",
+  "urls": [
+   "https://www.digitalocean.com",
+   "https://www.digitalocean.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Docker",
+  "urls": [
+   "https://www.docker.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "DocuSign",
+  "urls": [
+   "https://careers.docusign.com",
+   "https://www.docusign.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Domo",
+  "urls": [
+   "https://www.domo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Doubtnut",
+  "urls": [
+   "https://www.doubtnut.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Drift",
+  "urls": [
+   "https://www.drift.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Drip",
+  "urls": [
+   "https://www.drip.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Dropbox",
+  "urls": [
+   "https://www.dropbox.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Druva",
+  "urls": [
+   "https://www.druva.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Dunzo",
+  "urls": [
+   "https://www.dunzo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Ekincare",
+  "urls": [
+   "https://www.ekincare.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Elastic",
+  "urls": [
+   "https://www.elastic.co",
+   "https://www.elastic.co/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Endava",
+  "urls": [
+   "https://www.endava.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Evernote",
+  "urls": [
+   "https://evernote.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Exotel",
+  "urls": [
+   "https://exotel.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Expedia",
+  "urls": [
+   "https://lifeatexpediagroup.com"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Facilio",
+  "urls": [
+   "https://facilio.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "FanFight",
+  "urls": [
+   "https://fanfight.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Fantain",
+  "urls": [
+   "https://www.fantain.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "FarEye",
+  "urls": [
+   "https://fareye.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Fastly",
+  "urls": [
+   "https://www.fastly.com",
+   "https://www.fastly.com/about/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "FastSpring",
+  "urls": [
+   "https://fastspring.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Figma",
+  "urls": [
+   "https://www.figma.com",
+   "https://www.figma.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Fivetran",
+  "urls": [
+   "https://www.fivetran.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Flexport",
+  "urls": [
+   "https://www.flexport.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Flipkart",
+  "urls": [
+   "https://www.flipkartcareers.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Fly.io",
+  "urls": [
+   "https://fly.io",
+   "https://fly.io/jobs"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Fortinet",
+  "urls": [
+   "https://www.fortinet.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Framer",
+  "urls": [
+   "https://www.framer.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Freshworks",
+  "urls": [
+   "https://www.freshworks.com",
+   "https://www.freshworks.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Fyllo",
+  "urls": [
+   "https://www.fyllo.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "G2",
+  "urls": [
+   "https://www.g2.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "GanttPRO",
+  "urls": [
+   "https://ganttpro.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Gemini",
+  "urls": [
+   "https://www.gemini.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "GetResponse",
+  "urls": [
+   "https://www.getresponse.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "GitHub",
+  "urls": [
+   "https://github.careers",
+   "https://github.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "GitLab",
+  "urls": [
+   "https://about.gitlab.com",
+   "https://about.gitlab.com/jobs"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "GreytHR",
+  "urls": [
+   "https://www.greythr.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Groq",
+  "urls": [
+   "https://groq.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Growfin",
+  "urls": [
+   "https://www.growfin.ai"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "GrowthX",
+  "urls": [
+   "https://growthx.club"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Groww",
+  "urls": [
+   "https://groww.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Gumroad",
+  "urls": [
+   "https://gumroad.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "HackerEarth",
+  "urls": [
+   "https://www.hackerearth.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "HackerRank",
+  "urls": [
+   "https://www.hackerrank.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "HashiCorp",
+  "urls": [
+   "https://www.hashicorp.com",
+   "https://www.hashicorp.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "HealthifyMe",
+  "urls": [
+   "https://www.healthifyme.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "HelpScout",
+  "urls": [
+   "https://www.helpscout.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Hortonworks",
+  "urls": [
+   "https://www.hortonworks.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Hotjar",
+  "urls": [
+   "https://www.hotjar.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "HSBC",
+  "urls": [
+   "https://www.hsbc.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "HubSpot",
+  "urls": [
+   "https://www.hubspot.com",
+   "https://www.hubspot.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "IBM",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Icertis",
+  "urls": [
+   "https://www.icertis.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Indeed",
+  "urls": [
+   "https://www.indeed.jobs"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Informatica",
+  "urls": [
+   "https://www.informatica.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Infosys",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Innovaccer",
+  "urls": [
+   "https://www.innovaccer.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Instamojo",
+  "urls": [
+   "https://www.instamojo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Instapage",
+  "urls": [
+   "https://instapage.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Instoried",
+  "urls": [
+   "https://www.instoried.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Intercom",
+  "urls": [
+   "https://www.intercom.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "InterviewBit",
+  "urls": [
+   "https://www.interviewbit.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Intuit",
+  "urls": [
+   "https://careers.intuit.com",
+   "https://www.intuit.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "InVision",
+  "urls": [
+   "https://www.invisionapp.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "JetSynthesys",
+  "urls": [
+   "https://www.jetsynthesys.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Jivox",
+  "urls": [
+   "https://www.jivox.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Kaseya",
+  "urls": [
+   "https://www.kaseya.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Kayako",
+  "urls": [
+   "https://www.kayako.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Khatabook",
+  "urls": [
+   "https://khatabook.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Kissflow",
+  "urls": [
+   "https://kissflow.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Klaviyo",
+  "urls": [
+   "https://www.klaviyo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "LambdaTest",
+  "urls": [
+   "https://www.lambdatest.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Leadpages",
+  "urls": [
+   "https://www.leadpages.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Leadsquared",
+  "urls": [
+   "https://www.leadsquared.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Linear",
+  "urls": [
+   "https://linear.app/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Link PWC",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "LinkedIn",
+  "urls": [
+   "https://careers.linkedin.com"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "LiquidPlanner",
+  "urls": [
+   "https://www.liquidplanner.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Locus.sh",
+  "urls": [
+   "https://locus.sh"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "LogMeIn",
+  "urls": [
+   "https://www.logmein.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Lookout",
+  "urls": [
+   "https://www.lookout.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "LSEG",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Lucidchart",
+  "urls": [
+   "https://www.lucidchart.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Lucidity",
+  "urls": [
+   "https://lucidity.cloud"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Mailchimp",
+  "urls": [
+   "https://mailchimp.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "MailerLite",
+  "urls": [
+   "https://www.mailerlite.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Majesco",
+  "urls": [
+   "https://www.majesco.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Mavenlink",
+  "urls": [
+   "https://www.mavenlink.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "MediBuddy",
+  "urls": [
+   "https://www.medibuddy.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Mendix",
+  "urls": [
+   "https://www.mendix.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Midjourney",
+  "urls": [
+   "https://www.midjourney.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Miro",
+  "urls": [
+   "https://miro.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Mixpanel",
+  "urls": [
+   "https://mixpanel.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "MobiKwik",
+  "urls": [
+   "https://www.mobikwik.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Modal",
+  "urls": [
+   "https://modal.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "MoEngage",
+  "urls": [
+   "https://www.moengage.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Monday.com",
+  "urls": [
+   "https://monday.com",
+   "https://monday.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "MongoDB",
+  "urls": [
+   "https://www.mongodb.com",
+   "https://www.mongodb.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Moosend",
+  "urls": [
+   "https://moosend.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "MuleSoft",
+  "urls": [
+   "https://www.mulesoft.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "NetApp",
+  "urls": [
+   "https://www.netapp.com",
+   "https://www.netapp.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Netlify",
+  "urls": [
+   "https://www.netlify.com",
+   "https://www.netlify.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "NiCE",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Niki.ai",
+  "urls": [
+   "https://www.niki.ai"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Nintex",
+  "urls": [
+   "https://www.nintex.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "NirogStreet",
+  "urls": [
+   "https://nirogstreet.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Notion",
+  "urls": [
+   "https://www.notion.so"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "NowFloats",
+  "urls": [
+   "https://www.nowfloats.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Nutanix",
+  "urls": [
+   "https://www.nutanix.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Nvidia",
+  "urls": [
+   "https://www.nvidia.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Observe.AI",
+  "urls": [
+   "https://www.observe.ai"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Odoo",
+  "urls": [
+   "https://www.odoo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "OKCredit",
+  "urls": [
+   "https://okcredit.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Okta",
+  "urls": [
+   "https://www.okta.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Omnisend",
+  "urls": [
+   "https://www.omnisend.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "OpenAI",
+  "urls": [
+   "https://openai.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Optimizely",
+  "urls": [
+   "https://www.optimizely.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Optum India",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Oracle",
+  "urls": [
+   "https://www.oracle.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "OutSystems",
+  "urls": [
+   "https://www.outsystems.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Ozonetel",
+  "urls": [
+   "https://ozonetel.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Paddle",
+  "urls": [
+   "https://www.paddle.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "PagerDuty",
+  "urls": [
+   "https://www.pagerduty.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Pantheon",
+  "urls": [
+   "https://pantheon.io"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "PayPal",
+  "urls": [
+   "https://www.paypal.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Paytm",
+  "urls": [
+   "https://paytm.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Pegasystems",
+  "urls": [
+   "https://www.pega.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Persistent Systems",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Pharmeasy",
+  "urls": [
+   "https://pharmeasy.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "PhonePe",
+  "urls": [
+   "https://www.phonepe.com",
+   "https://www.phonepe.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based",
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Phreesia",
+  "urls": [
+   "https://www.phreesia.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Piano.io",
+  "urls": [
+   "https://www.piano.io"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Pinecone",
+  "urls": [
+   "https://www.pinecone.io/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "PitchBook",
+  "urls": [
+   "https://pitchbook.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Plaid",
+  "urls": [
+   "https://plaid.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "PokerBaazi",
+  "urls": [
+   "https://www.pokerbaazi.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Porter",
+  "urls": [
+   "https://porter.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Poshn",
+  "urls": [
+   "https://poshn.in"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Postman",
+  "urls": [
+   "https://www.postman.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Practo",
+  "urls": [
+   "https://www.practo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "PrepInsta",
+  "urls": [
+   "https://prepinsta.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ProfitWell",
+  "urls": [
+   "https://www.profitwell.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ProjectManager.com",
+  "urls": [
+   "https://www.projectmanager.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Proofhub",
+  "urls": [
+   "https://www.proofhub.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Proto.io",
+  "urls": [
+   "https://proto.io"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Pulumi",
+  "urls": [
+   "https://www.pulumi.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Qlik",
+  "urls": [
+   "https://www.qlik.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Quizizz",
+  "urls": [
+   "https://quizizz.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Ramp",
+  "urls": [
+   "https://ramp.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Ranorex",
+  "urls": [
+   "https://www.ranorex.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Rapid7",
+  "urls": [
+   "https://www.rapid7.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Razorpay",
+  "urls": [
+   "https://razorpay.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Recurly",
+  "urls": [
+   "https://recurly.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Render",
+  "urls": [
+   "https://render.com",
+   "https://render.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Replit",
+  "urls": [
+   "https://replit.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Retool",
+  "urls": [
+   "https://retool.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Rippling",
+  "urls": [
+   "https://www.rippling.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Robinhood",
+  "urls": [
+   "https://careers.robinhood.com"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Roku",
+  "urls": [
+   "https://www.roku.com/jobs"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Rooter",
+  "urls": [
+   "https://www.rooter.gg"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Rubrik",
+  "urls": [
+   "https://www.rubrik.com",
+   "https://www.rubrik.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "RunPod",
+  "urls": [
+   "https://runpod.io/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Salesforce",
+  "urls": [
+   "https://www.salesforce.com",
+   "https://www.salesforce.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based",
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "SAP",
+  "urls": [
+   "https://www.sap.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Scaler",
+  "urls": [
+   "https://www.scaler.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Scoro",
+  "urls": [
+   "https://www.scoro.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Segment",
+  "urls": [
+   "https://segment.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Segment.io",
+  "urls": [
+   "https://segment.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Semaphore",
+  "urls": [
+   "https://semaphoreci.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "SendGrid",
+  "urls": [
+   "https://sendgrid.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Sendinblue",
+  "urls": [
+   "https://www.sendinblue.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "SentinelOne",
+  "urls": [
+   "https://www.sentinelone.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ServiceNow",
+  "urls": [
+   "https://careers.servicenow.com",
+   "https://www.servicenow.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Shipsy",
+  "urls": [
+   "https://shipsy.io"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Shopify",
+  "urls": [
+   "https://www.shopify.com",
+   "https://www.shopify.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "SigTuple",
+  "urls": [
+   "https://www.sigtuple.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Sisense",
+  "urls": [
+   "https://www.sisense.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Sketch",
+  "urls": [
+   "https://www.sketch.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Skill-Lync",
+  "urls": [
+   "https://skill-lync.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Smallcase",
+  "urls": [
+   "https://www.smallcase.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Smartsheet",
+  "urls": [
+   "https://www.smartsheet.com",
+   "https://www.smartsheet.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Snowflake",
+  "urls": [
+   "https://careers.snowflake.com",
+   "https://www.snowflake.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based",
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Snyk",
+  "urls": [
+   "https://snyk.io"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "SourceBae",
+  "urls": [
+   "https://sourcebae.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Sourcegraph",
+  "urls": [
+   "https://about.sourcegraph.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Splashtop",
+  "urls": [
+   "https://www.splashtop.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Splunk",
+  "urls": [
+   "https://www.splunk.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Spotify",
+  "urls": [
+   "https://www.lifeatspotify.com/jobs"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Sprinto",
+  "urls": [
+   "https://sprinto.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Squarespace",
+  "urls": [
+   "https://www.squarespace.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Stripe",
+  "urls": [
+   "https://stripe.com",
+   "https://stripe.com/jobs"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Stylumia",
+  "urls": [
+   "https://www.stylumia.ai"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Supabase",
+  "urls": [
+   "https://supabase.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Tableau",
+  "urls": [
+   "https://www.tableau.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Tailscale",
+  "urls": [
+   "https://tailscale.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Talend",
+  "urls": [
+   "https://www.talend.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Talview",
+  "urls": [
+   "https://www.talview.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "TCS",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Teachmint",
+  "urls": [
+   "https://www.teachmint.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "TeamGantt",
+  "urls": [
+   "https://www.teamgantt.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "TeamViewer",
+  "urls": [
+   "https://www.teamviewer.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Teamwork",
+  "urls": [
+   "https://www.teamwork.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Tebra",
+  "urls": [
+   "https://www.tebra.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Tenable",
+  "urls": [
+   "https://www.tenable.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Testbook",
+  "urls": [
+   "https://testbook.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "ThoughtSpot",
+  "urls": [
+   "https://www.thoughtspot.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "TravisCI",
+  "urls": [
+   "https://travis-ci.org"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Trello",
+  "urls": [
+   "https://trello.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Turing",
+  "urls": [
+   "https://www.turing.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Twilio",
+  "urls": [
+   "https://www.twilio.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Unacademy",
+  "urls": [
+   "https://unacademy.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Unbounce",
+  "urls": [
+   "https://unbounce.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Uniphore",
+  "urls": [
+   "https://www.uniphore.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Upstox",
+  "urls": [
+   "https://upstox.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "UST",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Vahan.ai",
+  "urls": [
+   "https://vahan.ai"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Vedantu",
+  "urls": [
+   "https://www.vedantu.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Vendasta",
+  "urls": [
+   "https://www.vendasta.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Vercel",
+  "urls": [
+   "https://vercel.com",
+   "https://vercel.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "VersionOne",
+  "urls": [
+   "https://www.versionone.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Virtusa",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Vistex",
+  "urls": [
+   "https://www.vistex.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "VMware",
+  "urls": [
+   "https://careers.vmware.com",
+   "https://www.vmware.com"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "VOIS",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "VWO",
+  "urls": [
+   "https://vwo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Weaviate",
+  "urls": [
+   "https://weaviate.io/careers"
+  ],
+  "sources": [
+   "100_better_than_maang"
+  ]
+ },
+ {
+  "name": "Webflow",
+  "urls": [
+   "https://webflow.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Whatfix",
+  "urls": [
+   "https://whatfix.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Whimsical",
+  "urls": [
+   "https://whimsical.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Wiingy",
+  "urls": [
+   "https://wiingy.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Wingify",
+  "urls": [
+   "https://www.wingify.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "WinZO",
+  "urls": [
+   "https://www.winzogames.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Wipro",
+  "urls": [],
+  "sources": [
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "Wix",
+  "urls": [
+   "https://www.wix.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Workday",
+  "urls": [
+   "https://www.workday.com",
+   "https://www.workday.com/en-us/company/careers.html"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Workzone",
+  "urls": [
+   "https://www.workzone.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Wrike",
+  "urls": [
+   "https://www.wrike.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Yellow.ai",
+  "urls": [
+   "https://yellow.ai"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zapier",
+  "urls": [
+   "https://zapier.com",
+   "https://zapier.com/jobs"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zendesk",
+  "urls": [
+   "https://www.zendesk.com",
+   "https://www.zendesk.com/company/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zepto",
+  "urls": [
+   "https://www.zepto.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zerodha",
+  "urls": [
+   "https://zerodha.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zoho",
+  "urls": [
+   "https://www.zoho.com",
+   "https://www.zoho.com/careers"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zolve",
+  "urls": [
+   "https://zolve.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zoom",
+  "urls": [
+   "https://careers.zoom.us"
+  ],
+  "sources": [
+   "100_better_than_maang",
+   "sheets_2_daily"
+  ]
+ },
+ {
+  "name": "ZoomInfo",
+  "urls": [
+   "https://www.zoominfo.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zscaler",
+  "urls": [
+   "https://www.zscaler.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zupee",
+  "urls": [
+   "https://www.zupee.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ },
+ {
+  "name": "Zycus",
+  "urls": [
+   "https://www.zycus.com"
+  ],
+  "sources": [
+   "500_product_based"
+  ]
+ }
+]

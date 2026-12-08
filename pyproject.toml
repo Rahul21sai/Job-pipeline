@@ -1,0 +1,55 @@
+# Tool configuration only.
+#
+# Deliberately NO [project] and NO [build-system] table. This repo is not a
+# packaged distribution and must not become one:
+#
+#   * jf.py is executed directly as a script (`python jf.py apply 42`).
+#   * setup.ps1 installs dependencies from requirements.txt, which stays the
+#     single source of truth for them. Do not move them in here.
+#
+# This file exists so pytest and ruff read the same settings whether they are
+# invoked from the project root, from an IDE, or from CI.
+
+[tool.pytest.ini_options]
+# The suite lives in one place. Naming it keeps a bare `pytest` from walking
+# .venv/, tmp/ and docs/ looking for test files.
+testpaths = ["tests"]
+
+# The `network` marker is deliberately NOT declared here.
+#
+# tests/conftest.py already registers it in pytest_configure() with
+# addinivalue_line(), directly beside the autouse no_network fixture that reads
+# it. That is the right home for it: the marker and its enforcement stay in one
+# file. Declaring it here as well would register it twice and list it twice in
+# `pytest --markers`.
+#
+# addopts is intentionally empty. The suite's behaviour should not depend on
+# flags hidden in a config file — what the README documents
+# (`python -m pytest tests/ -q`) is exactly what runs.
+
+[tool.ruff]
+target-version = "py313"
+
+# Measured, not guessed: across the tracked .py files, 475 lines exceed 79
+# columns, 102 exceed 88 and 98 exceed 100. The prevailing style is ~79, with a
+# deliberate tail of long lines in prose comments and URL literals. 100 fits
+# the body of the code without inviting a reflow of 15.5k lines nobody asked
+# for. E501 is left out of the lint selection below regardless.
+line-length = 100
+
+[tool.ruff.lint]
+# Ruff's own default selection: pyflakes (F) plus the pycodestyle errors that
+# indicate real bugs rather than layout opinions.
+#
+#   E4  imports          E7  statement/comparison errors    E9  syntax/IO errors
+#
+# E501 (line-too-long) is excluded on purpose — see line-length above. The
+# formatter is not enabled either; this codebase's manual line breaks carry
+# meaning (aligned tables of config values, annotated argv lists).
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# conftest.py and tests/__init__.py mutate sys.path before importing the
+# package under test, so imports legitimately do not all sit at the top.
+"tests/conftest.py" = ["E402"]
+"tests/__init__.py" = ["E402"]

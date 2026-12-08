@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Job Finder application assistant</title><link rel="stylesheet" href="popup.css"></head>
+<body><header>JOB FINDER</header><h1>Fill contact details</h1>
+<p id="site" role="status">Checking this tab…</p>
+<div id="details" hidden>
+<p>Enter only details you want to place on this application. The site may save edits as you type or fill.</p>
+<label>First name<input id="first" maxlength="100" autocomplete="off"></label>
+<label>Last name<input id="last" maxlength="100" autocomplete="off"></label>
+<label>Full name<input id="full" maxlength="200" autocomplete="off"></label>
+<label>Email<input id="email" type="email" maxlength="254" autocomplete="off"></label>
+<label>Phone<input id="phone" type="tel" maxlength="64" autocomplete="off"></label>
+<div class="buttons"><button id="preview" type="button">Preview</button><button id="fill" type="button" disabled>Fill reviewed fields</button></div>
+<p id="summary" aria-live="polite"></p><ul id="results" aria-live="polite"></ul>
+</div>
+<footer>The extension keeps no profile. Review every answer, attach your chosen PDF, and submit on the employer page.</footer>
+<script type="module" src="popup.mjs"></script></body></html>

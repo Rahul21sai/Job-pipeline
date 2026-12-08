@@ -1,14 +1,71 @@
-# Local-only candidate information and credentials
+# Secrets
 .env
-.env.*
-!.env.example
-jobfinder.yml
-master/*.tex
-*.db
-*.db-*
-*.sqlite*
+
+# Virtualenv — 300MB+ of platform-specific binaries, never committed
 .venv/
+venv/
+
+# Python
 __pycache__/
+*.py[cod]
 .pytest_cache/
+*.egg-info/
+
+# LaTeX engine: a 21MB binary plus its bundle marker, provisioned on demand
+bin/
+!bin/.gitkeep
+
+# Local data and generated artifacts
+data/*.db
+data/*.db-journal
 output/*
 !output/.gitkeep
+jds/*
+!jds/.gitkeep
+
+# LaTeX build leftovers, if a compile is ever run in place
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# PDF text dumps - derived from the source PDFs, regenerable
+data/targets/*.txt
+
+# Scratch space from another session - not part of this project
+tmp/
+
+# Referral contacts - personal data, never committed
+data/referrals/*.csv
+
+# Backups of .env - same secrets, same rule
+.env.bak-*
+.env.*.bak
+
+# Private job hunt material and scheduler state
+private/
+*.eml
+data/*.db-shm
+data/*.db-wal
+data/daily_state.json
+data/market-evidence.local.json
+
+# Private applicant inputs and local imports
+jobfinder.yml
+master/
+data/targets/*.local.json
+*.xlsx
+*.zip
+*.pdf
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+Job_Finder_*
