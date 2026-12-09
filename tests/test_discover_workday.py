@@ -46,6 +46,8 @@ def test_422_is_a_miss_not_an_error(monkeypatch):
         raise workday.TenantMiss(422)
     monkeypatch.setattr(workday, "_post", boom)
     assert workday.jobs("nope", "wd5", "Nope", "Nope") == []
+    with pytest.raises(workday.SearchError, match="HTTP 422"):
+        workday.jobs("visa", "wd5", "Visa", "Visa", configured_board=True)
 
 
 def test_empty_payload_is_no_data_not_a_silent_success(monkeypatch):

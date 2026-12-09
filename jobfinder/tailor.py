@@ -12,6 +12,8 @@ Order matters and is not arbitrary:
 from __future__ import annotations
 
 import json
+import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -180,10 +182,44 @@ def tailor_latex(master_tex: str, jd: str, company: str, role: str,
             "description, or --provider anthropic."
         )
 
-    # Deterministic repairs for things models drop that the guards cannot see,
-    # because the structure guard compares comment-stripped preambles.
+    # Restore the trusted editor directives before checking the preamble.
     tailored = guards.latex.restore_magic_comments(master_tex, tailored)
     return guards.latex.normalise_trailing_newline(tailored)
+
+
+def _precompile_guards(profile: Profile, tex: str, result: TailorResult,
+                       allow_new_claims: bool) -> list[guards.GuardResult]:
+    master = profile.master_tex
+    structure = guards.check_latex_structure(master, tex)
+    fabrication = guards.check_fabrication(
+        master, tex, company=result.company, role=result.role,
+        allowlist=profile.keyword_allowlist, jd_keywords=result.keywords)
+    if allow_new_claims:
+        fabrication.blocking = False
+    length = guards.check_length_budget(master, tex)
+    return [structure, fabrication, length]
+
+
+def _write_metadata_tex(tex: str, tex_path: Path, profile: Profile,
+                        result: TailorResult) -> str:
+    # Call 1 values and job labels are data. Remove control characters before
+    # the metadata writer escapes the remaining TeX syntax.
+    def clean(value: str) -> str:
+        return re.sub(r"[\x00-\x1f\x7f]", " ", value)
+
+    with_meta = pdfmeta.inject_hypersetup(
+        tex,
+        title=clean(pdfmeta.build_title(profile.author, result.company)),
+        author=clean(profile.author),
+        subject=clean(result.subject),
+        keywords=[clean(keyword) for keyword in result.keywords],
+    )
+    tex_path.write_text(with_meta, encoding="utf-8")
+    return with_meta
+
+
+def _attempt_directory(output_root: Path) -> Path:
+    return Path(tempfile.mkdtemp(prefix="attempt-", dir=output_root))
 
 
 # ── Full pipeline ────────────────────────────────────────────────────────────
@@ -199,13 +235,16 @@ def run(
     install_engine: bool = False,
     quiet: bool = False,
 ) -> TailorResult:
-    output_dir = Path(output_dir or config.DEFAULT_OUTPUT)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    output_root = Path(output_dir or config.DEFAULT_OUTPUT)
+    output_root.mkdir(parents=True, exist_ok=True)
+    output_dir = _attempt_directory(output_root)
 
     provider_name, spec = llm.resolve_provider(provider)
     result = TailorResult(company=company, role=role,
                          provider=provider_name, model=spec["model"])
-    base = pdfmeta.safe_filename(profile.author, company, role) + "_Resume"
+    name = pdfmeta.safe_filename(profile.author, company, role)
+    base = f"{name}_Resume"
+    meta_name = f"{name}_metadata.json"
     total = 3 if skip_compile else 5
 
     def say(index, message):
@@ -226,10 +265,9 @@ def run(
     if not quiet:
         report.ok(f"{len(result.keywords)} keywords ({meta['keyword_source']})")
 
-    result.meta_path = str(output_dir
-                           / f"{base.replace('_Resume', '')}_metadata.json")
-    Path(result.meta_path).write_text(
-        json.dumps({k: v for k, v in meta.items()}, indent=2), encoding="utf-8")
+    result.meta_path = str(output_dir / meta_name)
+    meta_json = json.dumps(meta, indent=2)
+    Path(result.meta_path).write_text(meta_json, encoding="utf-8")
 
     # ── 2. tailored LaTeX ────────────────────────────────────────────────────
     say(2, "Tailoring resume content...")
@@ -255,19 +293,9 @@ def run(
 
     # ── 3. guards ────────────────────────────────────────────────────────────
     say(3, "Verifying against the master resume...")
-    structure = guards.check_latex_structure(master_tex, tailored)
-    fabrication = guards.check_fabrication(
-        master_tex, tailored, company=company, role=role,
-        allowlist=profile.keyword_allowlist,
-        # Call 1's keywords gate plain capitalised words: "Kubernetes" and
-        # "Systematically" are shaped alike, and the realistic way an unearned
-        # skill gets inserted is the JD asking for it.
-        jd_keywords=result.keywords)
-    length = guards.check_length_budget(master_tex, tailored)
-    result.guard_results = [structure, fabrication, length]
-
-    if allow_new_claims and fabrication.blocking:
-        fabrication.blocking = False
+    result.guard_results = _precompile_guards(profile, tailored, result,
+                                              allow_new_claims)
+    fabrication = result.guard_results[1]
 
     blocking = [g for g in result.guard_results if g.blocked]
     if not quiet:
@@ -303,14 +331,8 @@ def run(
 
     # ── 4. inject metadata, then compile ─────────────────────────────────────
     say(4, "Injecting ATS metadata and compiling...")
-    with_meta = pdfmeta.inject_hypersetup(
-        tailored,
-        title=pdfmeta.build_title(profile.author, company),
-        author=profile.author,
-        subject=result.subject,
-        keywords=result.keywords,
-    )
-    Path(result.tex_path).write_text(with_meta, encoding="utf-8")
+    with_meta = _write_metadata_tex(tailored, Path(result.tex_path), profile,
+                                    result)
     result.tailored_tex = with_meta
 
     engine = compiler.find_engine()
@@ -346,6 +368,8 @@ def run(
         if not quiet:
             report.warn(f"{overflow} pages (master has {expected}) — "
                         f"re-tailoring shorter")
+        from pypdf.errors import PdfReadError
+
         try:
             shorter = tailor_latex(
                 master_tex, jd, company, role, keywords=result.keywords,
@@ -357,28 +381,25 @@ def run(
                     f"shorten the longest bullets, drop the least relevant "
                     f"clause in each, and do not add any new phrases."),
             )
-            checks = [guards.check_latex_structure(master_tex, shorter),
-                      guards.check_fabrication(
-                          master_tex, shorter, company=company, role=role,
-                          allowlist=profile.keyword_allowlist,
-                          jd_keywords=result.keywords)]
-            if all(c.passed for c in checks):
-                retry_meta = pdfmeta.inject_hypersetup(
-                    shorter,
-                    title=pdfmeta.build_title(profile.author, company),
-                    author=profile.author, subject=result.subject,
-                    keywords=result.keywords)
-                retry_pdf = compiler.compile_tex(retry_meta, output_dir,
-                                                 base, engine=engine)
+            retry_dir = _attempt_directory(output_root)
+            retry_tex_path = retry_dir / f"{base}.tex"
+            retry_tex_path.write_text(shorter, encoding="utf-8")
+            retry_meta_path = retry_dir / meta_name
+            retry_meta_path.write_text(meta_json, encoding="utf-8")
+            checks = _precompile_guards(profile, shorter, result, allow_new_claims)
+            if not any(check.blocked for check in checks):
+                retry_tex = _write_metadata_tex(shorter, retry_tex_path, profile,
+                                                result)
+                retry_pdf = compiler.compile_tex(retry_tex, retry_dir, base,
+                                                 engine=engine)
                 if pdfmeta.page_count(retry_pdf) <= expected:
-                    Path(result.tex_path).write_text(retry_meta,
-                                                     encoding="utf-8")
-                    result.tailored_tex = retry_meta
+                    pdfmeta.write_info(retry_pdf, profile.author, company,
+                                       result.subject, result.keywords)
+                    result.tex_path = str(retry_tex_path)
+                    result.meta_path = str(retry_meta_path)
+                    result.tailored_tex = retry_tex
                     result.pdf_path = retry_pdf
-                    result.guard_results = checks + [length]
-                    pdfmeta.write_info(result.pdf_path, profile.author,
-                                       company, result.subject,
-                                       result.keywords)
+                    result.guard_results = checks
                     if not quiet:
                         report.ok("shorter version fits")
                 elif not quiet:
@@ -387,7 +408,8 @@ def run(
             elif not quiet:
                 report.warn("the shorter version failed a guard; "
                             "keeping the first")
-        except (TailorAborted, compiler.CompileError) as exc:
+        except (TailorAborted, compiler.CompileError, llm.LLMError,
+                OSError, PdfReadError) as exc:
             if not quiet:
                 report.warn(f"could not shorten ({type(exc).__name__}); "
                             f"keeping the first")

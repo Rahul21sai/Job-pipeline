@@ -143,7 +143,7 @@ def work_location(job):
     return loc
 
 
-def market_area(location, description=""):
+def market_area(location, description="", *, distinguish_worldwide=False):
     """Return the geography explicitly supported by the work-location field.
 
     APAC and bare Remote need a check. Neither guarantees Indian payroll.
@@ -207,7 +207,7 @@ def market_area(location, description=""):
     if _WORLD.search(loc) and all(
         w in {"fully", "from", "work", "in", "the"} for w in re.findall(r"[a-z0-9]+", remainder)
     ):
-        return "remote_india"
+        return "remote_worldwide" if distinguish_worldwide else "remote_india"
     return "remote_unknown"
 
 

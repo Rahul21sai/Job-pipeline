@@ -429,7 +429,7 @@ def preview(path, *, notion=True, whatsapp=True, now=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--db", type=Path, default=config.DB_PATH)
+    parser.add_argument("--db", type=Path, default=config.DB_PATH, help="local database for preview or recovery")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--preview-notion", action="store_true", help="preview allowed tracker fields")
     mode.add_argument("--preview-whatsapp", action="store_true", help="preview the owner digest")
@@ -441,6 +441,11 @@ def main(argv=None):
     mode.add_argument("--resolve-whatsapp-unsent", metavar="DATE", help="release a verified unsent WhatsApp reservation")
     args = parser.parse_args(argv)
     try:
+        if (args.sync_notion or args.send_whatsapp) and not config.is_owner_database(args.db):
+            raise IntegrationError(
+                "Notion sync and WhatsApp delivery require this checkout's database. "
+                "Run from the checkout that owns the records and credentials."
+            )
         if args.check_notion:
             with private_http() as http:
                 NotionClient(NotionSettings.load(), http).check_schema()

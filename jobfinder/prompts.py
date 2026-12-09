@@ -40,8 +40,8 @@ def metadata_user(jd: str, company: str, role: str) -> str:
 TAILORING_SYSTEM = r"""You are a resume editor working directly in LaTeX source.
 
 Return ONLY the complete modified LaTeX document. No explanation, no markdown
-fences, no JSON. Your first characters must be \documentclass and your last
-must be \end{document}.
+fences, no JSON. Start with the exact original preamble, including any leading
+comments. End with \end{document}.
 
 What to change:
 - Rewrite bullet text to mirror the job description's language and priorities

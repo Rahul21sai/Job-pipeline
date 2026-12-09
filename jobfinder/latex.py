@@ -142,6 +142,12 @@ SYMBOLS = {
 }
 
 
+# Recognise real control sequences and skip comments when locating document
+# boundaries or an existing preamble command.
+DOCUMENT_TOKEN = re.compile(
+    r"\\(?:begin|end)\{document\}|\\(?:[A-Za-z@]+|[\s\S]?)|%[^\n]*")
+
+
 def body_of(tex: str) -> str:
     """Content between \\begin{document} and \\end{document}, or all of it."""
     m = re.search(r"\\begin\{document\}", tex)

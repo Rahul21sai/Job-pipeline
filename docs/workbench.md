@@ -8,17 +8,18 @@ Use a personal computer and personal accounts. Keep the checkout out of shared o
 
 1. Run the project setup from the repository root. Choose the checkout containing the RoleTrail overview.
 2. Start the dashboard. Open the printed local address, normally `http://127.0.0.1:8765`.
-3. In **Research inbox**, preview the private ZIP and check its counts before importing. Alternatively, import a private company CSV. If you have a shortlist CSV with company, title, official_url and source_seen_at, import that as a second batch. Confirm the employer link before preparing an application. Original screenshots, directory contacts and résumé PDFs stay out of Git.
-4. Use **Job markets** for saved openings, **Make a resume** for a chosen job description, and **Application tracker** to log a real submission and the actual PDF. Tailoring needs a working personal provider and LaTeX engine. Discovery and tracking work without a model key.
+3. Open **Search preferences** from the overview. Enter your target titles, work locations, optional skills and optional confirmed professional start date. Add `Remote` and the countries where you can work if you want remote roles. Save before scanning.
+4. In **Research inbox**, preview the private ZIP and check its counts before importing. Alternatively, import a private company CSV. If you have a shortlist CSV with company, title, official_url and source_seen_at, import that as a second batch. Confirm the employer link before preparing an application. Original screenshots, directory contacts and résumé PDFs stay out of Git.
+5. Use **Job markets** for saved openings, **Make a resume** for a chosen job description, and **Application tracker** to log a real submission and the actual PDF. Tailoring needs a working personal provider and LaTeX engine. Discovery and tracking work without a model key.
 
 ```powershell
 .\setup.ps1
 .\.venv\Scripts\python.exe jf.py serve
 ```
 
-Set `JF_EXPERIENCE_START` in your local `.env` to the date you started qualifying professional work (`YYYY-MM-DD`). The eligibility gate uses that date for professional experience across employers, including Amazon. If the date is unavailable, an opening with a stated positive experience minimum goes to manual review. Roles open to graduates without professional experience can still pass the experience check.
+Preferences apply to future scans from the dashboard, command line and scheduled workflow. RoleTrail saves the editor's settings in `private/search-profile.json`, which Git ignores. Saved titles and locations replace the starter search lists. Skills supplement the skills read from the private master résumé. Existing `jobfinder.yml` settings for the résumé, author and other advanced options remain available. A `JF_EXPERIENCE_START` value in `.env` takes precedence over the date in Search preferences. With neither date set, an opening with a stated positive experience minimum goes to manual review. Roles with no minimum can still pass the experience check.
 
-After setting the date or upgrading the gate, run `.\.venv\Scripts\python.exe jf.py regate` to refresh existing verdicts offline.
+Select **Recheck saved jobs** after saving preferences to refresh existing scores and verdicts offline. The equivalent command is `.\.venv\Scripts\python.exe jf.py regate`.
 
 ### Turn on the private morning workflow
 
@@ -31,7 +32,11 @@ Fill the owner mailbox and SMTP fields in your local `.env` following the [email
 .\tools\install-workbench.ps1 -At 08:30
 ```
 
-Use the second command once to test your delivery. The scheduler can take over on subsequent days. The example is 08:30 in the computer's timezone. Set the Windows clock to India time for 08:30 IST. The task runs while signed in and catches up after a missed start. Scheduled startup time and actual message time differ by the scan duration. Choose one broad daily scan if the older Telegram job already runs on the same host. Remove the new schedule with `.\tools\install-workbench.ps1 -Remove`. On a persistent Linux machine using UTC cron, the equivalent is below.
+Use the second command once to test your delivery. The scheduler can take over on subsequent days. The example is 08:30 in the computer's timezone. Set the Windows clock to India time for 08:30 IST. The task runs while signed in and catches up after a missed start. Scheduled startup time and actual message time differ by the scan duration. Choose one broad daily scan if the Telegram job already runs from this checkout.
+
+The Windows installers give each account and checkout its own task name. Before migrating an older `JobFinder-PrivateMorning` or `JobFinder-DailyBrief` task, open Task Scheduler and verify the account in **General** and the checkout path in **Actions**. Disable the matching old task and wait for any current run to finish. Then run the installer from the intended checkout and use the name it prints to check the new schedule. Follow the same steps when moving a checkout. Remove the scoped morning schedule by running `.\tools\install-workbench.ps1 -Remove` from that checkout.
+
+On a persistent Linux machine using UTC cron, the equivalent is below.
 
 ```cron
 0 3 * * * cd /absolute/path/to/Job-pipeline && .venv/bin/python -m jobfinder.workbench --send >> /absolute/private/path/job-finder.log 2>&1

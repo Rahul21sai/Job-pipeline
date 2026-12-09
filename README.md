@@ -4,6 +4,12 @@
 
 A private dashboard for finding software engineering and AI jobs, deciding which ones deserve time and tracking what happens after applying. It separates employer openings from research leads and flags unknown experience, location and pay. QA, SDET and testing roles are excluded from recommendations.
 
+## Choose an installation
+
+Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/wp2-roletrail) and let them set up their own data. A running instance has a single owner and no login. Keep personal archives, profiles, credentials, exports and generated résumés private.
+
+The [product map and design review](docs/product-design.md) explain which features run locally, how to check recommendations and what a future shared service would require.
+
 ## Start on Windows
 
 Run these commands from PowerShell on your personal computer with Git and Python installed. If you already have a checkout, back up your private database and use your updated checkout.
@@ -18,6 +24,8 @@ cd Job-pipeline
 On Linux or macOS, use Python 3.12 or 3.13.
 
 ```sh
+git clone --branch wp2-roletrail https://github.com/Rahul21sai/Job-pipeline.git
+cd Job-pipeline
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -28,7 +36,9 @@ Open [RoleTrail on this computer](http://127.0.0.1:8765). Stay on loopback. This
 
 ## Your first session
 
-1. **Bring in research.** Open Research inbox. Preview a private import pack or add a public hiring link. A company name goes on the watchlist. An imported opening is a dated snapshot for review.
+Start with **[Search preferences](http://127.0.0.1:8765/profile)**. Choose your role titles, skills, locations and optional professional start date. Save the settings, then recheck stored roles offline if you are upgrading or have changed your search. Your saved choices live in the ignored `private/search-profile.json`. Existing `.env` and `jobfinder.yml` files stay intact. A configured `JF_EXPERIENCE_START` takes precedence over the editable date.
+
+1. **Optionally bring in research.** Open Research inbox. Preview a private import pack or add a public hiring link. A company name goes on the watchlist. An imported opening is a dated snapshot for review.
 2. **Run a scan.** Select **Scan sources** and check coverage. Review named locations, professional experience and how recently each opening was observed. Use **Job markets** to separate roles open to India from restricted international listings.
 3. **Check your evidence.** Open a priority role for the screening explanation. Compare your current and proposed résumé against the same terms. Inspect every new claim. A match percentage only measures term coverage.
 4. **Prepare one application.** For model-assisted PDF generation, add your own private LaTeX master, a personal model provider and a working LaTeX installation. Review the rendered PDF. Use **Outreach** to prepare a personal message or LinkedIn profile text. You control every send and application.
@@ -43,7 +53,7 @@ To preview a private ZIP from the command line, run the first command below. The
 
 ## Personal setup
 
-Copy `.env.example` to `.env` if the setup script has not already done so. Set `JF_EXPERIENCE_START` only to a confirmed professional start date. Keep your résumé at `master/resume.tex` or set `JF_MASTER_TEX`. Add your own skills and locations in an ignored `jobfinder.yml` using the example as a guide. A personal provider receives the chosen résumé and job description when you use model-assisted tailoring.
+Copy `.env.example` to `.env` if the setup script has not already done so. Set `JF_EXPERIENCE_START` only to a confirmed professional start date. Keep your résumé at `master/resume.tex` or set `JF_MASTER_TEX`. Use the profile editor for day-to-day changes. The ignored `jobfinder.yml` remains available for advanced settings. A personal provider receives the chosen résumé and job description when you use model-assisted tailoring.
 
 With the virtual environment active, preview the morning scan and connection payloads. Sending notifications and writing to a remote tracker require separate configuration and explicit actions.
 

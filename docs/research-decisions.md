@@ -24,6 +24,12 @@ The videos were reviewed through their descriptions and transcript sections, wit
 - [Career Ops](https://github.com/career-ops-hq/career-ops), [AI Job Search](https://github.com/ai-job-search-dev/ai-job-search) and [JobSync](https://github.com/Gsync/jobsync) informed skip reasons, separate draft and review steps and a single application history. [AIHawk](https://github.com/pillow34/aihawk) demonstrates repetitive form filling. The local assistant previews blank contact fields only.
 - The open-source comparison in the screenshots suggested employer monitoring from [FreeHire](https://github.com/strelov1/freehire) and [JobHunt](https://github.com/jamerst/JobHunt), review interfaces from [Reactive Resume](https://github.com/reactive-resume/reactive-resume) and [CareerPulse](https://github.com/tcpsyn/CareerPulse), and email organization from [CareerSync](https://github.com/Tomiwajin/CareerSync). [JobNavigator](https://github.com/vesaias/JobNavigator), [LangHire](https://github.com/jaimaann/LangHire), [JobSentinel](https://github.com/cboyd0319/JobSentinel) and [ApplyPilot](https://github.com/ibarrajo/ApplyPilot) were product comparisons. No external agent or browser automation package is required by this workflow.
 
+## Evidence boundaries
+
+A walkthrough can inform a workflow without proving performance. The eight recent YouTube links were reviewed through descriptions and transcript sections. Two X posts were available through indexed copies. Some other supplied resources could not be verified. A linked repository is a design reference unless an implementation and its tests appear in this checkout. No installation connects to every website in a comparison list.
+
+The [Startups Map jobs page](https://startupsmap.co.in/jobs) is also a manual discovery source. A readable referral post or directory result still needs an employer check. The earlier contact directories were excluded from intake. The applicant owns all outreach decisions.
+
 ## Source decisions
 
 | Input | How to use it | What to verify |

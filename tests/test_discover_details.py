@@ -153,6 +153,49 @@ def test_regate_fills_existing_workday_row_without_creating_another(monkeypatch,
         assert rows[0]["description"] == "Requires 0-2 years of experience."
 
 
+def test_sweep_does_not_gate_a_syndicated_echo_over_an_official_job(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "jobs.sqlite")
+    original = JobPosting("greenhouse:example", "Example", "Software Engineer", "Bengaluru",
+                          "https://job-boards.greenhouse.io/example/jobs/1",
+                          "Requires 5+ years of experience.")
+    with store.session() as conn:
+        jid, _ = store.upsert_job(conn, original)
+        store.set_eligibility(conn, jid, "rejected", ["Official evidence"])
+    echo = replace(original, source="rss:feed", description="Requires 0-2 years of experience.")
+    monkeypatch.setattr(jf, "run_sources", lambda *_: ([echo], []))
+
+    result = jf._sweep(PROFILE, classify=False, fetch_jds=False, verbose=False)
+
+    assert not result.buckets["eligible"]
+    with store.session() as conn:
+        row = store.get_job(conn, jid)
+        assert row["eligibility"] == "rejected"
+        assert row["description"] == original.description
+
+
+def test_sweep_drops_previous_full_text_when_source_version_changes(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "jobs.sqlite")
+    monkeypatch.setattr(jf, "load_profile", lambda *args: PROFILE)
+    original = JobPosting("oracle:jpmc", "JPMorgan Chase", "Software Developer", "Bengaluru",
+                        "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/4",
+                        "Requires 0-2 years of experience.", posted_at="2026-09-01", req_id="4")
+    with store.session() as conn:
+        jid, _ = store.upsert_job(conn, original)
+        store.set_eligibility(conn, jid, "eligible", ["Prior evidence"])
+    preview = replace(original, posted_at="2026-09-10", description="Requires 0-2 years",
+                      description_is_summary=True)
+    monkeypatch.setattr(jf, "run_sources", lambda *_: ([preview], []))
+    jf._sweep(PROFILE, classify=False, fetch_jds=False, verbose=False)
+    assert jf.cmd_regate(SimpleNamespace(resume=None, author=None, classify=False,
+                                         fetch_jds=False, limit=10)) == 0
+
+    with store.session() as conn:
+        row = store.get_job(conn, jid)
+        assert row["eligibility"] == "needs_eyeball"
+        assert row["description"] == preview.description
+        assert row["description_is_summary"]
+
+
 def test_application_status_does_not_change_observation_date(monkeypatch, tmp_path):
     observed = "2026-10-01T10:00:00+00:00"
     monkeypatch.setattr(store, "now", lambda: observed)

@@ -32,6 +32,14 @@ def _json(url: str):
         raise BoardError(f"{url} did not return JSON") from exc
 
 
+def _jobs(payload, board: str, key: str | None = None) -> list[dict]:
+    if key is not None:
+        payload = payload.get(key) if isinstance(payload, dict) else None
+    if not isinstance(payload, list) or any(not isinstance(job, dict) for job in payload):
+        raise BoardError(f"{board} did not return a list of job records")
+    return payload
+
+
 def _clean(raw: str | None) -> str:
     if not raw:
         return ""
@@ -91,7 +99,7 @@ def greenhouse(token: str, company: str | None = None,
         url += "?content=true"
     payload = _json(url)
     out: list[JobPosting] = []
-    for job in payload.get("jobs", []):
+    for job in _jobs(payload, "Greenhouse", "jobs"):
         location = (job.get("location") or {}).get("name", "")
         out.append(JobPosting(
             source=f"greenhouse:{token}",
@@ -110,7 +118,7 @@ def greenhouse(token: str, company: str | None = None,
 def lever(token: str, company: str | None = None) -> list[JobPosting]:
     payload = _json(LEVER_URL.format(token=token))
     out: list[JobPosting] = []
-    for job in payload if isinstance(payload, list) else []:
+    for job in _jobs(payload, "Lever"):
         categories = job.get("categories") or {}
         out.append(JobPosting(
             source=f"lever:{token}",
@@ -128,7 +136,7 @@ def lever(token: str, company: str | None = None) -> list[JobPosting]:
 def ashby(token: str, company: str | None = None) -> list[JobPosting]:
     payload = _json(ASHBY_URL.format(token=token))
     out: list[JobPosting] = []
-    for job in payload.get("jobs", []):
+    for job in _jobs(payload, "Ashby", "jobs"):
         if job.get("isListed") is False:
             continue
         low, currency = _annual_floor(job.get("compensation"))

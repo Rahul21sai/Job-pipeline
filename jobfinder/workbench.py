@@ -21,17 +21,23 @@ def prepare(conn):
     )
 
 
+def scan_active(conn, now=None):
+    """Check whether an unfinished scan still owns the shared reservation."""
+    now = now or datetime.now(timezone.utc)
+    return conn.execute(
+        """SELECT 1 FROM workbench_runs WHERE finished IS NULL AND started>?
+           LIMIT 1""",
+        ((now - timedelta(hours=2)).isoformat(timespec="seconds"),),
+    ).fetchone() is not None
+
+
 def reserve_scan(now=None):
     """Claim the shared scan slot before starting network requests."""
     now = now or datetime.now(timezone.utc)
     with store.session() as conn:
         prepare(conn)
         conn.execute("BEGIN IMMEDIATE")
-        if conn.execute(
-            """SELECT id FROM workbench_runs WHERE finished IS NULL AND started>?
-                           ORDER BY id DESC LIMIT 1""",
-            ((now - timedelta(hours=2)).isoformat(timespec="seconds"),),
-        ).fetchone():
+        if scan_active(conn, now):
             return None
         return conn.execute(
             "INSERT INTO workbench_runs(started,scan_state) VALUES(?,'running')",

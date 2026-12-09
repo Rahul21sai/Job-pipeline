@@ -239,7 +239,8 @@ def _snapshot(conn, now, has_ledger):
     rows = conn.execute(
         f"""SELECT j.* FROM jobs j
         WHERE eligibility IN ('eligible', 'needs_eyeball')
-        AND assessed_at >= ? AND assessed_at <= ? AND {active} {skip}
+        AND assessed_at >= ? AND assessed_at <= ? AND {active}
+        AND {store.verified_eligibility_sql('j')} {skip}
         ORDER BY assessed_at DESC, fit_score DESC, id""",
         (floor, _stamp(now)),
     ).fetchall()
@@ -351,7 +352,7 @@ def resolve(path, day, accepted):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--db", type=Path, default=config.DB_PATH)
+    parser.add_argument("--db", type=Path, default=config.DB_PATH, help="local database for preview or recovery")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--send", action="store_true", help="send to the configured owner mailbox")
     group.add_argument(
@@ -365,6 +366,11 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     try:
+        if args.send and not config.is_owner_database(args.db):
+            raise MailError(
+                "Email delivery requires this checkout's database. "
+                "Run from the checkout that owns the records and credentials."
+            )
         if args.resolve_accepted or args.resolve_unsent:
             result = resolve(
                 args.db, args.resolve_accepted or args.resolve_unsent, bool(args.resolve_accepted)
@@ -374,7 +380,7 @@ def main(argv=None):
     except MailError as exc:
         print(exc, file=sys.stderr)
         return 1
-    except sqlite3.Error:
+    except (sqlite3.Error, OSError):
         print(
             "Could not access the job or delivery tables. Check the database path and run discovery first.",
             file=sys.stderr,

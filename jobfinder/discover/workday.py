@@ -74,6 +74,12 @@ class BoardError(RuntimeError):
     """The endpoint answered, but not with a job list."""
 
 
+class SearchError(BoardError):
+    def __init__(self, error, postings):
+        super().__init__(str(error))
+        self.postings = postings
+
+
 class TenantMiss(RuntimeError):
     """No board at this tenant/shard/site.
 
@@ -257,7 +263,7 @@ def read_detail(raw: str, posting: JobPosting) -> tuple[str, str]:
 
 
 def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
-         *, today: str | date | None = None) -> list[JobPosting]:
+         *, today: str | date | None = None, configured_board=False) -> list[JobPosting]:
     """Requisitions from one Workday site.
 
     Returns no postings for a tenant/site that does not exist (HTTP 422/406) —
@@ -278,9 +284,11 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
                            "offset": offset, "searchText": search})
         try:
             raw = _post(url, body)
-        except TenantMiss:
-            # A miss is data. Keep whatever earlier pages returned; for the
-            # first page that is the empty list.
+        except TenantMiss as exc:
+            # A guessed tenant can miss. An unavailable configured board is a
+            # coverage failure, even if an earlier page supplied usable jobs.
+            if configured_board:
+                raise SearchError(exc, collected) from exc
             return collected
 
         try:
@@ -288,18 +296,16 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
         except (TypeError, ValueError) as exc:
             raise BoardError(f"{url} did not return JSON") from exc
 
-        if not isinstance(payload, dict) or "jobPostings" not in payload:
+        page = payload.get("jobPostings") if isinstance(payload, dict) else None
+        if not isinstance(page, list) or any(not isinstance(job, dict) for job in page):
             raise BoardError(
-                f"{url} answered 200 with no jobPostings key. Reading that as "
+                f"{url} answered 200 without a jobPostings list. Reading that as "
                 f"an empty board would shrink coverage silently, so it is an "
                 f"error: the key present and empty is the real 'no jobs'."
             )
 
-        page = payload.get("jobPostings") or []
         for job in page:
-            if isinstance(job, dict):
-                collected.append(
-                    _posting(job, tenant, shard, site, company, today))
+            collected.append(_posting(job, tenant, shard, site, company, today))
         seen += len(page)
 
         # `total` is only trustworthy on the FIRST page. Measured live against

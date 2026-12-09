@@ -1,11 +1,11 @@
 """Candidate profile: who we are tailoring for and what counts as a good job.
 
-Sources, in priority order:
-  1. jobfinder.yml in the project root (if it exists)
-  2. The private master .tex for skills
+Search preferences can override the starter title and location lists. Local
+jobfinder.yml and the private master résumé provide the other profile inputs.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,6 +24,8 @@ class Profile:
     sources: list[str] = field(default_factory=list)
 
     _master_tex: str | None = None
+    years_experience_start: str | None = None
+    custom_search: bool = False
 
     @property
     def master_tex(self) -> str:
@@ -101,32 +103,90 @@ def _load_yaml(path: Path) -> dict:
     except ImportError:
         return {}
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except Exception:
         return {}
 
 
-def load_profile(master_tex_path: str | None = None,
-                 author: str | None = None) -> Profile:
+def search_preferences_path() -> Path:
+    return config.ROOT / "private" / "search-profile.json"
+
+
+def read_search_preferences(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError("Search preferences must be an object.")
+    for key in ("target_titles", "skills", "locations"):
+        if key in data and (not isinstance(data[key], list)
+                            or any(not isinstance(item, str) for item in data[key])):
+            raise ValueError("Search preferences must contain lists of text.")
+    if data.get("years_experience_start") is not None and not isinstance(
+            data["years_experience_start"], str):
+        raise ValueError("The professional start date must be text.")
+    return data
+
+
+def _text_list(data: dict, key: str) -> list[str]:
+    items = data.get(key)
+    return [item for item in items if isinstance(item, str)] if isinstance(items, list) else []
+
+
+def _search_fields(local: dict, saved: dict) -> dict:
+    return {
+        "target_titles": _dedupe(saved.get("target_titles") or [
+            title for title in _text_list(local, "target_titles") if _is_usable_title(title)
+        ] or DEFAULT_TARGET_TITLES),
+        "skills": _dedupe(saved.get("skills", _text_list(local, "skills"))),
+        "locations": _dedupe(saved.get("locations", _text_list(local, "locations")
+                                      + DEFAULT_LOCATIONS)),
+        "years_experience_start": saved.get("years_experience_start"),
+    }
+
+
+def search_settings(path: Path) -> tuple[dict, bool]:
+    """The editable inputs, without author, résumé data, credentials or paths."""
+    local = _load_yaml(config.ROOT / "jobfinder.yml")
+    saved = read_search_preferences(path)
+    configured = bool(saved.get("target_titles") or saved.get("locations")
+                      or _text_list(local, "target_titles") or _text_list(local, "locations"))
+    return _search_fields(local, saved), configured
+
+
+def load_profile(master_tex_path: str | None = None, author: str | None = None,
+                 *, preferences_path: Path | None = None) -> Profile:
     profile = Profile(
         author=author or config.DEFAULT_AUTHOR,
         master_tex_path=master_tex_path or config.DEFAULT_MASTER_TEX,
     )
 
-    local = _load_yaml(config.ROOT / "jobfinder.yml")
+    local_path = config.ROOT / "jobfinder.yml"
+    local = _load_yaml(local_path)
     if local:
-        profile.sources.append(str(config.ROOT / "jobfinder.yml"))
-        if not author and local.get("author"):
+        profile.sources.append(str(local_path))
+        if not author and isinstance(local.get("author"), str) and local["author"]:
             profile.author = local["author"]
-        if not master_tex_path and local.get("master_tex"):
+        if not master_tex_path and isinstance(local.get("master_tex"), str) and local["master_tex"]:
             profile.master_tex_path = str(config.ROOT / local["master_tex"])
-        profile.target_titles += list(local.get("target_titles") or [])
-        profile.skills += list(local.get("skills") or [])
-        profile.locations += list(local.get("locations") or [])
-        profile.avoid_titles += list(local.get("avoid_titles") or [])
-        profile.keyword_allowlist |= {
-            k.lower() for k in (local.get("keyword_allowlist") or [])
-        }
+        profile.avoid_titles = _text_list(local, "avoid_titles")
+        profile.keyword_allowlist = {k.lower() for k in _text_list(local, "keyword_allowlist")}
+
+    preferences_path = preferences_path or search_preferences_path()
+    try:
+        saved = read_search_preferences(preferences_path)
+    except (OSError, ValueError):
+        raise ValueError("Could not read local search preferences. Check private/search-profile.json.") from None
+    if saved:
+        profile.sources.append(str(preferences_path))
+    fields = _search_fields(local, saved)
+    profile.target_titles = fields["target_titles"]
+    profile.skills = fields["skills"]
+    profile.locations = fields["locations"]
+    profile.years_experience_start = fields["years_experience_start"]
+    profile.custom_search = bool(saved.get("target_titles") and saved.get("locations"))
 
     # Skills come from the master resume, which is the only source that cannot
     # disagree with what is actually being submitted.
@@ -136,11 +196,7 @@ def load_profile(master_tex_path: str | None = None,
     except FileNotFoundError:
         pass
 
-    profile.target_titles = _dedupe(
-        [t for t in profile.target_titles if _is_usable_title(t)]
-        or DEFAULT_TARGET_TITLES)
     profile.avoid_titles = _dedupe(profile.avoid_titles or DEFAULT_AVOID_TITLES)
-    profile.locations = _dedupe(profile.locations + DEFAULT_LOCATIONS)
     profile.skills = _dedupe(profile.skills)
     return profile
 

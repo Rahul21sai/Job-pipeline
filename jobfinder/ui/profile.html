@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <title>Search preferences · RoleTrail</title>
+  <style>
+    :root { color: #182b21; background: #f6f7f2; font: 16px/1.5 system-ui, sans-serif; color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { border-bottom: 1px solid #dce4d9; background: #fcfdf9; }
+    header nav, main { max-width: 940px; margin: 0 auto; padding: 0 24px; }
+    header nav { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { text-decoration: none; font-size: 1.25rem; font-weight: 750; letter-spacing: -.04em; }
+    .brand span { color: #367151; }
+    a { color: #285a40; text-underline-offset: 3px; }
+    main { padding-top: 44px; padding-bottom: 56px; }
+    h1 { margin: 0 0 6px; font-size: clamp(2rem, 5vw, 3.05rem); line-height: 1.1; letter-spacing: -.055em; }
+    h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.02em; }
+    p { color: #485b4e; margin: 0; }
+    .intro { margin-bottom: 25px; }
+    .card { background: #fcfdf9; border: 1px solid #dce4d9; border-radius: 16px; }
+    fieldset { min-inline-size: 0; border: 0; padding: 24px; margin: 0; }
+    fieldset:disabled { opacity: .75; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    label { display: block; font-weight: 700; }
+    label span { color: #485b4e; font-size: .83rem; font-weight: 400; }
+    .hint { font-size: .86rem; margin: 3px 0 9px; }
+    textarea, input { border: 1px solid #b6c5ba; border-radius: 8px; color: inherit; font: inherit; padding: 9px 11px; background: white; }
+    textarea { display: block; width: 100%; min-height: 116px; resize: vertical; }
+    input { min-width: 150px; max-width: 100%; }
+    :focus-visible { outline: 2px solid #367151; outline-offset: 3px; }
+    .actions { display: flex; align-items: center; gap: 16px; margin-top: 25px; }
+    button { font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; padding: 9px 14px; border: 1px solid #254f38; border-radius: 8px; background: #254f38; color: white; white-space: nowrap; }
+    button:disabled { opacity: .7; cursor: default; }
+    .recheck { margin-top: 17px; padding: 19px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .recheck button { color: #254f38; background: #f2f7ef; border-color: #9eb3a3; }
+    .recheck p { font-size: .9rem; margin-top: 4px; }
+    .notice { margin-bottom: 17px; border: 1px solid #a1c6aa; border-radius: 8px; background: #eef8ed; padding: 10px 14px; color: #264d36; }
+    .notice.alert { border-color: #ddb7af; background: #fff4f1; color: #752c21; }
+    @media (max-width: 600px) {
+      header nav, main { padding-left: 16px; padding-right: 16px; }
+      main { padding-top: 29px; }
+      fieldset, .recheck { padding: 17px; }
+      .grid { grid-template-columns: 1fr; gap: 18px; }
+      .recheck { align-items: start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Workspace">
+      <a class="brand" href="/">Role<span>Trail</span></a>
+      <a href="/">Back to overview</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Search preferences</h1>
+    <p class="intro">Choose the titles and locations RoleTrail should look for on your next scan.</p>
+    $message
+    <form class="card" action="/profile" method="post">
+      <fieldset $disabled aria-label="Search preferences">
+        <div class="grid">
+          <div>
+            <label for="titles">Target roles</label>
+            <p id="titles-hint" class="hint">One job title per line. Include alternate titles you would consider.</p>
+            <textarea id="titles" name="target_titles" required maxlength="5000" aria-describedby="titles-hint">$target_titles</textarea>
+          </div>
+          <div>
+            <label for="locations">Locations</label>
+            <p id="locations-hint" class="hint">One city or country per line. Add <strong>Remote</strong> if you want remote roles, and list the countries where you can work.</p>
+            <textarea id="locations" name="locations" required maxlength="5000" aria-describedby="locations-hint">$locations</textarea>
+          </div>
+          <div>
+            <label for="skills">Skills <span>optional</span></label>
+            <p id="skills-hint" class="hint">One skill per line. These supplement skills read from your master résumé.</p>
+            <textarea id="skills" name="skills" maxlength="5000" aria-describedby="skills-hint">$skills</textarea>
+          </div>
+          <div>
+            <label for="experience">Professional start date <span>optional</span></label>
+            <p id="experience-hint" class="hint">$date_note</p>
+            <input type="date" id="experience" name="years_experience_start" value="$years_experience_start" max="$today" $date_disabled aria-describedby="experience-hint">
+          </div>
+        </div>
+        <div class="actions"><button type="submit">Save preferences</button></div>
+      </fieldset>
+    </form>
+    <form class="card recheck" action="/profile/recheck" method="post">
+      <div>
+        <h2>Saved jobs</h2>
+        <p>Recheck saved jobs offline using your latest saved preferences.</p>
+      </div>
+      <button type="submit" $disabled>Recheck saved jobs</button>
+    </form>
+  </main>
+</body>
+</html>

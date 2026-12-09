@@ -58,7 +58,7 @@ def test_catalog_is_read_only_and_available_in_research_inbox(monkeypatch):
         raise AssertionError("The catalog does not need a database session")
 
     monkeypatch.setattr(store, "session", no_db)
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
     response = client.get("/api/research/sources")
     assert response.status_code == 200
     assert response.json() == {"sources": discovery_sources()}
@@ -84,7 +84,7 @@ def test_catalog_escapes_display_text_and_ignores_unsafe_links(monkeypatch):
     unsafe = dict(source, name="Unsafe destination", url="javascript:alert(1)")
     monkeypatch.setattr(leads, "discovery_sources", lambda: [source, unsafe])
 
-    page = TestClient(app).get("/leads").text
+    page = TestClient(app, base_url="http://127.0.0.1:8765").get("/leads").text
     assert "&lt;Test source&gt;" in page
     assert "Research &amp; discovery" in page
     assert "&lt;b&gt;Check&lt;/b&gt;" in page
@@ -94,7 +94,7 @@ def test_catalog_escapes_display_text_and_ignores_unsafe_links(monkeypatch):
 
 def test_saved_public_post_stays_a_research_lead_after_review(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "catalog.db")
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
     headers = {"x-req-radar": "local"}
     post = {"title": "Hiring software engineers", "url": "https://x.com/example/status/123"}
     assert client.post("/api/research/signals", json=post, headers=headers).json()["added"]

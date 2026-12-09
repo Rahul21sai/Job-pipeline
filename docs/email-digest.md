@@ -11,7 +11,7 @@ python jf.py daily --no-classify
 python -m jobfinder.mail_digest --dry-run
 ```
 
-The first command gathers public listings and runs the existing eligibility checks. With `--no-classify` it does not call a model. The second command reads the saved database and prints the email to your terminal. It needs no SMTP configuration and leaves the database unchanged. An empty result describes only the saved assessments. Check the discovery log to see whether all your sources responded.
+The first command gathers public listings and runs the existing eligibility checks. With `--no-classify` it does not call a model. The second command reads the saved database and prints the email to your terminal. It needs no SMTP configuration and leaves the database unchanged. Use `--db PATH` to preview a separate SQLite snapshot. An empty result describes only the saved assessments. Check the discovery log to see whether all your sources responded.
 
 ## Enable delivery to yourself
 
@@ -31,7 +31,7 @@ Set these values in your private project `.env` on the machine that runs discove
 python -m jobfinder.mail_digest --send
 ```
 
-An acceptance message means the SMTP server accepted the email. Check the owner's inbox or spam folder for receipt. Missing settings, connection refusals and an unresolved delivery produce a nonzero exit. No other channel is required. The Telegram delivery cursor is independent.
+Email delivery uses the database paired with the current checkout's settings. To test live delivery from a separate database, run from a separate checkout with its own test database and credentials. An acceptance message means the SMTP server accepted the email. Check the owner's inbox or spam folder for receipt. Missing settings, connection refusals and an unresolved delivery produce a nonzero exit. No other channel is required. The Telegram delivery cursor is independent.
 
 ## Schedule one daily run
 

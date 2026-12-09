@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import threading
 from datetime import datetime, timezone
+from ipaddress import ip_address
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -23,6 +26,7 @@ from .advisor_review import ZONE, freshness, inactive
 from .discover import details
 from .leads import router as leads_router
 from .market_web import router as market_router
+from .onboarding import build_profile_router
 from .profile import load_profile
 from .tracker_web import router as tracker_router
 
@@ -30,20 +34,66 @@ app = FastAPI(title="RoleTrail")
 app.include_router(advisor_router)
 app.include_router(leads_router)
 app.include_router(market_router)
+app.include_router(build_profile_router())
 app.include_router(tracker_router)
 
 
+_AUTHORITY = re.compile(r"(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?", re.I | re.ASCII)
+
+
+def _request_origin(request: Request) -> str | None:
+    hosts = request.headers.getlist("host")
+    scheme = request.scope["scheme"]
+    if len(hosts) != 1 or scheme not in {"http", "https"}:
+        return None
+    authority = hosts[0].lower()
+    if not _AUTHORITY.fullmatch(authority):
+        return None
+    try:
+        url = urlsplit(f"{scheme}://{authority}")
+        host, port = url.hostname, url.port
+    except ValueError:
+        return None
+
+    # Browsers omit the default port in Origin, even if a proxy includes it in Host.
+    netloc = f"[{host}]" if ":" in host else host
+    default_port = 443 if scheme == "https" else 80
+    origin = f"{scheme}://{netloc}" if port in {None, default_port} else f"{scheme}://{netloc}:{port}"
+    if host == "localhost":
+        return origin
+    try:
+        if ip_address(host).is_loopback:
+            return origin
+    except ValueError:
+        pass
+
+    # An authenticated HTTPS proxy must preserve Host and supply the real scheme.
+    proxy_origins = config.env("JF_ALLOWED_ORIGINS").split(",")
+    if scheme == "https" and origin in {value.strip().lower() for value in proxy_origins}:
+        return origin
+    return None
+
+
 @app.middleware("http")
-async def same_origin_writes(request: Request, call_next):
-    """Reject cross-site browser writes to the private local workspace."""
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-        origin = request.headers.get("origin")
-        expected = f"{request.url.scheme}://{request.url.netloc}"
-        fetch_site = request.headers.get("sec-fetch-site")
-        if ((origin is not None and origin != expected)
-                or fetch_site not in {None, "none", "same-origin"}):
-            return JSONResponse({"detail": "Open RoleTrail to make this change."}, 403)
-    return await call_next(request)
+async def private_workspace(request: Request, call_next):
+    """Reject untrusted host names and cross-origin requests before accessing data."""
+    expected = _request_origin(request)
+    origins = request.headers.getlist("origin")
+    fetch_sites = request.headers.getlist("sec-fetch-site")
+    if expected is None:
+        response = JSONResponse({"detail": "Unrecognized RoleTrail host."}, 400)
+    elif ((origins and origins != [expected])
+          or (fetch_sites and fetch_sites not in (["none"], ["same-origin"]))):
+        response = JSONResponse({"detail": "Open RoleTrail directly to access this workspace."}, 403)
+    else:
+        response = await call_next(request)
+
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"  # Workbench embeds its own PDF preview.
+    return response
 
 
 # Long-running work (a find sweep, a tailor) is pushed to a thread so the page
@@ -69,20 +119,16 @@ def api_status():
     engine = compiler.find_engine()
     provider, spec = llm.resolve_provider(None)
     key_ok, key_msg = llm.check_key(provider)
-    profile = load_profile()
     with store.session() as conn:
         jobs = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
         apps = conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0]
         sent = sum(int(r["sent"] or 0) for r in store.channel_funnel(conn))
     return {
         "engine": engine.kind if engine else None,
-        "engine_path": engine.path if engine else None,
         "provider": provider,
         "model": spec["model"],
         "key_ok": key_ok,
         "key_message": key_msg,
-        "author": profile.author,
-        "master": profile.master_tex_path,
         "jobs": jobs,
         "applications": apps,
         "sent": sent,
@@ -128,12 +174,14 @@ def api_gate(limit: int = 60):
     with store.session() as conn:
         counts = {
             b: conn.execute(
-                "SELECT COUNT(*) FROM jobs WHERE eligibility = ? AND " + store.active_job_sql(),
+                "SELECT COUNT(*) FROM jobs WHERE eligibility = ? AND " + store.active_job_sql()
+                + " AND " + store.verified_eligibility_sql(),
                 (b,),
             ).fetchone()[0] for b in eligibility.BUCKETS
         }
         counts["ungated"] = conn.execute(
-            "SELECT COUNT(*) FROM jobs WHERE eligibility IS NULL AND " + store.active_job_sql()
+            "SELECT COUNT(*) FROM jobs WHERE " + _BUCKET_SQL["ungated"] + " AND "
+            + store.active_job_sql()
         ).fetchone()[0]
         return {"counts": counts,
                 "eligible": rows("eligible"),
@@ -245,10 +293,10 @@ def api_digest_send():
 # writes - it is the absence of one, which is a different thing from rejected
 # and has to stay visibly different or unassessed rows look ruled out.
 _BUCKET_SQL = {
-    "eligible": "eligibility = 'eligible'",
+    "eligible": "eligibility = 'eligible' AND " + store.verified_eligibility_sql(),
     "needs_eyeball": "eligibility = 'needs_eyeball'",
     "rejected": "eligibility = 'rejected'",
-    "ungated": "eligibility IS NULL",
+    "ungated": "(eligibility IS NULL OR NOT " + store.verified_eligibility_sql() + ")",
 }
 
 # Deliberately the same ordering as store.list_jobs: the filtered board and the
@@ -322,7 +370,8 @@ def api_jobs(limit: int = 40, min_score: float = 55.0, bucket: str = "",
     """
     clause, params = _jobs_where(min_score, bucket, q.strip())
     with store.session() as conn:
-        rows = conn.execute("SELECT * FROM jobs WHERE " + clause + _JOBS_ORDER,
+        rows = conn.execute("SELECT *, " + store.verified_eligibility_sql() +
+                            " AS verified_eligibility FROM jobs WHERE " + clause + _JOBS_ORDER,
                             [*params, limit]).fetchall()
     out = []
     for r in rows:
@@ -335,11 +384,12 @@ def api_jobs(limit: int = 40, min_score: float = 55.0, bucket: str = "",
              "title": r["title"], "location": r["location"], "url": market.public_link(r["url"]),
              "source": market.field(r, "source").split(":")[0], "status": r["status"],
              "reasons": json.loads(r["fit_reasons"]) if r["fit_reasons"] else [],
-             "eligibility": r["eligibility"],
+             "eligibility": r["eligibility"] if r["verified_eligibility"] else None,
              "ruled_out_on": (_ruled_out_on(gate_reasons)
                               if r["eligibility"] == "rejected" else None),
              "why": gate_reasons[0] if gate_reasons else "",
-             "has_description": bool((r["description"] or "").strip())})
+             "has_description": bool((r["description"] or "").strip()
+                                     and not r["description_is_summary"])})
     return out
 
 
@@ -351,7 +401,7 @@ def api_applications(limit: int = 60):
         {"id": r["id"], "company": r["company"], "role": r["role"],
          "coverage": r["ats_coverage"], "pages": r["page_count"],
          "outcome": r["outcome"], "created": (r["created_at"] or "")[:10],
-         "pdf": r["pdf_path"], "url": market.public_link(r["job_url"]),
+         "pdf": _generated_pdf(r["pdf_path"]) is not None, "url": market.public_link(r["job_url"]),
          # channel and applied_at are what make the funnel readable; a row with
          # no applied_at is a PDF on disk, not an application, and the pipeline
          # has to say so rather than quietly counting it as sent.
@@ -390,14 +440,27 @@ def api_task(name: str):
     return _get_task(name)
 
 
+def _generated_pdf(stored_path: str | None) -> Path | None:
+    if stored_path:
+        try:
+            path = Path(stored_path).resolve(strict=True)
+            if (path.is_relative_to(config.OUTPUT_DIR.resolve())
+                    and path.suffix.lower() == ".pdf" and path.is_file()):
+                return path
+        except (OSError, RuntimeError, ValueError):
+            pass
+    return None
+
+
 @app.get("/api/pdf/{application_id}")
 def api_pdf(application_id: int):
     with store.session() as conn:
         row = conn.execute("SELECT pdf_path FROM applications WHERE id = ?",
                            (application_id,)).fetchone()
-    if not row or not row["pdf_path"] or not Path(row["pdf_path"]).exists():
+    path = _generated_pdf(row["pdf_path"]) if row else None
+    if path is None:
         raise HTTPException(404, "no PDF for that application")
-    return FileResponse(row["pdf_path"], media_type="application/pdf")
+    return FileResponse(path, media_type="application/pdf")
 
 
 @app.post("/api/find")
@@ -1097,7 +1160,7 @@ async function status(){
   // line of text whose entire content is that nothing is the matter. So the
   // healthy state is three plain counts; the machinery appears only when it is
   // broken, which is the only time anyone would look for it. Nothing is lost -
-  // the full configuration is on hover, and /api/status still returns it all.
+  // the selected model and PDF engine are still on hover.
   const faults = [];
   if (!s.key_ok)
     faults.push('<span class="bad">no API key &mdash; '

@@ -67,7 +67,7 @@ def test_digest_reads_sqlite_rows_by_key():
     # The reason field was read - but it prints translated now, not raw.
     # "degree-substitutable" is the gate's own vocabulary; what reaches the
     # phone is what it means for the reader.
-    assert "Your degree counts instead of" in text
+    assert "Confirm whether your degree meets the alternative" in text
 
 
 def test_digest_tolerates_a_row_missing_optional_keys():

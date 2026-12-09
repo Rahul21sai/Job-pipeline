@@ -109,6 +109,19 @@ def test_empty_digest_never_claims_a_scan_succeeded(db, configured):
     assert "No new matches" in text and "scan ran" not in text
 
 
+def test_digest_omits_closed_and_unconfirmed_legacy_degree_matches(db):
+    job(db, "Former opening")
+    job(db, "Pending degree check")
+    job(db, "Current opening")
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE jobs SET status='closed' WHERE title='Former opening'")
+        conn.execute("UPDATE jobs SET eligibility_reasons=? WHERE title='Pending degree check'",
+                     ('["degree-substitutable: a degree satisfies the 3-year alternative"]',))
+    body = mail.run(db, now=NOW)
+    assert "Current opening" in body
+    assert "Former opening" not in body and "Pending degree check" not in body
+
+
 def test_definitive_failure_releases_reservation(db, configured):
     job(db, "Backend role")
     with pytest.raises(mail.DefinitelyUnsent):
@@ -223,6 +236,27 @@ def test_cli_missing_database_fails_without_creating_one(tmp_path, capsys):
     path = tmp_path / "absent.db"
     assert mail.main(["--db", str(path), "--dry-run"]) == 1
     assert not path.exists() and "run discovery first" in capsys.readouterr().err
+
+
+def test_cli_previews_a_snapshot_but_sends_only_the_checkout_database(
+    db, configured, monkeypatch, capsys
+):
+    checkout_db = db.with_name("checkout.db")
+    store.connect(checkout_db).close()
+    monkeypatch.setattr(mail.config, "DB_PATH", checkout_db)
+    smtp = MagicMock()
+    smtp.send_message.return_value = {}
+    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", lambda *args, **kwargs: smtp)
+    before = db.read_bytes()
+
+    assert mail.main(["--db", str(db), "--dry-run"]) == 0
+    assert mail.main(["--db", str(db), "--send"]) == 1
+    assert "requires this checkout's database" in capsys.readouterr().err
+    smtp.send_message.assert_not_called()
+    assert db.read_bytes() == before
+
+    assert mail.main(["--send"]) == 0
+    smtp.send_message.assert_called_once()
 
 
 def test_invalid_timezone_is_actionable(db):

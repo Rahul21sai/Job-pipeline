@@ -19,6 +19,11 @@ TESTS_DIR = ROOT / "tests"
 
 DB_PATH = DATA_DIR / "jobfinder.db"
 
+
+def is_owner_database(path: Path) -> bool:
+    """Keep checkout credentials paired with that checkout's database."""
+    return path.resolve() == DB_PATH.resolve()
+
 #: Names of variables .env replaced because the OS environment already held a
 #: *different* value. Names only - never values. `jf doctor` prints these.
 ENV_OVERRIDDEN: list[str] = []

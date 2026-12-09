@@ -84,6 +84,7 @@ def test_ambiguous_historical_rows_are_both_preserved(tmp_path):
         jid, fresh = store.upsert_job(db, job)
         assert fresh and jid not in origins
         assert db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 3
+        assert [row["id"] for row in store.list_jobs(db)] == [jid]
 
 
 def test_unidentified_aggregator_does_not_clobber_prior_amazon_url(tmp_path):

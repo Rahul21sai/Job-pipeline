@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from . import (adzuna, ats_boards, board_registry, careerjet, goldman, himalayas,
                internal_boards, manual, oracle_hcm, rss, unstop, workday)
-from .base import JobPosting, dedupe, fetch, html_to_text
+from .base import JobPosting, ProfileSearchError, dedupe, fetch, html_to_text
 
 __all__ = ["JobPosting", "dedupe", "fetch", "html_to_text", "manual",
            "adzuna", "ats_boards", "rss", "workday", "oracle_hcm",
@@ -92,19 +92,13 @@ def run_sources(profile, config_module,
     postings: list[JobPosting] = []
     notes: list[str] = []
 
-    if adzuna.configured():
-        try:
-            found = adzuna.search_profile(profile)
-            postings += found
-            notes.append(f"adzuna: {len(found)} posting(s)")
-        except Exception as exc:  # noqa: BLE001 - surfaced as a note
-            notes.append(f"adzuna failed: {exc}")
-    else:
-        notes.append("adzuna skipped: ADZUNA_APP_ID / ADZUNA_APP_KEY not set")
-
     # Boards and feeds are fetched concurrently: ~29 sequential HTTP round
     # trips against slow endpoints dominates the wall clock otherwise.
     tasks: list[tuple[str, object]] = []
+    if adzuna.configured():
+        tasks.append(("adzuna", lambda: adzuna.search_profile(profile, report_failures=True)))
+    else:
+        notes.append("adzuna skipped: ADZUNA_APP_ID / ADZUNA_APP_KEY not set")
 
     # config.py's hand-curated tokens, unioned with the boards resolved from the
     # five source PDFs by tools/probe_ats.py. The registry contributes 28 boards
@@ -149,7 +143,7 @@ def run_sources(profile, config_module,
         for place in places:
             tasks.append((f"workday:{tenant}:{place}",
                           lambda t=tenant, s=shard, si=site, c=company, p=place:
-                          workday.jobs(t, s, si, c, p)))
+                          workday.jobs(t, s, si, c, p, configured_board=True)))
     for host, site_number, company in oracle_hcm.SEEDS:
         # limit=100 rather than the adapter's default 20: JPMorgan alone has
         # 1,666 requisitions, and sortBy=POSTING_DATES_DESC means a narrow page
@@ -186,7 +180,7 @@ def run_sources(profile, config_module,
     # but it needs a free affiliate key.
     if careerjet.configured():
         tasks.append(("careerjet",
-                      lambda: careerjet.search_profile(profile)))
+                      lambda: careerjet.search_profile(profile, report_failures=True)))
     else:
         notes.append("careerjet skipped: CAREERJET_API_KEY not set "
                      "(free key at careerjet.com/partners/api)")
@@ -217,9 +211,14 @@ def run_sources(profile, config_module,
                     found = future.result()
                     postings += found
                     notes.append(f"{label}: {len(found)} posting(s)")
-                except himalayas.SearchError as exc:
+                except (himalayas.SearchError, workday.SearchError) as exc:
                     postings += exc.postings
                     notes.append(f"{label} failed: {exc}; preserved {len(exc.postings)} posting(s)")
+                except ProfileSearchError as exc:
+                    postings += exc.postings
+                    if exc.successful:
+                        notes.append(f"{label}: {len(exc.postings)} posting(s)")
+                    notes.append(f"{label} failed: {exc}")
                 except Exception as exc:  # noqa: BLE001 - surfaced as a note
                     notes.append(f"{label} failed: {exc}")
 

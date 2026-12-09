@@ -37,8 +37,9 @@ function displayDate(value, options) {
 let snapshot;
 let activeFilter = 'all';
 let roleLimit = 6;
+let importLimit = 3;
+let scanReady = false;
 let scanRunning = false;
-let briefAction;
 
 function setText(selector, value) {
   $(selector).textContent = value;
@@ -64,66 +65,97 @@ function dueQueues(data) {
   const outreach = data.summary.followups - application;
   return {
     application, outreach,
-    url: outreach ? application ? '#next-title' : '/outreach' : '/tracker?view=due',
+    url: outreach ? application ? '#next-steps' : '/outreach' : '/tracker?view=due',
   };
+}
+
+function firstVisit(data) {
+  const {summary, pipeline, scans} = data;
+  return !scans.latest && !summary.newly_observed && !summary.priorities && !summary.checked_openings
+    && !summary.research_leads && !summary.followups && !pipeline.prepared && !pipeline.sent;
 }
 
 function paintBrief(data) {
   const counts = data.summary;
-  let title, description, label;
-  if (counts.apply) {
+  const gettingStarted = data.profileConfigured === false && firstVisit(data);
+  let title, description, label, url, filter;
+  if (gettingStarted) {
+    title = 'Set up your search';
+    description = 'Choose the job titles and locations you want to see. Then run a source scan to find openings.';
+    label = 'Set search preferences';
+    url = '/profile';
+  } else if (counts.followups) {
+    title = `${plural(counts.followups, 'follow-up')} due`;
+    description = 'Review the applications or outreach records that are due for a check-in.';
+    label = 'Open follow-ups';
+    url = dueQueues(data).url;
+  } else if (counts.apply) {
     title = counts.apply === 1 ? 'One role ready to review'
       : `${number.format(counts.apply)} roles ready to review`;
     description = 'Check the employer’s posting and see how each role matches your experience.';
     label = 'Review eligible roles';
-    briefAction = () => activateRoles('apply');
+    url = '#roles';
+    filter = 'apply';
   } else if (counts.verify) {
     title = counts.verify === 1 ? 'One role needs a closer look'
       : `${number.format(counts.verify)} roles need a closer look`;
-    description = 'Confirm the missing experience or location details on the employer’s posting.';
+    description = 'Open the screening notes and check the missing details on the employer’s posting.';
     label = 'Review openings';
-    briefAction = () => activateRoles('verify');
+    url = '#roles';
+    filter = 'verify';
   } else if (counts.checked_openings) {
-    title = counts.checked_openings === 1 ? 'One checked opening to revisit'
-      : `${number.format(counts.checked_openings)} checked openings to revisit`;
-    description = 'Review the imported snapshots and confirm each role on the employer’s site.';
-    label = 'Review checked openings';
-    briefAction = () => activateRoles('checked');
-  } else if (counts.followups) {
-    title = 'Follow-ups are due';
-    description = `Check the next step for ${plural(counts.followups, 'record')}.`;
-    label = 'Open follow-ups';
-    briefAction = () => { location.href = dueQueues(data).url; };
-  } else if (!data.scans?.last_success && !data.scans?.latest?.successful) {
-    title = 'Start with a source scan';
-    description = 'Check employer boards and other configured sources for software and AI openings.';
+    title = 'Revisit imported openings';
+    description = 'These snapshots preserve earlier checks. Open the employer postings to confirm availability.';
+    label = 'Review imported openings';
+    url = '#imported-openings';
+  } else if (!data.scans.latest) {
+    title = 'Run your first source scan';
+    description = 'Check employer boards and configured sources for openings. Scan coverage will appear here.';
     label = 'Run a scan';
-    briefAction = beginScan;
+  } else if (data.scans.status === 'running' && !data.scans.interrupted) {
+    title = 'Source scan in progress';
+    description = 'Coverage and discovery counts update when the scan finishes.';
+    label = 'View source coverage';
+    url = '#source-health';
+  } else if (!data.scans.last_success && !data.scans.latest.successful) {
+    title = 'Check your job sources';
+    description = 'A successful scan is still needed. See source coverage for the latest attempt.';
+    label = 'View source coverage';
+    url = '#source-health';
   } else if (data.scans.stale) {
-    title = 'Check for fresh openings';
-    description = 'Run a scan to update your saved openings and today’s recommendations.';
+    title = 'Check for newer openings';
+    description = 'Run a scan to refresh the saved jobs and see which postings RoleTrail finds today.';
     label = 'Run a scan';
-    briefAction = beginScan;
   } else {
-    title = 'No priority roles today';
-    description = 'Browse saved jobs or bring a lead into your research inbox.';
+    title = 'No roles in your shortlist';
+    description = 'Browse the saved postings to review other openings.';
     label = 'Browse saved jobs';
-    briefAction = () => { location.href = '/workbench#jobs'; };
+    url = '/workbench#jobs';
   }
+  setText('#brief-label', gettingStarted ? 'Getting started' : 'Today’s brief');
   setText('#brief-title', title);
   setText('#brief-description', description);
   const action = $('#brief-action');
-  action.innerHTML = `${label} ${arrows('arrow')}`;
-  action.disabled = scanRunning && briefAction === beginScan;
-  action.hidden = false;
+  const link = $('#brief-link');
+  action.hidden = Boolean(url);
+  link.hidden = !url;
+  if (url) {
+    link.href = url;
+    link.dataset.roleFilter = filter || '';
+    link.innerHTML = `${label} ${arrows('arrow')}`;
+  } else {
+    action.innerHTML = `${label} ${arrows('arrow')}`;
+  }
 }
 
-function nextItem(title, caption, url, icon, tint) {
-  return `<a class="next-item" href="${safe(url)}">
+function nextItem(title, caption, url, icon, tint, filter = '') {
+  const control = url ? 'a' : 'button';
+  const attributes = url ? `href="${safe(url)}" data-role-filter="${filter}"` : 'type="button" data-start-scan';
+  return `<${control} class="next-item" ${attributes}>
     <span class="metric-icon ${tint}">${arrows(icon)}</span>
     <span class="next-copy"><strong>${safe(title)}</strong><small>${safe(caption)}</small></span>
     ${arrows('arrow')}
-  </a>`;
+  </${control}>`;
 }
 
 function followupLink(url) {
@@ -133,6 +165,16 @@ function followupLink(url) {
 
 function paintNext(data) {
   const counts = data.summary;
+  if (firstVisit(data)) {
+    const firstAction = data.profileConfigured === false
+      ? nextItem('Run your first scan', 'Check employer boards and configured sources', null, 'refresh', 'lime')
+      : nextItem(data.profileConfigured ? 'Edit search preferences' : 'Set search preferences',
+        'Choose target titles and locations', '/profile', 'settings', 'sage');
+    const actions = [firstAction,
+      nextItem('Import a research ZIP', 'Bring in a saved shortlist or company list', '/leads#import-pack', 'research', 'blue')];
+    $('#next-list').innerHTML = actions.join('');
+    return;
+  }
   const queues = dueQueues(data);
   const actions = queues.application && queues.outreach ? [
     nextItem('Application follow-ups', plural(queues.application, 'record') + ' due',
@@ -142,16 +184,16 @@ function paintNext(data) {
   ] : (data.followups || []).slice(0, 2).map(followup =>
     nextItem(`Follow up with ${followup.company}`, followup.role, followupLink(followup.url), 'clock', 'sand'));
   if (counts.apply) {
-    actions.push(nextItem('Review eligible roles', plural(counts.apply, 'match'), '#roles', 'match', 'lime'));
+    actions.push(nextItem('Review eligible roles', plural(counts.apply, 'match'), '#roles', 'match', 'lime', 'apply'));
   } else if (counts.verify) {
-    actions.push(nextItem('Verify role requirements', plural(counts.verify, 'opening'), '#roles', 'search', 'sand'));
+    actions.push(nextItem('Verify role requirements', plural(counts.verify, 'opening'), '#roles', 'search', 'sand', 'verify'));
   }
   if (counts.checked_openings) {
     actions.push(nextItem('Recheck imported openings', plural(counts.checked_openings, 'snapshot'),
-      '#checked-openings', 'briefcase', 'lime'));
+      '#imported-openings', 'research', 'blue'));
   }
   if (!actions.length) {
-    actions.push(nextItem('Check source coverage', 'See the latest discovery run', '#sources-title', 'source', 'sage'));
+    actions.push(nextItem('Check source coverage', 'See the latest discovery run', '#source-health', 'source', 'sage'));
   }
   actions.push(nextItem('Review research leads', counts.research_leads
     ? plural(counts.research_leads, 'saved lead') : 'Open the research inbox', '/leads', 'research', 'sage'));
@@ -168,11 +210,10 @@ function paintMetrics(data) {
   setText('#metric-sent', number.format(data.pipeline.sent));
   setText('#metric-due', number.format(counts.followups));
   $('#due-metric').href = dueQueues(data).url;
-  for (const [name, count] of [['all', counts.priorities], ['apply', counts.apply],
-    ['verify', counts.verify], ['checked', counts.checked_openings]]) {
+  const apply = data.priorities.filter(role => role.recommendation === 'apply').length;
+  for (const [name, count] of [['all', data.priorities.length], ['apply', apply], ['verify', data.priorities.length - apply]]) {
     setText(`#count-${name}`, number.format(count));
   }
-  $('[data-filter="checked"]').hidden = !counts.checked_openings;
 }
 
 function roleRow(role) {
@@ -185,11 +226,16 @@ function roleRow(role) {
   const sourceCredit = source && role.source_label
     ? ` · <a href="${safe(source)}" target="_blank" rel="noopener noreferrer">${safe(role.source_label)}</a>`
     : '';
+  const observed = displayDate(role.freshness?.last_observed, {
+    timeZone: snapshot.timezone, month: 'short', day: 'numeric',
+  });
+  const freshness = role.freshness?.first_observed_today ? 'First seen today' : observed ? `Last seen ${observed}` : '';
   return `<article class="role-row">
     <span class="role-logo" aria-hidden="true">${safe(initial.toUpperCase())}</span>
     <div class="role-meta">
       <a class="role-title" href="${safe(review)}">${safe(role.title)}</a>
       <p>${safe(role.company)} · ${safe(location)}${sourceCredit}</p>
+      ${freshness ? `<p class="role-date">${safe(freshness)}</p>` : ''}
     </div>
     <div class="role-end">
       <span class="role-status ${eligible ? 'apply' : 'verify'}">${eligible ? 'Eligible' : 'Needs review'}</span>
@@ -213,50 +259,70 @@ function snapshotRow(opening) {
     <div class="role-meta">
       ${link ? `<a class="role-title" href="${safe(link)}" target="_blank" rel="noopener noreferrer">
         ${title}${arrows('external')}</a>` : `<strong class="role-title">${title}</strong>`}
-      <p>${company} · ${location}${observed ? ` · Checked ${safe(observed)}` : ''}</p>
+      <p>${company} · ${location}</p>
+      <p class="role-date">${observed ? `Snapshot checked ${safe(observed)}` : 'Snapshot check date unavailable'}</p>
       <p class="snapshot-requirements">${opening.requirements
         ? `<strong>Requirements</strong> ${safe(opening.requirements)}`
         : 'Requirements unavailable in snapshot.'}</p>
       ${opening.eligibility_review ? `<p><strong>Review note</strong> ${safe(opening.eligibility_review)}</p>` : ''}
       ${opening.advertised_compensation ? `<p><strong>Listed pay</strong> ${safe(opening.advertised_compensation)}</p>` : ''}
     </div>
-    <span class="role-status">Snapshot</span>
   </article>`;
 }
 
 function paintRoles() {
   if (!snapshot) return;
-  const query = $('#role-search').value.trim().toLowerCase();
-  const checked = activeFilter === 'checked';
-  const options = checked ? snapshot.private_pack.checked_openings : snapshot.priorities;
+  const options = snapshot.priorities;
+  const search = $('#role-search');
+  if (!options.length) search.value = '';
+  const query = search.value.trim().toLowerCase();
   const roles = options.filter(role =>
-    (checked || activeFilter === 'all' || role.recommendation === activeFilter)
+    (activeFilter === 'all' || role.recommendation === activeFilter)
       && (!query || [role.company, role.title, role.location].join(' ').toLowerCase().includes(query)));
-  setText('#roles-title', checked ? 'Checked openings' : 'Priority roles');
-  setText('#roles-caption', checked ? 'Imported snapshots. Confirm availability and requirements with the employer.'
-    : 'Openings ranked for your search.');
-  setText('#roles-browse span', checked ? 'Research inbox' : 'Browse all jobs');
-  $('#roles-browse').href = checked ? '/leads' : '/workbench#jobs';
+  $('.role-controls').hidden = !options.length;
+  setText('#roles-caption', snapshot.summary.priorities > options.length
+    ? `Showing ${number.format(options.length)} of ${number.format(snapshot.summary.priorities)} ranked postings.`
+    : 'Discovered postings ranked for your search.');
   const list = $('#role-list');
   if (!roles.length) {
-    const searchUrl = checked ? '/leads'
-      : query ? `/workbench?q=${encodeURIComponent(query)}#jobs` : '/workbench#jobs';
+    const scanned = snapshot.scans.latest;
+    const searchUrl = query ? `/workbench?q=${encodeURIComponent(query)}#jobs` : '/workbench#jobs';
     list.innerHTML = `<div class="empty-roles">
       <span class="metric-icon sage">${arrows('compass')}</span>
-      <strong>${query ? 'No openings match this search' : activeFilter === 'apply'
+      <strong>${query ? 'No openings match this search' : !scanned && !options.length ? 'Your shortlist is empty' : activeFilter === 'apply'
         ? 'No eligible matches' : activeFilter === 'verify' ? 'No roles waiting for review' : 'No priority roles yet'}</strong>
-      <p>${query ? 'Try a different company, title, or location.' : 'Check the full list of saved openings.'}</p>
-      <a class="text-link" href="${safe(searchUrl)}">${checked ? 'Research inbox' : 'Browse jobs'} ${arrows('arrow')}</a>
+      <p>${query ? 'Try a different company, title, or location.' : !scanned && !options.length
+        ? 'Run a source scan to start finding postings.' : 'Check the full list of saved openings.'}</p>
+      ${scanned || options.length ? `<a class="text-link" href="${safe(searchUrl)}">Browse jobs ${arrows('arrow')}</a>` : ''}
     </div>`;
     return;
   }
-  list.innerHTML = roles.slice(0, roleLimit).map(checked ? snapshotRow : roleRow).join('') +
+  list.innerHTML = roles.slice(0, roleLimit).map(roleRow).join('') +
     (roles.length > roleLimit
       ? '<button type="button" class="text-button role-more" id="show-more">Show more roles</button>' : '');
 }
 
+function paintImports() {
+  const panel = $('#imported-openings');
+  const openings = snapshot.private_pack.checked_openings;
+  panel.hidden = !openings.length;
+  if (!openings.length) return;
+  const roles = $('#roles');
+  if (snapshot.priorities.length) roles.after(panel);
+  else roles.before(panel);
+  setText('#imports-caption', `${plural(snapshot.summary.checked_openings, 'snapshot')} from earlier checks. Confirm availability with the employer.`);
+  $('#import-list').innerHTML = openings.slice(0, importLimit).map(snapshotRow).join('') +
+    (openings.length > importLimit
+      ? '<button type="button" class="text-button role-more" id="show-more-imports">Show more imported openings</button>' : '');
+}
+
 function paintPipeline(data) {
   const pipeline = data.pipeline;
+  if (!pipeline.prepared && !pipeline.sent) {
+    $('#pipeline-bars').innerHTML = `<p class="card-note">Your application history will appear here after you add a record.</p>
+      <a class="text-link" href="/tracker">Open application tracker ${arrows('arrow')}</a>`;
+    return;
+  }
   const stages = [['Prepared', pipeline.prepared], ['Sent', pipeline.sent],
     ['First replies', pipeline.replies], ['Interview', pipeline.interview]];
   const max = Math.max(1, ...stages.map(([, count]) => count));
@@ -273,8 +339,8 @@ function paintSources(data) {
   const badge = $('#source-state');
   const badgeState = scans.interrupted ? 'interrupted' :
     scans.status === 'ok' && scans.stale ? 'stale' : scans.status;
-  const labels = {ok: 'Checked today', stale: 'Scan due', partial: 'Partial',
-    failed: 'Failed', running: 'Scanning', not_run: 'Awaiting scan', interrupted: 'Interrupted'};
+  const labels = {ok: 'Checked today', stale: 'Scan due', partial: 'Partial coverage',
+    failed: 'Failed', running: 'Scanning', not_run: 'No scans yet', interrupted: 'Interrupted'};
   badge.textContent = labels[badgeState] || 'Unavailable';
   badge.className = `source-state ${badgeState || ''}`;
   let details = '<p>Run a scan to check your sources.</p>';
@@ -297,8 +363,11 @@ function paintSources(data) {
 async function loadDashboard() {
   $('#dashboard-error').hidden = true;
   try {
-    const data = await getJSON('/api/brief');
-    const firstLoad = !snapshot;
+    const [data, preferences] = await Promise.all([
+      getJSON('/api/brief'),
+      getJSON('/api/profile').catch(() => null),
+    ]);
+    data.profileConfigured = preferences?.configured;
     snapshot = data;
     const today = $('#today');
     today.replaceChildren();
@@ -307,9 +376,11 @@ async function loadDashboard() {
     today.hidden = false;
     paintBrief(data);
     paintNext(data);
+    paintScanButton();
     paintMetrics(data);
-    if (firstLoad && data.summary.checked_openings && !data.summary.priorities) selectFilter('checked');
+    if (!data.priorities.length && activeFilter !== 'all') selectFilter('all');
     else paintRoles();
+    paintImports();
     paintPipeline(data);
     paintSources(data);
     return data;
@@ -331,9 +402,11 @@ async function loadDashboard() {
 }
 
 function paintScanButton() {
-  $('#scan-button').disabled = scanRunning;
+  const disabled = !scanReady || scanRunning;
+  $('#scan-button').disabled = disabled;
   setText('#scan-button span', scanRunning ? 'Scanning sources…' : 'Scan sources');
-  if (briefAction === beginScan) $('#brief-action').disabled = scanRunning;
+  $('#brief-action').disabled = disabled;
+  document.querySelectorAll('[data-start-scan]').forEach(button => { button.disabled = disabled; });
 }
 
 async function monitorScan(current) {
@@ -349,7 +422,8 @@ async function monitorScan(current) {
     if (task.state === 'error' || scan?.scan_state === 'failed') {
       message = 'The scan did not complete successfully. Check your connections and try again.';
     } else if (task.state === 'done') {
-      message = `${plural(task.new || 0, 'new posting')} saved.`;
+      const completion = scan?.scan_state === 'partial' ? 'Scan finished with partial coverage.' : 'Scan finished.';
+      message = `${completion} ${plural(task.new || 0, 'new posting')} saved.`;
     } else {
       message = 'There is no active scan.';
     }
@@ -363,7 +437,7 @@ async function monitorScan(current) {
 }
 
 async function beginScan() {
-  if (scanRunning) return;
+  if (!scanReady || scanRunning) return;
   scanRunning = true;
   paintScanButton();
   setText('#scan-live', 'Checking configured sources…');
@@ -393,18 +467,20 @@ $('#menu-toggle').addEventListener('click', function () {
   this.setAttribute('aria-expanded', String(!open));
   this.setAttribute('aria-label', open ? 'Show navigation' : 'Hide navigation');
 });
-$('#brief-action').addEventListener('click', () => briefAction?.());
+$('#brief-action').addEventListener('click', beginScan);
 $('#scan-button').addEventListener('click', beginScan);
 $('#retry').addEventListener('click', loadDashboard);
 $('#eligible-metric').addEventListener('click', event => {
   event.preventDefault();
   activateRoles('apply');
 });
-$('#next-list').addEventListener('click', event => {
-  const roleLink = event.target.closest('a[href="#roles"], a[href="#checked-openings"]');
-  if (!roleLink) return;
-  event.preventDefault();
-  activateRoles(roleLink.hash === '#checked-openings' ? 'checked' : snapshot.summary.apply ? 'apply' : 'verify');
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-start-scan]')) beginScan();
+  const roleLink = event.target.closest('[data-role-filter]');
+  if (roleLink?.dataset.roleFilter) {
+    event.preventDefault();
+    activateRoles(roleLink.dataset.roleFilter);
+  }
 });
 document.querySelectorAll('[data-filter]').forEach(button => {
   button.addEventListener('click', () => selectFilter(button.dataset.filter));
@@ -420,12 +496,22 @@ $('#role-list').addEventListener('click', event => {
   paintRoles();
   $('#role-list').querySelectorAll('.role-title')[previousLimit]?.focus({preventScroll: true});
 });
+$('#import-list').addEventListener('click', event => {
+  if (event.target.id !== 'show-more-imports') return;
+  const previousLimit = importLimit;
+  importLimit += 3;
+  paintImports();
+  const nextOpening = $('#import-list').querySelectorAll('.snapshot-row')[previousLimit];
+  const focusTarget = nextOpening?.querySelector('a') || $('#imported-openings');
+  focusTarget.focus({preventScroll: true});
+});
 
 async function initialize() {
   const [data, task] = await Promise.all([
     loadDashboard(),
     getJSON('/api/task/find').catch(() => null),
   ]);
+  scanReady = true;
   scanRunning = task?.state === 'running';
   paintScanButton();
   if (scanRunning) {

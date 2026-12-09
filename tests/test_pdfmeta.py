@@ -114,11 +114,13 @@ class TestInjectHypersetup:
         assert latex.unbalanced_environments(out) == []
         assert out.count(r"\hypersetup") == 1
 
-    def test_structure_guard_accepts_the_rewrite(self, master_tex):
-        """The whole point: injection must not look like preamble tampering."""
-        out = self.inject(master_tex)
-        result = guards.check_latex_structure(master_tex, out)
-        assert result.passed, result.problems
+    def test_rewrites_only_the_uncommented_preamble_block(self, master_tex):
+        comment = "% Example: " + r"\hypersetup{pdftitle={leave this alone}}" + "\n"
+        original = comment + master_tex
+        out = self.inject(original)
+        assert out.startswith(comment)
+        assert latex.body_of(out) == latex.body_of(original)
+        assert guards.check_latex_structure(original, out).blocked
 
     def test_creates_a_block_when_none_exists(self):
         tex = ("\\documentclass{article}\n\\usepackage{hyperref}\n"

@@ -14,7 +14,7 @@ import os
 import urllib.parse
 
 from .. import config
-from .base import JobPosting, fetch
+from .base import JobPosting, fetch, search_titles
 
 SEARCH_URL = ("https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
               "?app_id={app_id}&app_key={app_key}&{query}")
@@ -55,8 +55,12 @@ def search(what: str, where: str = "", results_per_page: int = 25,
     except json.JSONDecodeError as exc:
         raise AdzunaError("Adzuna did not return JSON") from exc
 
+    results = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(results, list):
+        raise AdzunaError("Adzuna did not return a list of job records")
+
     out: list[JobPosting] = []
-    for job in payload.get("results", []):
+    for job in results:
         out.append(JobPosting(
             source="adzuna",
             company=((job.get("company") or {}).get("display_name") or ""),
@@ -65,19 +69,14 @@ def search(what: str, where: str = "", results_per_page: int = 25,
             url=job.get("redirect_url", ""),
             # Truncated by the API; tailoring re-fetches from the URL.
             description=job.get("description", ""),
+            description_is_summary=True,
             posted_at=(job.get("created") or "")[:10],
         ))
     return out
 
 
-def search_profile(profile, per_title: int = 15,
-                   where: str | None = None) -> list[JobPosting]:
+def search_profile(profile, per_title: int = 15, where: str | None = None, *,
+                   report_failures=False) -> list[JobPosting]:
     """One query per target title, against the profile's primary location."""
-    location = where or (profile.locations[0] if profile.locations else "")
-    out: list[JobPosting] = []
-    for title in profile.target_titles:
-        try:
-            out += search(title, location, results_per_page=per_title)
-        except Exception:
-            continue
-    return out
+    return search_titles(profile, lambda title, place: search(title, place, results_per_page=per_title),
+                         where, report_failures=report_failures)

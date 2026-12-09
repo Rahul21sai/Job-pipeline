@@ -8,7 +8,7 @@ python -m jobfinder.connections --preview-notion
 python -m jobfinder.connections --preview-whatsapp
 ```
 
-Previews read the local database and run offline. Keep previews with private application details in your terminal. Put credentials in the host's private `.env` and restart the dashboard after changing settings. See the [remote access guide](remote-access.md) for using the dashboard away from the host.
+Previews read the local database and run offline. Use `--db PATH` to preview a separate SQLite snapshot. Notion sync and WhatsApp delivery use the database paired with the current checkout's settings. For a live test, use a separate checkout with its own test database and credentials. Keep previews with private application details in your terminal. Put credentials in the host's private `.env` and restart the dashboard after changing settings. See the [remote access guide](remote-access.md) for using the dashboard away from the host.
 
 ## Mirror the application tracker to Notion
 

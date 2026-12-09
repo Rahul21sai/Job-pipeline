@@ -62,9 +62,9 @@ class TestTailorCommand:
     def test_exit_zero_and_artifacts(self, cli):
         assert jf.main(base_args(cli)) == 0
         out = Path(cli["out"])
-        assert len(list(out.glob("*.pdf"))) == 1
-        assert len(list(out.glob("*.tex"))) == 1
-        assert len(list(out.glob("*_metadata.json"))) == 1
+        assert len(list(out.glob("attempt-*/*.pdf"))) == 1
+        assert len(list(out.glob("attempt-*/*.tex"))) == 1
+        assert len(list(out.glob("attempt-*/*_metadata.json"))) == 1
 
     def test_summary_card_is_printed(self, cli, capsys):
         jf.main(base_args(cli))
@@ -106,8 +106,8 @@ class TestTailorCommand:
 
     def test_skip_compile_produces_no_pdf(self, cli):
         assert jf.main(base_args(cli, "--skip-compile")) == 0
-        assert list(Path(cli["out"]).glob("*.pdf")) == []
-        assert list(Path(cli["out"]).glob("*.tex"))
+        assert list(Path(cli["out"]).glob("attempt-*/*.pdf")) == []
+        assert list(Path(cli["out"]).glob("attempt-*/*.tex"))
 
     def test_missing_jd_file_exits_one(self, cli, capsys):
         code = jf.main(["tailor", "--resume", cli["master"],

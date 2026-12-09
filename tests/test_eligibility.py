@@ -50,6 +50,10 @@ def test_title_level(title, level):
     ("2-4 years of relevant experience", 2.0, False),
     ("1+ years of non-internship professional software development", 1.0, False),
     ("Minimum 5 years", 5.0, False),
+    ("Minimum 3 days in office per week. Entry level role.", 0.0, False),
+    ("Minimum 5 years of professional experience. 1+ years of JavaScript.", 5.0, False),
+    ("1+ years of JavaScript. Minimum 5 years of professional experience.", 5.0, False),
+    ("At least 1.5 years of professional experience", 1.5, False),
     # Review Focus #2 - the exact Visa REF088653W pattern. A naive regex
     # rejects this; the degree satisfies it.
     ("Bachelor's degree, OR 3+ years of relevant work experience", 3.0, True),
@@ -62,13 +66,29 @@ def test_extract_min_years(block, years, degree_sub):
 
 
 # ---- Step 4: the verifier ---------------------------------------------------
-def test_visa_degree_substitution_is_eligible():
+def test_visa_unconfirmed_degree_substitution_needs_review():
     job = Job("Software Engineer (1 - 2 years of experience in Python, GenAI)",
               "Basic Qualifications: Bachelor's degree, OR 3+ years of "
               "relevant work experience", "IN - Bengaluru, India")
     r = assess(job, PROF, CFG, today=TODAY)
-    assert r.bucket == "eligible", r.reasons
+    assert r.bucket == "needs_eyeball", r.reasons
     assert r.degree_substitutable is True
+
+
+def test_degree_does_not_waive_a_separate_experience_requirement():
+    job = Job("Software Engineer", "Bachelor's degree or 5+ years of relevant work experience. "
+              "Minimum 3 years of professional experience.", "Bengaluru, India")
+    result = assess(job, PROF, CFG, today=TODAY)
+    assert result.bucket == "rejected", result.reasons
+    assert result.required_min_years == 3
+    assert not result.degree_substitutable
+
+
+def test_numeric_requirement_still_clears_degree_alternative():
+    job = Job("Software Engineer", "Bachelor's degree or 3+ years of relevant work experience.",
+              "Bengaluru, India")
+    result = assess(job, PROF, CFG, today="2030-09-27")
+    assert result.bucket == "eligible", result.reasons
 
 
 def test_senior_title_is_rejected_on_proximity():
@@ -295,8 +315,7 @@ class TestDurationSpansAreNotLevels:
     def test_real_level_tokens_still_resolve(self, title, level):
         assert title_level(title) == level
 
-    def test_the_damaging_case_is_now_eligible(self):
-        """The regression that matters: verdict, not just label."""
+    def test_years_in_title_do_not_reject_a_degree_alternative(self):
         class Job:
             title = "Software Engineer (3-5 years experience)"
             description = ("Basic Qualifications: Bachelor's degree, OR 3+ "
@@ -314,7 +333,8 @@ class TestDurationSpansAreNotLevels:
             locations = ["Bangalore", "Bengaluru", "Hyderabad", "India", "Remote"]
 
         got = assess(Job(), Prof(), Cfg(), today="2026-09-27")
-        assert got.bucket == "eligible", got.reasons
+        assert got.bucket == "needs_eyeball", got.reasons
+        assert got.target_level == 1.5
         assert got.target_level == 1.5
 
 
@@ -618,7 +638,7 @@ class TestPlainLanguage:
         ("requires 2y, has 0.9y from employment start",
          "fail", "Wants 2 years — you have 0.9"),
         ("degree-substitutable: a degree satisfies the 3-year alternative",
-         "pass", "Your degree counts instead of 3 years"),
+         "unsure", "Confirm whether your degree meets the alternative to 3 years"),
         ("classifier band ZERO_TO_TWO against 0.9y from employment start",
          "pass", "Junior-friendly — AI's read, not stated"),
         ("classifier band FOUR_PLUS against 0.9y from employment start",

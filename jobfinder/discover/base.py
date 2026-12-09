@@ -10,6 +10,29 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from .. import config
 
 
+class ProfileSearchError(RuntimeError):
+    def __init__(self, postings, successful, failed):
+        super().__init__(f"{failed} role query(s) failed")
+        self.postings = postings
+        self.successful = successful
+
+
+def search_titles(profile, search, where, *, report_failures=False):
+    location = where or (profile.locations[0] if profile.locations else "")
+    postings = []
+    successful = failed = 0
+    for title in profile.target_titles:
+        try:
+            postings.extend(search(title, location))
+        except Exception:
+            failed += 1
+        else:
+            successful += 1
+    if failed and report_failures:
+        raise ProfileSearchError(postings, successful, failed)
+    return postings
+
+
 @dataclass
 class JobPosting:
     source: str
@@ -95,7 +118,7 @@ def employer_identity(source, url, posting_id=""):
         m = re.search(r"/jobs/(\d+)(?:/|$)", path)
         if m:
             scope, ident = "amazon", m[1]
-    elif host in ("boards.greenhouse.io", "job-boards.greenhouse.io",
+    elif host in ("boards.greenhouse.io", "boards.eu.greenhouse.io", "job-boards.greenhouse.io",
                   "job-boards.eu.greenhouse.io"):
         m = re.fullmatch(r"/([\w.-]+)/jobs/(\d+)", path)
         if m:
@@ -195,7 +218,11 @@ def fetch(url: str, timeout: int | None = None, *, allow_redirects: bool = True)
 
 def dedupe(postings: list[JobPosting]) -> list[JobPosting]:
     """Collapse the same posting seen through multiple sources, preferring the
-    variant with the longest description."""
+    authoritative source and complete description."""
+    def richness(item):
+        text = item.description or ""
+        return (bool(text.strip()) and not item.description_is_summary, len(text))
+
     best: dict[str, JobPosting] = {}
     for posting in postings:
         key = posting.fingerprint
@@ -205,8 +232,7 @@ def dedupe(postings: list[JobPosting]) -> list[JobPosting]:
             if from_employer(posting.source):
                 best[key] = posting
             continue
-        if incumbent is None or len(posting.description or "") > len(
-                incumbent.description or ""):
+        if incumbent is None or richness(posting) > richness(incumbent):
             if incumbent is not None and not posting.url:
                 posting.url = incumbent.url
             best[key] = posting

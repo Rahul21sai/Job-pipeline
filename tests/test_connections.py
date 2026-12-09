@@ -240,12 +240,30 @@ def test_notion_stops_before_writes_on_incomplete_or_duplicate_pagination(db, pr
 
 
 def test_check_notion_checks_schema_even_when_sync_is_off(db, provider, monkeypatch, capsys):
+    monkeypatch.setattr(config, "DB_PATH", db[0])
     monkeypatch.setenv("JF_NOTION_ENABLED", "false")
     assert connections.main(["--db", str(db[0]), "--check-notion"]) == 0
     assert len(provider.calls) == 1 and provider.calls[0][0] == "GET"
     assert connections.main(["--db", str(db[0]), "--sync-notion"]) == 1
     assert "opt in" in capsys.readouterr().err
     assert connections.connection_status(db[0])["notion"]["state"] == "off"
+
+
+@pytest.mark.parametrize("mode", ["--sync-notion", "--send-whatsapp"])
+def test_connection_cli_sends_only_the_checkout_database(mode, db, provider, monkeypatch, capsys):
+    path, _ = db
+    checkout_db = path.with_name("checkout.db")
+    monkeypatch.setattr(config, "DB_PATH", checkout_db)
+    before = path.read_bytes()
+    assert connections.main(["--db", str(path), mode]) == 1
+    assert "require this checkout's database" in capsys.readouterr().err
+    assert not provider.calls
+    assert path.read_bytes() == before
+    assert list(path.parent.iterdir()) == [path]
+
+    path.rename(checkout_db)
+    assert connections.main(["--db", str(checkout_db), mode]) == 0
+    assert provider.calls
 
 
 def _assessments(path, app):

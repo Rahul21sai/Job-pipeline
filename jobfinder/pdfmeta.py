@@ -39,7 +39,7 @@ import re
 import unicodedata
 from datetime import datetime
 
-from .latex import _match_group, latex_escape, tex_to_text
+from .latex import DOCUMENT_TOKEN, _match_group, latex_escape, tex_to_text
 
 # Windows-reserved characters plus the punctuation that shows up in real
 # company names: "J.P. Morgan Chase & Co."
@@ -105,18 +105,20 @@ _PDF_KEYS = ("pdftitle", "pdfauthor", "pdfsubject", "pdfkeywords", "pdfcreator",
              "pdfproducer")
 
 
-def _find_hypersetup(tex: str) -> tuple[int, int] | None:
-    """(start, end) span of the whole \\hypersetup{...} call, or None."""
-    idx = tex.find(r"\hypersetup")
-    if idx == -1:
-        return None
-    brace = tex.find("{", idx)
-    if brace == -1:
-        return None
-    close = _match_group(tex, brace)
-    if close == -1:
-        return None
-    return idx, close
+def _find_hypersetup(tex: str) -> tuple[int, int]:
+    """Span of a preamble hypersetup call, or the position to insert one."""
+    for token in DOCUMENT_TOKEN.finditer(tex):
+        if token.group() == r"\begin{document}":
+            return token.start(), token.start()
+        if token.group() != r"\hypersetup":
+            continue
+        arg = token.end()
+        while arg < len(tex) and tex[arg] in " \t\n":
+            arg += 1
+        end = _match_group(tex, arg)
+        if end >= 0:
+            return token.start(), end
+    return len(tex), len(tex)
 
 
 def _split_top_level(body: str) -> list[str]:
@@ -178,17 +180,12 @@ def inject_hypersetup(
     new_entries = [f"  {key}={{{latex_escape(value)}}}"
                    for key, value in fields.items() if value]
 
-    span = _find_hypersetup(tex)
-    if span is None:
-        # No hypersetup to amend. Add one immediately before \begin{document}
-        # so it still lands after \usepackage{hyperref}.
+    start, end = _find_hypersetup(tex)
+    if start == end:
+        # Add the new block in the preamble after the hyperref package.
         block = "\\hypersetup{\n" + ",\n".join(new_entries) + ",\n}\n\n"
-        marker = r"\begin{document}"
-        if marker in tex:
-            return tex.replace(marker, block + marker, 1)
-        return tex + "\n" + block
+        return tex[:start] + block + tex[start:] if start < len(tex) else tex + "\n" + block
 
-    start, end = span
     body = tex[tex.find("{", start) + 1 : end - 1]
     kept = [
         entry for entry in _split_top_level(body)

@@ -149,12 +149,12 @@ def _check(label, status, detail):
     return {"label": label, "status": status, "detail": detail}
 
 
-def _experience_check(gate, today):
+def _experience_check(gate, profile, today):
     required = gate.required_min_years
-    candidate = eligibility._candidate_yoe(config.ELIGIBILITY, today)
+    candidate = eligibility.candidate_yoe(profile, config.ELIGIBILITY, today)
     if required is None:
         return _check("Experience", "review", "The saved description gives no clear minimum.")
-    if gate.degree_substitutable:
+    if gate.degree_substitutable and (candidate is None or candidate < required):
         return _check(
             "Experience", "review", f"The posting allows a qualifying degree instead of {required:g} years. Confirm the degree requirement."
         )
@@ -238,7 +238,6 @@ def screen(row, job, profile, now, *, aligned=None, info=None, facts=None):
         decision = "skip"
     elif (
         gate.bucket != "eligible"
-        or gate.degree_substitutable
         or not market.public_link(job.url)
         or facts["observation_status"] in {"unknown", "stale"}
         or info["source_kind"] != "official"
@@ -335,7 +334,7 @@ def job_review(row, profile, evidence, now, comparison=None, *, screening=None):
         "Location", {"ok": "pass", "unknown": "review", "fail": "fail"}[location_status],
         f"{info['market_label']}. {location_detail[:1].upper()}{location_detail[1:]}.",
     )
-    experience_check = _experience_check(gate, today)
+    experience_check = _experience_check(gate, profile, today)
     pay, pay_check = _pay_review(row, job, evidence)
     available_check = _availability_check(row, job, facts, now)
     is_active = available_check["status"] != "fail"

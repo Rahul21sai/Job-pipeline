@@ -8,6 +8,7 @@ import json
 import pytest
 
 from jobfinder.discover import careerjet, unstop
+from jobfinder.discover.base import ProfileSearchError
 
 CJ = {"hits": 2, "jobs": [
     {"title": "Software Engineer", "company": "UiPath",
@@ -140,6 +141,10 @@ def test_careerjet_search_profile_survives_one_failing_title(monkeypatch):
     out = careerjet.search_profile(Profile())
     assert calls == ["Software Engineer", "Backend Engineer"]
     assert [j.title for j in out] == ["Backend Engineer"]
+    with pytest.raises(ProfileSearchError) as exc:
+        careerjet.search_profile(Profile(), report_failures=True)
+    assert exc.value.successful == 1
+    assert [j.title for j in exc.value.postings] == ["Backend Engineer"]
 
 
 # The live payload is richer than the plan's fixture: `details` carries the full

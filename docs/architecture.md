@@ -2,6 +2,8 @@
 
 **Goal** — Give one early-career software or AI engineer a short, credible queue of jobs they can act on each day. A useful result has a direct posting, an explanation of fit, an honest account of uncertainty and a practical next step. Judge the system by interviews per verified application and time to find a worthwhile opening.
 
+See the [product mind map, review findings and proposed shared service](product-design.md). The implementation today serves a single applicant per installation.
+
 ## One role from discovery to interview
 
 Imagine a founder posts a hiring link on X, a job alert arrives by mail, and the same opening appears on a company board.

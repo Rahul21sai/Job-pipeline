@@ -280,14 +280,37 @@ class TestStructure:
         assert not result.passed
         assert any("preamble" in p for p in result.problems)
 
-    def test_hypersetup_rewrite_is_exempt(self, master_tex):
+    def test_model_cannot_rewrite_hypersetup(self, master_tex):
         tailored = re.sub(r"\\hypersetup\{.*?\n\}",
                           "\\\\hypersetup{\n  pdftitle={Other},\n"
                           "  pdfkeywords={a, b},\n}",
                           master_tex, flags=re.DOTALL)
         assert tailored != master_tex, "fixture did not apply"
         result = guards.check_latex_structure(master_tex, tailored)
-        assert not any("preamble" in p for p in result.problems), result.problems
+        assert result.blocked
+        assert any("preamble" in p for p in result.problems), result.problems
+
+    @pytest.mark.parametrize("markup", [
+        r"\input{extra}", r"\textbf{\input{extra}}",
+        r"\href{https://example.test/extra}{profile}", "^^41",
+    ])
+    def test_blocks_added_active_markup(self, master_tex, markup):
+        tailored = master_tex.replace(r"\end{document}", markup + r"\end{document}")
+        assert guards.check_latex_structure(master_tex, tailored).blocked
+
+    def test_blocks_changed_link_destination(self, master_tex):
+        tailored = master_tex.replace("https://example.test/morgan",
+                                      "https://example.test/redirect")
+        assert guards.check_latex_structure(master_tex, tailored).blocked
+
+    def test_blocks_changed_body_input_argument(self, master_tex):
+        master_tex = master_tex.replace(r"\end{document}", r"\input{a}\end{document}")
+        tailored = master_tex.replace(r"\input{a}", r"\input{b}")
+        assert guards.check_latex_structure(master_tex, tailored).blocked
+
+    def test_blocks_commands_after_document(self, master_tex):
+        assert guards.check_latex_structure(
+            master_tex, master_tex + r"\input{extra}").blocked
 
     def test_missing_begin_document(self, master_tex):
         tailored = master_tex.replace(r"\begin{document}", "")

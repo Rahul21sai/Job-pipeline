@@ -68,7 +68,7 @@ def client(monkeypatch, tmp_path, master_tex):
 
     import jobfinder.web as web_module
     web_module._TASKS.clear()
-    return {"http": TestClient(web_module.app), "state": state,
+    return {"http": TestClient(web_module.app, base_url="http://127.0.0.1:8765"), "state": state,
             "tmp": tmp_path, "module": web_module}
 
 
@@ -140,7 +140,7 @@ class TestStatus:
         assert data["engine"] == "stub"
         assert data["provider"] in config.PROVIDERS
         assert data["key_ok"] is True
-        assert data["author"]
+        assert {"author", "master", "engine_path"}.isdisjoint(data)
         assert data["jobs"] == 0
         assert data["applications"] == 0
         assert data["boards"] == (len(config.GREENHOUSE_BOARDS)
@@ -373,7 +373,7 @@ class TestFindRoute:
             [posting, posting], ["greenhouse:sample: 2 posting(s)", "example failed: Timeout"],
         ))
         response = client["http"].post("/api/find", headers={
-            "Origin": "http://testserver", "Sec-Fetch-Site": "same-origin",
+            "Origin": str(client["http"].base_url), "Sec-Fetch-Site": "same-origin",
         })
         assert response.status_code == 200
         result = wait_for(client, "find")
