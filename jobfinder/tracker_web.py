@@ -6,6 +6,7 @@ from html import escape
 from urllib.parse import urlencode, quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
+from . import workspace_ui
 from . import store, tracker as t
 
 router = APIRouter()
@@ -329,11 +330,8 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
     )
     return f"""<!doctype html>
     <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Application tracker · RoleTrail</title><style>{STYLE}</style></head><body>
-    <header class="site-header"><nav aria-label="RoleTrail">
-      <strong><a href="/">RoleTrail</a></strong><a href="/jobs">Discover jobs</a><a href="/tracker" aria-current="page">Applications</a>
-      <a href="/workbench">Workbench</a><a href="/markets">Job markets</a><a href="/leads">Research inbox</a><a href="/outreach">Outreach and referrals</a>
-    </nav></header>
+    <title>Application tracker · RoleTrail</title><style>{STYLE}{workspace_ui.STYLE}</style></head><body>
+    {workspace_ui.navigation("tracker")}
     <main>
       <header class="page-title">
         <div><h1>Application tracker</h1><p>Keep a record of what you sent, the resume you used, and when to follow up.</p></div>

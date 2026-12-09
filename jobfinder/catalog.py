@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictBool
 
+from .workspace_ui import workspace
 from . import config, eligibility, market, scoring, store
 from .discover.base import html_to_text, posting_url_alias
 from .profile import load_profile
@@ -154,7 +155,7 @@ class Bookmark(BaseModel):
 
 @router.get("/jobs", response_class=HTMLResponse)
 def catalog_page():
-    return (_UI.joinpath("catalog.html").read_text(encoding="utf-8")
+    return (workspace(_UI.joinpath("catalog.html").read_text(encoding="utf-8"), "jobs")
             .replace("{{CATALOG_CSS}}", _UI.joinpath("catalog.css").read_text(encoding="utf-8"))
             .replace("{{CATALOG_JS}}", _UI.joinpath("catalog.js").read_text(encoding="utf-8")))
 
@@ -340,6 +341,12 @@ def _personalize(row, profile, now):
     checks = eligibility.explain(verdict.reasons)
     if verdict.bucket == "rejected":
         return False, 0, [check["text"] for check in checks if check["kind"] == "fail"]
+    if eligibility.bengaluru_remote(profile):
+        # Keep unclear or worldwide locations reviewable in All jobs without
+        # promoting them as matches for an India-specific remote search.
+        uncertain = [c["text"] for c in checks if c["topic"] == "location" and c["kind"] == "unsure"]
+        if uncertain:
+            return False, 0, uncertain
     if (not eligibility.setting(cfg, "allow_ftc", False)
             and eligibility.is_fixed_term("", row.get("employment_type") or "")):
         return False, 0, ["Fixed-term work is outside your search preferences"]

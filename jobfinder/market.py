@@ -19,7 +19,8 @@ from . import config
 
 MARKETS = {
     "india": "India · local listing",
-    "remote_india": "Remote · India listed or worldwide",
+    "remote_india": "Remote · India",
+    "remote_worldwide": "Remote · Worldwide",
     "remote_us": "Remote · US location",
     "remote_other": "Remote · other countries or regions",
     "remote_unknown": "Remote · country needs checking",
@@ -135,12 +136,23 @@ def public_link(url):
 
 def work_location(job):
     loc = field(job, "location")
-    mode = field(job, "workplace_type")
+    mode = field(job, "workplace_type").strip().capitalize()
     if mode in ("Remote", "Hybrid") and mode.lower() not in loc.lower():
         return f"{mode} - {loc}" if loc else mode
-    if mode == "OnSite" and _REMOTE.search(_fold(loc)):
+    if mode in ("Onsite", "On-site") and _REMOTE.search(_fold(loc)):
         return f"On-site only - {loc}"
     return loc
+
+
+def remote_from_bengaluru(location, description=""):
+    """Check the scope of an India remote result, including city restrictions."""
+    places = set(_IN.findall(_fold(location)))
+    for match in _RESIDENCY.finditer(description or ""):
+        restricted = set(_IN.findall(_fold(match[1])))
+        if restricted and restricted.isdisjoint({"india", "bengaluru", "bangalore"}):
+            return False
+        places.update(restricted)
+    return bool(places & {"bengaluru", "bangalore"}) or places == {"india"}
 
 
 def market_area(location, description="", *, distinguish_worldwide=False):
@@ -285,7 +297,7 @@ def load_evidence(path=None):
 
 def segment(job, *, evidence=None):
     company, src = field(job, "company"), field(job, "source").partition(":")[0].lower()
-    key = market_area(work_location(job), field(job, "description"))
+    key = market_area(work_location(job), field(job, "description"), distinguish_worldwide=True)
     kind = (
         "official"
         if src in _OFFICIAL

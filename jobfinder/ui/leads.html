@@ -20,7 +20,7 @@
       --muted: #60646c;
       --rule: #e6e7eb;
       --control: #d4d7dd;
-      --accent: #06785e;
+      --accent: #076454;
       --primary: #101828;
       --on-primary: #fff;
       --soft: #f4f5f6;
@@ -105,33 +105,87 @@
     .source-group summary { color: var(--accent); cursor: pointer; font-weight: 650; }
     .source-group ul { list-style: none; margin: 6px 0 0; padding: 0; }
     .source-group .item:first-child { border-top: 0; }
+    #signals { scroll-margin-top: 15px; }
+    #signals header, .review-actions, .review-footer, .review-controls {
+      display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+    #signals p, .review-footer, dialog p { font-size: 14px; }
+    .lead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 15px; align-items: center; }
+    .lead a { text-decoration: none; font-weight: 600; }
+    .lead a:hover { text-decoration: underline; }
+    .lead .source { color: var(--ink); }
+    .lead .source:hover { color: var(--accent); }
+    .lead small { margin: 3px 0; font-size: 13px; }
+    .lead summary, .lead .linked { cursor: pointer; font-size: 13px; color: var(--accent); }
+    .lead .linked { display: block; margin-top: 4px; }
+    .review-actions { justify-content: start; gap: 8px; }
+    .quiet { color: var(--ink); border-color: var(--control); background: var(--surface); }
+    .review-footer { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--muted); }
+    .review-controls { justify-content: flex-end; }
+    #review-result:not(:empty) { padding: 10px 0; color: var(--accent); font-size: 14px; }
+    dialog { padding: 24px; max-height: 92dvh; width: min(520px, 94vw); border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); }
+    dialog::backdrop { background: rgba(12,20,30,.42); }
+    dialog input:not([type=checkbox]), dialog textarea { display: block; width: 100%; margin: 3px 0 10px; }
+    dialog textarea { min-height: 56px; }
+    dialog .approval { display: flex; gap: 9px; align-items: flex-start; margin: 16px 0; }
+    dialog input[type=checkbox] { width: 16px; height: 16px; flex-shrink: 0; margin: 2px 0 0; accent-color: var(--accent); }
+    #review-error { color: var(--error-text); font-size: 14px; margin-bottom: 8px; }
     @media (max-width: 720px) {
+      .lead { grid-template-columns: minmax(0,1fr); gap: 5px; }
+      dialog { padding: 16px; }
       .grid { grid-template-columns: minmax(0, 1fr); }
       section { padding: 15px; }
     }
   </style>
 </head>
 <body>
-<header class="workspace-header">
-  <nav class="workspace-nav" aria-label="Workspace">
-    <a class="brand" href="/" aria-label="RoleTrail home">
-      <span class="workspace-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M6 24.5c4.1 0 7-2.9 7-6.5s2.9-6.5 7-6.5h4"/><path d="m21 7.5 4 4-4 4"/><circle cx="6" cy="24.5" r="1.75"/></svg></span>
-      RoleTrail
-    </a>
-    <div class="workspace-links">
-      <a href="/">Overview</a>
-      <a href="/jobs">Discover</a>
-      <a href="/tracker">Applications</a>
-    </div>
-  </nav>
-</header>
+<!-- WORKSPACE -->
 <main>
-<header><h1>Research inbox</h1><p>Keep companies worth researching in one place. An employer’s career page is the next check before treating a tip as an opening.</p></header>
+<header><h1>Research inbox</h1><p>Review the employer’s posting before adding a lead to your job search.</p></header>
 <div class="secondary-nav">
+  <a href="/connections">Import mail or social links</a>
+  <a href="#save-lead">Save a lead</a>
+  <a href="#watchlist">Employer watchlist</a>
+  <a href="#import-pack">Import a file</a>
   <a href="/markets">Job markets</a>
   <a href="/outreach">Outreach &amp; follow-ups</a>
 </div>
-<p id="run"></p><div id="msg" role="status"></div><div class="grid"><div><section><h2>Employer watchlist</h2><p>Search names, aliases and source categories. Imported links are leads and may be outdated.</p><label for="q">Find an employer</label><input id="q" type="search" placeholder="Company, startup, city or category"><p id="count"></p><div id="companies"></div><div class="actions"><button id="back">Previous</button><button id="more">Next</button></div></section></div>
+<p id="run"></p><div id="msg" role="status"></div>
+<section id="signals" aria-labelledby="review-heading">
+  <header>
+    <h2 id="review-heading">Saved links</h2>
+    <a href="/api/tracker/export.xlsx">Download the Excel review queue</a>
+  </header>
+  <p>Open the source to check the role. Marking a link reviewed leaves your applications unchanged.</p>
+  <div id="review-result" role="status"></div>
+  <div id="lead-rows" aria-live="polite">Loading links…</div>
+  <div class="review-footer" id="lead-pages" hidden>
+    <span id="lead-range"></span>
+    <div class="review-controls">
+      <button class="quiet" id="lead-prev">Previous links</button>
+      <button class="quiet" id="lead-next">Next links</button>
+    </div>
+  </div>
+</section>
+<dialog id="opening" aria-labelledby="opening-heading">
+  <h2 id="opening-heading">Add to All jobs</h2>
+  <p>Check the <a id="original-lead" target="_blank" rel="noopener noreferrer">saved link</a> and copy details from the employer. This saves a local snapshot without applying.</p>
+  <form id="opening-form">
+    <label>Employer posting URL<input name="url" required type="url" maxlength="3000" placeholder="https://…" autofocus></label>
+    <p>Greenhouse, Lever, Ashby, Workday or Amazon Jobs. Use a direct posting with an ID.</p>
+    <label>Company<input name="company" required maxlength="200"></label>
+    <label>Job title<input name="title" required maxlength="420"></label>
+    <label>Location as listed<input name="location" required maxlength="1200"></label>
+    <label>Public requirements (optional)<textarea name="requirements" maxlength="3000" rows="2" placeholder="Leave out personal details and private messages."></textarea></label>
+    <label class="approval"><input name="confirmed" type="checkbox" required>I checked these details against the employer posting.</label>
+    <div role="alert" id="review-error"></div>
+    <div class="review-controls">
+      <button type="button" class="quiet" id="cancel-opening">Cancel</button>
+      <button type="submit" id="save-opening">Add to All jobs</button>
+    </div>
+  </form>
+</dialog>
+<div class="grid"><div><section id="watchlist"><h2>Employer watchlist</h2><p>Search names, aliases and source categories. Imported links are leads and may be outdated.</p><label for="q">Find an employer</label><input id="q" type="search" placeholder="Company, startup, city or category"><p id="count"></p><div id="companies"></div><div class="actions"><button id="back">Previous</button><button id="more">Next</button></div></section></div>
 <div><section id="import-pack" aria-labelledby="import-pack-heading">
 <h2 id="import-pack-heading">Import a private ZIP</h2>
 <p>Preview the company watchlist and opening records before adding them to your research inbox.</p>
@@ -145,16 +199,135 @@
 <section><h2>Import a CSV</h2><p>Select a company watchlist or an opening scan. Re-importing a batch preserves existing entries.</p><form id="upload"><input type="file" id="csv" accept=".csv,text/csv" required aria-label="Research CSV"><button>Import CSV</button></form></section>
 <section aria-labelledby="discovery-heading"><h2 id="discovery-heading">Discovery sources</h2><p>Browse these sources manually. Paste a useful link in <a href="#save-lead">Save a lead</a>, then verify the opening on the employer’s careers page.</p><!-- discovery sources --></section>
 <section id="save-lead"><h2>Save a lead</h2><form id="signal"><label>What caught your eye?<input id="title" required maxlength="420" placeholder="E.g. founder mentioned hiring backend engineers"></label><label>Company (optional)<input id="company" maxlength="200"></label><label>Public source link<input id="url" type="url" required placeholder="https://"></label><label>Source type<select id="kind"><option value="social">Social post</option><option value="funding">Funding report</option><option value="agency">Recruitment agency</option><option value="company">Company site</option><option value="other">Other</option></select></label><button>Save lead</button></form></section>
-<section><h2>Openings, funding and saved links</h2><p>Check the announcement and careers page. Use a verified opening or specific team need when contacting someone.</p><p><a href="/api/tracker/export.xlsx">Download the Excel review queue</a></p><div id="signals"></div></section></div></div></main>
+</div></div></main>
 <script>
 const el=s=>document.getElementById(s), node=(t,text)=>{const n=document.createElement(t);n.textContent=text;return n};let offset=0,seq=0;
 function link(url,text){const a=node('a',text);a.href=url;a.rel='noreferrer noopener';a.target='_blank';return a}
 async function call(url,init){const r=await fetch(url,init);const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 function action(path,body,type){const headers={'X-RoleTrail':'local'};if(type)headers['Content-Type']=type;return call(path,{method:'POST',headers,body})}
 function show(s){el('msg').textContent=s}
-async function refresh(){const id=++seq;try{const d=await call('/api/research?'+new URLSearchParams({q:el('q').value,offset}));if(id!==seq)return;const run=d.last_run;el('run').textContent=run?'Last morning scan '+new Date(run.started).toLocaleString()+' · '+run.scan_state+' · '+run.successful+' source checks succeeded, '+run.failures+' failed · email '+run.mail:'No morning scan recorded on this device.';el('count').textContent=d.count?(offset+1)+'–'+Math.min(offset+40,d.count)+' of '+d.count+' unverified leads':'No employers match. Import your company CSV to begin.';el('back').disabled=offset===0;el('more').disabled=offset+40>=d.count;
+const opening = el('opening');
+const reviewForm = el('opening-form');
+const pageSize = 8;
+let leadStart = 0, leadPage = [], totalLeads = 0;
+
+function startReview(lead) {
+  reviewForm.reset();
+  reviewForm.dataset.lead = lead.id;
+  reviewForm.elements.url.value = lead.employer_url;
+  reviewForm.elements.company.value = lead.company;
+  el('original-lead').href = lead.url;
+  el('review-error').textContent = '';
+  opening.showModal();
+}
+
+function jobLink(id, title) {
+  const a = node('a', title);
+  a.href = '/jobs?' + new URLSearchParams({view: 'all', job: id});
+  a.className = 'linked';
+  return a;
+}
+
+el('cancel-opening').onclick = () => opening.close();
+opening.addEventListener('cancel', event => {
+  if (el('save-opening').disabled) event.preventDefault();
+});
+reviewForm.onsubmit = async event => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(reviewForm));
+  data.confirmed = reviewForm.elements.confirmed.checked;
+  el('review-error').textContent = '';
+  el('cancel-opening').disabled = el('save-opening').disabled = true;
+  try {
+    const result = await action('/api/research/signals/' + reviewForm.dataset.lead + '/opening',
+      JSON.stringify(data), 'application/json');
+    opening.close();
+    const target = jobLink(result.catalog_id, 'View job →');
+    const message = result.added ? 'Added a snapshot to All jobs. ' : 'Linked to an existing job. ';
+    el('review-result').replaceChildren(message, target);
+    target.focus();
+    await refresh();
+  } catch (error) {
+    el('review-error').textContent = error.message;
+  } finally {
+    el('cancel-opening').disabled = el('save-opening').disabled = false;
+  }
+};
+
+function showEvidence(lead) {
+  const details = node('details', '');
+  const records = lead.openings;
+  details.append(node('summary', records.length + ' saved opening record' + (records.length === 1 ? '' : 's')));
+  for (const o of records) {
+    const item = node('div', '');
+    item.className = 'item';
+    item.append(o.job_fragment ? link(lead.url + '#' + o.job_fragment, o.title) : node('strong', o.title),
+      node('small', [o.company, o.posting_id ? 'ID ' + o.posting_id : '', o.location].filter(Boolean).join(' · ')),
+      node('small', 'Observed ' + o.source_seen_at + (o.employer_posted_at ? ' · Employer posted ' + o.employer_posted_at : '')));
+    if (o.requirements) item.append(node('p', o.requirements));
+    if (o.eligibility_review) item.append(node('p', o.eligibility_review));
+    details.append(item);
+  }
+  return details;
+}
+
+function leadRow(x) {
+  const row = node('div', '');
+  row.className = 'item lead';
+  const copy = node('div', '');
+  const source = link(x.url, x.title + ' ↗');
+  source.className = 'source';
+  let host = '';
+  try { host = new URL(x.url).hostname; } catch { source.removeAttribute('href'); }
+  copy.append(source, node('small', [x.company, x.source, host, x.published, x.reviewed ? 'Reviewed' : 'To review'].filter(Boolean).join(' · ')));
+  if (x.openings.length) copy.append(showEvidence(x));
+  for (const record of x.catalog_links) {
+    copy.append(jobLink(record.catalog_id, record.company + ' · ' + record.title + ' →'));
+  }
+  const controls = node('div', '');
+  controls.className = 'review-actions';
+  if (!x.openings.length && !(x.employer_url && x.catalog_links.length)) {
+    const add = node('button', x.catalog_links.length ? 'Add another job' : 'Add to All jobs');
+    add.onclick = () => startReview(x);
+    controls.append(add);
+  }
+  if (!x.reviewed) {
+    const done = node('button', 'Mark reviewed');
+    done.className = 'quiet';
+    done.onclick = () => go(async () => {
+      await action('/api/research/review/' + x.id);
+      await refresh();
+    });
+    controls.append(done);
+  }
+  row.append(copy, controls);
+  return row;
+}
+
+function renderLeads() {
+  el('lead-rows').replaceChildren(...leadPage.slice(0, pageSize).map(leadRow));
+  if (!leadPage.length) el('lead-rows').textContent = 'No saved links. Import an alert or save a public link to begin.';
+  el('lead-pages').hidden = totalLeads <= pageSize;
+  el('lead-range').textContent = (leadStart + 1) + '–' + Math.min(leadStart + pageSize, totalLeads) + ' of ' + totalLeads;
+  el('lead-prev').disabled = leadStart === 0;
+  el('lead-next').disabled = leadStart + pageSize >= totalLeads;
+}
+function changeLeadPage(delta) {
+  leadStart = Math.max(0, leadStart + delta);
+  refresh();
+  el('signals').scrollIntoView();
+}
+el('lead-prev').onclick = () => changeLeadPage(-pageSize);
+el('lead-next').onclick = () => changeLeadPage(pageSize);
+async function refresh(){const id=++seq;try{const d=await call('/api/research?'+new URLSearchParams({q:el('q').value,offset,signal_offset:leadStart}));if(id!==seq)return;const run=d.last_run;el('run').textContent=run?'Last morning scan '+new Date(run.started).toLocaleString()+' · '+run.scan_state+' · '+run.successful+' source checks succeeded, '+run.failures+' failed · email '+run.mail:'No morning scan recorded on this device.';el('count').textContent=d.count?(offset+1)+'–'+Math.min(offset+40,d.count)+' of '+d.count+' unverified leads':'No employers match. Import your company CSV to begin.';el('back').disabled=offset===0;el('more').disabled=offset+40>=d.count;
 el('companies').replaceChildren(...d.companies.map(x=>{const n=node('div','');n.className='item';n.append(node('strong',x.name),node('small',[x.categories.split('|').join(' · '),x.provenance].filter(Boolean).join(' / ')));if(x.link)n.append(link(x.link,'Check source ↗'));return n}));
-el('signals').replaceChildren(...d.signals.map(x=>{const n=node('div','');n.className='item';n.append(link(x.url,x.title),node('small',[x.company,x.source,x.published||'Publication date unknown',x.reviewed?'Reviewed':'To review'].filter(Boolean).join(' · ')));if(x.openings?.length){const details=node('details','');details.append(node('summary',x.openings.length+' saved opening record'+(x.openings.length===1?'':'s')));for(const o of x.openings){const item=node('div','');item.className='item';item.append(o.job_fragment?link(x.url+'#'+o.job_fragment,o.title):node('strong',o.title),node('small',[o.company,o.posting_id?'ID '+o.posting_id:'',o.location].filter(Boolean).join(' · ')),node('small','Observed '+o.source_seen_at+(o.employer_posted_at?' · Employer posted '+o.employer_posted_at:'')));if(o.requirements)item.append(node('p',o.requirements));if(o.eligibility_review)item.append(node('p',o.eligibility_review));details.append(item)}n.append(details)}if(!x.reviewed){const b=node('button','Mark reviewed');b.onclick=()=>go(async()=>{await action('/api/research/review/'+x.id);await refresh()});n.append(b)}return n}));if(!d.signals.length)el('signals').textContent='No research notes yet.'}catch(e){show(e.message)}}
+leadPage = d.signals;
+totalLeads = d.signal_count;
+renderLeads();
+} catch(e) {
+  show(e.message);
+  if (!leadPage.length) el('lead-rows').textContent = 'Unable to load saved links. Reload to try again.';
+}}
 async function go(fn){try{await fn()}catch(e){show(e.message)}}
 let packWasPreviewed = false;
 const packFile = el('pack-file'), packPreview = el('pack-preview'), packCommit = el('pack-commit');
@@ -198,5 +371,5 @@ el('pack-form').onsubmit = event => { event.preventDefault(); handlePack(false);
 packCommit.onclick = () => handlePack(true);
 el('back').onclick=()=>{offset=Math.max(0,offset-40);refresh()};el('more').onclick=()=>{offset+=40;refresh()};el('q').oninput=()=>{offset=0;refresh()};
 el('upload').onsubmit=e=>{e.preventDefault();go(async()=>{const f=el('csv').files[0];if(f.size>4000000)throw new Error('Split large files into batches under 4 MB.');const x=await action('/api/research/import',f,'text/csv');show(x.added+' added, '+x.existing+' already known, '+x.skipped+' skipped.');offset=0;await refresh()})};
-el('signal').onsubmit=e=>{e.preventDefault();go(async()=>{const x=await action('/api/research/signals',JSON.stringify(Object.fromEntries(['title','company','url','kind'].map(i=>[i,el(i).value]))),'application/json');show(x.added?'Saved.':'Already saved.');el('signal').reset();await refresh()})};refresh();
+el('signal').onsubmit=e=>{e.preventDefault();go(async()=>{const x=await action('/api/research/signals',JSON.stringify(Object.fromEntries(['title','company','url','kind'].map(i=>[i,el(i).value]))),'application/json');show(x.added?'Saved.':'Already saved.');el('signal').reset();leadStart=0;await refresh();el('signals').scrollIntoView()})};refresh();
 </script></body></html>

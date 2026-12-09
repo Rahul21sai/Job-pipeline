@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from starlette.datastructures import UploadFile
 
+from .workspace_ui import workspace
 from . import store
 from .discover.base import _normalise_key, from_employer
 
@@ -291,7 +292,7 @@ def _save(listings):
 
 
 def _response(content="", status=200):
-    page = _FORM.read_text(encoding="utf-8").replace("{{RESULT}}", content)
+    page = workspace(_FORM.read_text(encoding="utf-8"), "sources").replace("{{RESULT}}", content)
     return HTMLResponse(page, status_code=status, headers={
         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'"
     })

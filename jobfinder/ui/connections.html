@@ -5,175 +5,108 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connections · RoleTrail</title>
   <script>
-    try {
-      if (localStorage.getItem("roletrail-theme") === "dark") {
-        document.documentElement.dataset.theme = "dark";
-      }
-    } catch {}
+    try { if (localStorage.getItem('roletrail-theme') === 'dark') document.documentElement.dataset.theme='dark'; } catch {}
   </script>
-  <style>
-    :root {
-      color-scheme: light;
-      --canvas: #fafafa;
-      --surface: #fff;
-      --ink: #16181d;
-      --muted: #60646c;
-      --rule: #e6e7eb;
-      --control: #d4d7dd;
-      --accent: #06785e;
-      --primary: #101828;
-      --on-primary: #fff;
-      --soft: #f4f5f6;
-      --good-bg: #e8f6f0;
-      --good-text: #07644e;
-      --warn-bg: #fdf3df;
-      --warn-text: #785012;
-      --error-bg: #fdf0ee;
-      --error-text: #9b3024;
-      --radius: 8px;
-      --shadow: none;
-      font: 15px/1.5 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif;
-      color: var(--ink);
-      background: var(--canvas);
-    }
-    :root[data-theme="dark"] {
-      color-scheme: dark;
-      --canvas: #15181e;
-      --surface: #1d2129;
-      --ink: #edf0f5;
-      --muted: #acb4c1;
-      --rule: #333946;
-      --control: #4b5263;
-      --accent: #82d9ba;
-      --primary: #e9efff;
-      --on-primary: #101828;
-      --soft: #262b35;
-      --good-bg: #153d33;
-      --good-text: #93e0c5;
-      --warn-bg: #392d18;
-      --warn-text: #f7cd79;
-      --error-bg: #442721;
-      --error-text: #ffb2a7;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: var(--canvas); }
-    [hidden] { display: none !important; }
-    a { color: var(--accent); text-underline-offset: 3px; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-    .workspace-header { background: var(--surface); border-bottom: 1px solid var(--rule); }
-    .workspace-nav { min-height: 58px; max-width: 1120px; padding: 8px 24px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 25px; }
-    .workspace-nav .brand { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; color: var(--ink); font-size: 17px; font-weight: 750; letter-spacing: -.04em; text-decoration: none; }
-    .workspace-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 7px; background: var(--primary); color: var(--on-primary); }
-    .workspace-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
-    .workspace-links { display: flex; flex-wrap: wrap; gap: 2px 4px; }
-    .workspace-links a { display: block; padding: 6px 9px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
-    .workspace-links a:hover, .workspace-links a[aria-current] { color: var(--ink); background: var(--soft); }
-    main { max-width: 1120px; margin: 0 auto; padding: 34px 24px 60px; }
-    h1 { margin: 0 0 6px; color: var(--ink); font: 700 clamp(27px, 5vw, 37px)/1.13 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.042em; }
-    h2 { margin: 0 0 6px; color: var(--ink); font: 680 17px/1.3 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
-    p { color: var(--muted); }
-    input, textarea, select, button { font: inherit; }
-    input:not([type="checkbox"]), textarea, select { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--control); border-radius: 6px; color: var(--ink); background: var(--surface); }
-    input::placeholder, textarea::placeholder { color: var(--muted); }
-    textarea { resize: vertical; }
-    button, .button.button-dark { min-height: 36px; padding: 7px 12px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
-    button:not(:disabled):hover, .button.button-dark:hover { opacity: .84; }
-    button:disabled { opacity: .6; cursor: default; }
-    .secondary-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 20px; font-size: 13px; font-weight: 600; }
-    @media (max-width: 600px) {
-      .workspace-nav { padding-inline: 15px; gap: 5px 12px; }
-      .workspace-links a { padding-inline: 6px; }
-      main { padding: 26px 15px 44px; }
-    }
-    .page-intro { margin-bottom: 18px; }
-    .page-intro p { max-width: 69ch; margin: 0; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
-    section { display: flex; flex-direction: column; gap: 9px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px; min-width: 0; }
-    section p, h2 { margin: 0; }
-    .card-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-    .badge { border-radius: 5px; padding: 3px 7px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 650; }
-    .ready, .configured { background: var(--good-bg); color: var(--good-text); }
-    .needs_setup { background: var(--warn-bg); color: var(--warn-text); }
-    .history, details { color: var(--muted); font-size: 13px; }
-    details summary { color: var(--accent); cursor: pointer; font-weight: 650; }
-    details p { margin-top: 6px; overflow-wrap: anywhere; }
-    .command { background: var(--soft); border-radius: 6px; padding: 8px 10px; overflow-wrap: anywhere; }
-    .label { display: block; font-size: 12px; font-weight: 650; color: var(--muted); margin-bottom: 3px; }
-    .actions { margin-top: auto; }
-    footer { margin-top: 16px; color: var(--muted); font-size: 13px; max-width: 76ch; }
-    @media (max-width: 660px) {
-      .grid { grid-template-columns: 1fr; }
-      section { padding: 15px; }
-    }
-  </style>
+  <style>/* SOURCE_STYLE */</style>
 </head>
 <body>
-<header class="workspace-header">
-  <nav class="workspace-nav" aria-label="Workspace">
-    <a class="brand" href="/" aria-label="RoleTrail home">
-      <span class="workspace-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M6 24.5c4.1 0 7-2.9 7-6.5s2.9-6.5 7-6.5h4"/><path d="m21 7.5 4 4-4 4"/><circle cx="6" cy="24.5" r="1.75"/></svg></span>
-      RoleTrail
-    </a>
-    <div class="workspace-links">
-      <a href="/">Overview</a>
-      <a href="/jobs">Discover</a>
-      <a href="/tracker">Applications</a>
+<a class="skip" href="#main">Skip to sources</a>
+<!-- WORKSPACE -->
+<main id="main">
+  <header class="heading">
+    <div>
+      <h1>Sources</h1>
+      <p>Collect leads, check board coverage and preview your alerts.</p>
     </div>
-  </nav>
-</header>
-<main>
-  <header class="page-intro">
-    <h1>Connections</h1>
-    <p>Mirror your tracker to a private Notion workspace and choose where to receive your own job-search updates. Credentials stay in the host’s private <code>.env</code> file.</p>
+    <a class="action" href="/leads#signals">Research inbox <span id="queue-count"></span> &rarr;</a>
   </header>
-  <div class="secondary-nav">
-    <a href="/markets">Job markets</a>
-    <a href="/outreach">Outreach &amp; follow-ups</a>
-  </div>
-  <div class="grid">
-    <section aria-labelledby="notion">
-      <div class="card-title">
-        <h2 id="notion">Notion</h2><span class="badge {notion_class}">{notion_state}</span>
-      </div>
-      <p>Mirror role, company, stage, posting link, and application and follow-up dates in one direction from your local tracker.</p>
-      <p class="history">{notion_history}</p>
-      <div class="actions command"><span class="label">Preview in your terminal</span><code>python -m jobfinder.connections --preview-notion</code></div>
-      <div class="command"><span class="label">Sync after enabling Notion</span><code>python -m jobfinder.connections --sync-notion</code></div>
-      <details><summary>Set up Notion</summary>
-        <p>Create an internal connection for your private data source. Set <code>JF_NOTION_TOKEN</code>, <code>JF_NOTION_DATA_SOURCE_ID</code> and <code>JF_NOTION_ENABLED=true</code> in your private environment. Use <code>python -m jobfinder.connections --check-notion</code> to verify access and the schema.</p>
-        <p><a href="https://developers.notion.com/guides/notion-api/quick-start">Notion connection setup</a></p>
-      </details>
-    </section>
-    <section aria-labelledby="whatsapp">
-      <div class="card-title">
-        <h2 id="whatsapp">WhatsApp</h2><span class="badge {whatsapp_class}">{whatsapp_state}</span>
-      </div>
-      <p>Send a daily summary of new saved matches, jobs to review and due follow-ups to your own WhatsApp number.</p>
-      <p class="history">{whatsapp_history}</p>
-      <div class="actions command"><span class="label">Preview in your terminal</span><code>python -m jobfinder.connections --preview-whatsapp</code></div>
-      <div class="command"><span class="label">Send after enabling WhatsApp</span><code>python -m jobfinder.connections --send-whatsapp</code></div>
-      <details><summary>Set up WhatsApp</summary>
-        <p>Use your own number and a Meta-approved template with four positional body parameters. Set <code>JF_WHATSAPP_TOKEN</code>, <code>JF_WHATSAPP_PHONE_NUMBER_ID</code>, <code>JF_WHATSAPP_OWNER_NUMBER</code> and <code>JF_WHATSAPP_ENABLED=true</code> in your private environment.</p>
-        <p><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/overview">WhatsApp Business Platform setup</a></p>
-      </details>
-    </section>
-    <section aria-labelledby="email">
-      <div class="card-title">
-        <h2 id="email">Email</h2><span class="badge {email_class}">{email_state}</span>
-      </div>
-      <p>Get the daily results and follow-up reminders in your personal mailbox.</p>
-      <p class="history">{email_history}</p>
-      <div class="actions command"><span class="label">Preview in your terminal</span><code>python -m jobfinder.mail_digest --dry-run</code></div>
-    </section>
-    <section aria-labelledby="telegram">
-      <div class="card-title">
-        <h2 id="telegram">Telegram</h2><span class="badge {telegram_class}">{telegram_state}</span>
-      </div>
-      <p>Receive the existing daily digest and eligible-opening alerts in your configured private chat.</p>
-      <div class="actions command"><span class="label">Preview the current digest in your terminal</span><code>python jf.py digest</code></div>
-    </section>
-  </div>
-  <footer>Readiness comes from local settings. Notion and WhatsApp remain off until you enable them and run their terminal commands.</footer>
+  <nav class="tabs" aria-label="Source settings">
+    <a href="#links" data-panel="inbound">Collect leads</a>
+    <a href="#boards" data-panel="boards">Job boards</a>
+    <a href="#delivery" data-panel="delivery">Alerts &amp; sync</a>
+  </nav>
+  <p id="health" class="warning" role="alert" hidden></p>
+  <noscript>Enable JavaScript to preview links and inspect configuration. You can still <a href="/jobs/import">import saved listings</a>.</noscript>
+  <section id="panel-inbound" class="split">
+    <div class="directory">
+      <h2>On this device</h2>
+      <a href="#links" data-source="links"><svg viewBox="0 0 24 24"><path d="M9 14l6-6m-4-2 2-2a5 5 0 0 1 7 7l-3 3m-4 4-2 2a5 5 0 0 1-7-7l3-3"/></svg>Paste links</a>
+      <a href="#eml" data-source="eml"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>Email file</a>
+      <a href="#whatsapp" data-source="whatsapp"><svg viewBox="0 0 24 24" class="wa"><path d="M4.5 16.5A9 9 0 1 1 8 20l-5 1z"/><path d="M8.3 8c.2 4 3.8 7.4 7.8 7.8l1-2-2.4-1.1-1.2 1.1-3.2-3.2 1-1.1-1.1-2.4z"/></svg>WhatsApp <small>Paste</small></a>
+      <a href="#linkedin" data-source="linkedin"><span class="in" aria-hidden="true">in</span>LinkedIn <small>Paste</small></a>
+      <h2>Account access</h2>
+      <a href="#gmail" data-source="gmail"><svg viewBox="0 0 24 24" class="gm"><path d="M3 18V6l9 7 9-7v12" stroke="#c33932" stroke-width="3"/><path d="M3 18v-7" stroke="#4285f4" stroke-width="3"/><path d="M21 18v-7" stroke="#249655" stroke-width="3"/></svg>Gmail</a>
+      <a href="#telegram" data-source="telegram"><svg viewBox="0 0 24 24" class="tg"><path d="M21 4 3 11l6 2 3 6 2-3 4 3zM9 13l7-5-5 6 3 2"/></svg>Telegram</a>
+      <a href="#instagram" data-source="instagram"><svg viewBox="0 0 24 24" class="ig"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".55"/></svg>Instagram</a>
+      <a href="#x" data-source="x"><svg viewBox="0 0 24 24"><path d="M3 3h5l13 18h-5zM3 21l7-8m4-4 6-6"/></svg>X / Twitter</a>
+    </div>
+    <div class="work">
+      <form id="intake-form" autocomplete="off">
+        <div class="line"><h2 id="intake-title">Paste links</h2><span class="state" id="intake-state">Local import</span></div>
+        <p id="help">Use a public post or job URL. Review each link before saving.</p>
+        <div id="setup" hidden><h3>Set up on this computer</h3><p id="setup-note"></p><div id="keys"></div>
+          <p>Keep credentials in your private <code>.env</code> file. Restart RoleTrail after changes. <a href="#links">Paste a link instead</a></p>
+        </div>
+        <div id="inputs" hidden></div>
+        <div class="form-actions"><button type="submit" class="primary" id="preview" disabled>Preview links</button><span id="local-note">No account required</span></div>
+      </form>
+      <p id="feedback" role="status" hidden></p>
+      <section id="results" hidden>
+        <div class="line"><h3 id="result-count"></h3><button type="button" id="select-all">Clear selection</button></div>
+        <div id="choices"></div>
+        <div class="form-actions"><button class="primary" id="save" type="button">Save to inbox</button><button id="discard" type="button">Discard</button></div>
+      </section>
+      <section class="recent">
+        <div class="line"><h3>Recent links awaiting review</h3><a href="/leads#signals">Open inbox &rarr;</a></div>
+        <div id="recent"><p>Reading your inbox…</p></div>
+      </section>
+    </div>
+  </section>
+  <section id="panel-boards" hidden>
+    <div class="line"><h2>Employer boards</h2><a href="/jobs" class="action">Open Discover to scan &rarr;</a></div>
+    <p id="board-count"></p>
+    <p class="summary" id="last-check" role="status">Checking scan history…</p>
+    <div id="board-list"></div>
+    <h2>Imports and directories</h2>
+    <div class="entry"><strong>Jobs in BLR</strong><span>Saved results or a single job description</span><a href="/jobs/import">Import page &rarr;</a></div>
+    <div class="entry"><strong>Indeed &amp; LinkedIn</strong><span>Direct URLs or saved alert emails</span><a href="#links">Paste links &rarr;</a></div>
+    <div class="entry"><strong>Other job boards</strong><span>Startup maps, directories and referral platforms</span><a href="/leads#discovery-heading">Browse directory &rarr;</a></div>
+  </section>
+  <section id="panel-delivery" hidden>
+    <div class="line"><h2>Personal notifications</h2><button type="button" id="digest">Preview today's alerts</button></div>
+    <p>Setup reflects local settings. Only a provider receipt indicates acceptance. Delivery runs separately from imports.</p>
+    <div id="digest-body" class="summary" role="status" hidden></div>
+    <details>
+      <summary><span class="entry"><strong>WhatsApp</strong><span>Daily counts for your own number</span><span class="state {whatsapp_class}">{whatsapp_state}</span></span></summary>
+      <p>{whatsapp_history}</p>
+      <p>For a WhatsApp Business sender, configure the approved template and your opted-in number. Set JF_WHATSAPP_TOKEN, JF_WHATSAPP_PHONE_NUMBER_ID, JF_WHATSAPP_OWNER_NUMBER and JF_WHATSAPP_ENABLED. See docs/connections.md for the exact template.</p>
+      <p>Preview in your local terminal</p>
+      <div><code>python -m jobfinder.connections --preview-whatsapp</code></div>
+    </details>
+    <details>
+      <summary><span class="entry"><strong>Telegram</strong><span>Personal shortlist and review alerts</span><span class="state {telegram_class}">{telegram_state}</span></span></summary>
+
+      <p>Configure TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID for your personal alerts. Keep the bot for incoming forwards separate.</p>
+      <p>Preview in your local terminal</p>
+      <div><code>python jf.py digest</code></div>
+    </details>
+    <details>
+      <summary><span class="entry"><strong>Email</strong><span>New results and follow-ups</span><span class="state {email_class}">{email_state}</span></span></summary>
+      <p>{email_history}</p>
+      <p>Configure JF_OWNER_EMAIL, JF_SMTP_HOST, JF_SMTP_PORT, JF_SMTP_TLS, JF_SMTP_USER and JF_SMTP_PASSWORD. Use docs/email-digest.md to check transport settings.</p>
+      <p>Preview in your local terminal</p>
+      <div><code>python -m jobfinder.mail_digest --dry-run</code></div>
+    </details>
+    <details>
+      <summary><span class="entry"><strong>Notion</strong><span>Private application tracker mirror</span><span class="state {notion_class}">{notion_state}</span></span></summary>
+      <p>{notion_history}</p>
+      <p>Set JF_NOTION_TOKEN and JF_NOTION_DATA_SOURCE_ID. Verify the schema and reconcile existing entries before enabling JF_NOTION_ENABLED. See docs/connections.md for details.</p>
+      <p>Preview in your local terminal</p>
+      <div><code>python -m jobfinder.connections --preview-notion</code></div>
+    </details>
+    <p>These commands run from the project folder with its virtual environment active. No messages or tracker changes are sent from this page.</p>
+  </section>
 </main>
+<script>/* SOURCE_SCRIPT */</script>
 </body>
 </html>

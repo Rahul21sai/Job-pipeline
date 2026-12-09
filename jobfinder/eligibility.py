@@ -48,7 +48,7 @@ from datetime import date, datetime
 # "Remote - United States" as restricted and bare "Remote" as unrestricted, and
 # two copies of that filler-word list would eventually disagree about the same
 # location string.
-from .market import market_area, work_location
+from .market import market_area, remote_from_bengaluru, work_location
 from .scoring import _remote_region
 
 BANDS = ("NEW_GRAD", "ZERO_TO_TWO", "TWO_TO_FOUR", "FOUR_PLUS", "SENIOR",
@@ -377,6 +377,10 @@ def _plain(reason: str) -> tuple[str, str, str] | None:
         return "fail", "location", f"Remote, but only from {where}"
     if low.startswith("remote country unclear"):
         return "unsure", "location", "Check which countries can work remotely"
+    if low.startswith("worldwide remote"):
+        return "unsure", "location", "Worldwide listing. Confirm that the employer hires in India"
+    if low.startswith("remote city unclear"):
+        return "unsure", "location", "Confirm that remote work is possible from Bengaluru"
     if low.startswith("remote location includes india"):
         return "pass", "location", "Remote location includes India"
     if low.startswith("remote, region"):
@@ -768,8 +772,21 @@ def _avoided_term(title: str, profile) -> str:
     return ""
 
 
+_BENGALURU = frozenset(("bengaluru", "bangalore"))
+
+
+def bengaluru_remote(profile) -> bool:
+    """The city + remote preset, including older saved searches with an India line.
+
+    Keep countrywide searches and explicit multi-market profiles independent.
+    Both city spellings represent the same target.
+    """
+    names = {_tokens(place) for place in setting(profile, "locations", []) or []}
+    return bool(names & _BENGALURU) and names - _BENGALURU in ({"remote"}, {"remote", "india"})
+
+
 def _location_ok(job, profile) -> tuple[str, str]:
-    """(verdict, reason). India, or remote with no region restriction.
+    """Return a location verdict and the evidence behind it.
 
     Three verdicts, not two. A missing location used to return a PASS, which
     contradicted this module's own precedence rule - eligible only on
@@ -780,8 +797,12 @@ def _location_ok(job, profile) -> tuple[str, str]:
     """
     location = _normalise(work_location(job)).lower()
     preferences = setting(profile, "locations", []) or []
-    places = [p for p in preferences
-              if (p or "").strip().lower() != "remote"]
+    local_remote = bengaluru_remote(profile)
+    places = {_tokens(p) for p in preferences} - {"", "remote"}
+    if places & _BENGALURU:
+        places.update(_BENGALURU)
+    if local_remote:
+        places.discard("india")
     if not location:
         return _UNSURE, "location not stated; needs a human read"
     if _LOCATION_COUNT.fullmatch(location):
@@ -797,24 +818,29 @@ def _location_ok(job, profile) -> tuple[str, str]:
     # coverage, or an explicit work-from-anywhere policy. Preserve this
     # distinction in the gate as well as the market explorer.
     custom_search = setting(profile, "custom_search", False)
-    area = market_area(location, getattr(job, "description", ""),
-                       distinguish_worldwide=custom_search)
+    description = getattr(job, "description", "")
+    area = market_area(location, description, distinguish_worldwide=True)
     if (custom_search and area.startswith("remote_")
             and not any(_tokens(place) == "remote" for place in preferences)):
         return _FAIL, "location outside targets: remote work"
     if area == "remote_unknown":
         return _UNSURE, "remote country unclear; check allowed work locations"
     if area == "remote_india":
-        if any(_tokens(p) == "india" for p in places):
+        if local_remote:
+            if not remote_from_bengaluru(location, description):
+                return _UNSURE, "remote city unclear; check that hiring includes Bengaluru"
+            return _OK, "remote location includes India"
+        if "india" in places:
             return _OK, "remote location includes India"
         if custom_search:
             return _FAIL, "remote but restricted to India"
     if area == "remote_worldwide":
+        if local_remote:
+            return _UNSURE, "worldwide remote; India eligibility not stated"
         return _OK, "remote, region unspecified"
     if area in ("remote_us", "remote_other") and not _remote_region(location):
         return _UNSURE, "remote country unclear; check residence requirements in the description"
-    if any(_has_token(_tokens(location), _tokens(place)) for place in places
-           if _tokens(place)):
+    if any(_has_token(_tokens(location), place) for place in places):
         return _OK, f"location matches: {getattr(job, 'location', '')}"
     if area.startswith("remote_"):
         region = _remote_region(location)

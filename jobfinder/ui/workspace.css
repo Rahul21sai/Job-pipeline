@@ -1,0 +1,38 @@
+/* Shared application navigation. Keep this scoped away from embedded workbench controls. */
+:root {
+  --rt-width:216px; --rt-accent:#076454; --rt-text:#182522; --rt-muted:#505d5a;
+  --rt-rail:#f6f7f6; --rt-line:#e1e6e3; --rt-active:#e1eee8;
+  --rt-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,"Helvetica Neue",Arial,sans-serif;
+}
+:root[data-theme=dark] {
+  --rt-accent:#93dec5; --rt-text:#f1f5f3; --rt-muted:#b8c6c3; --rt-rail:#161c20;
+  --rt-line:#323d42; --rt-active:#233f39;
+}
+body:has(.rt-rail) { margin:0; padding-left:var(--rt-width); font-family:var(--rt-font); }
+body:has(.rt-rail) .workspace { display:block; margin-left:0; }
+.rt-rail { box-sizing:border-box; width:var(--rt-width); padding:22px 12px 16px; background:var(--rt-rail); color:var(--rt-text); font:14px/1.4 var(--rt-font); border-right:1px solid var(--rt-line); position:fixed; inset:0 auto 0 0; display:flex; flex-direction:column; overflow:auto; z-index:15; }
+.rt-rail svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; width:17px; height:17px; flex:none; }
+.rt-rail .rt-logo { display:flex; align-items:center; gap:9px; text-decoration:none; color:var(--rt-text); font-size:21px; letter-spacing:-.9px; font-weight:720; margin:0 10px 24px; }
+.rt-rail .rt-logo svg { width:24px; height:24px; color:var(--rt-accent); stroke-width:3.7; }
+.rt-rail #site-nav { display:flex; flex-direction:column; align-items:stretch; margin:0 0 20px; max-width:none; padding:0; gap:2px; border:0; }
+.rt-rail #site-nav p { font-size:11.5px; line-height:1.4; font-weight:600; margin:18px 10px 4px; color:var(--rt-muted); }
+.rt-rail #site-nav a, .rt-rail .rt-private {
+  display:flex; align-items:center; padding:8px 10px; gap:11px; color:var(--rt-muted);
+  border:0; font-size:14px; font-weight:500; line-height:1.4; text-decoration:none; border-radius:6px;
+}
+.rt-rail #site-nav a:hover { color:var(--rt-text);background:var(--rt-line); }
+.rt-rail #site-nav a[aria-current] { color:var(--rt-accent);background:var(--rt-active);font-weight:650; }
+.rt-rail .rt-private { margin-top:auto; padding-top:15px; border-radius:0; border-top:1px solid var(--rt-line);font-size:12px; }
+.rt-rail input#rt-open, .rt-rail label[for=rt-open] { display:none; }
+@media (max-width:850px) {
+  body:has(.rt-rail) { padding-left:0; }
+  .rt-rail { flex-direction:row; flex-wrap:wrap; align-items:center; position:relative; width:auto; height:auto; border-right:0; border-bottom:1px solid var(--rt-line); padding:8px 16px; overflow:visible; }
+  .rt-rail .rt-logo { margin:0 auto 0 0; font-size:18px; }
+  .rt-rail .rt-logo svg { width:20px; height:20px; }
+  .rt-rail input#rt-open { display:block; position:absolute; right:16px; top:8px; margin:0; padding:0; width:38px; height:36px; cursor:pointer; opacity:0; }
+  .rt-rail label[for=rt-open] { display:grid; place-items:center; padding:0; margin:0; width:38px; height:36px; }
+  .rt-rail #rt-open:focus-visible+label { outline:2px solid var(--rt-accent); }
+  .rt-rail #site-nav, .rt-rail .rt-private,.rt-rail[data-screen=jobs] { display:none; }
+  .rt-rail #rt-open:checked~#site-nav { display:flex; width:100%; padding-top:12px; margin-bottom:8px; }
+}
+@media print { .rt-rail { display:none; } body:has(.rt-rail) { padding-left:0; } }

@@ -26,18 +26,23 @@ from .advisor_review import ZONE, freshness, inactive
 from .blr_import import router as blr_import_router
 from .catalog import router as catalog_router
 from .discover import details
+from .intake_web import router as intake_web_router
 from .leads import router as leads_router
 from .market_web import router as market_router
 from .onboarding import build_profile_router
 from .profile import load_profile, search_preferences_path, search_settings
+from .source_status import router as source_status_router
+from .workspace_ui import workspace
 from .tracker_web import router as tracker_router
 
 app = FastAPI(title="RoleTrail")
 app.include_router(advisor_router)
 app.include_router(blr_import_router)
 app.include_router(catalog_router)
+app.include_router(intake_web_router)
 app.include_router(leads_router)
 app.include_router(market_router)
+app.include_router(source_status_router)
 app.include_router(build_profile_router())
 app.include_router(tracker_router)
 
@@ -614,7 +619,7 @@ def index():
 
 @app.get("/workbench", response_class=HTMLResponse)
 def workbench_page():
-    return HTMLResponse(_PAGE)
+    return HTMLResponse(workspace(_PAGE, "tailor"))
 
 
 def _overview_html():
@@ -626,7 +631,7 @@ def _overview_html():
     )
 
 
-_OVERVIEW = _overview_html()
+_OVERVIEW = workspace(_overview_html(), "home")
 
 _PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -941,17 +946,7 @@ _PAGE = r"""<!doctype html>
                   display:block}
   @media (max-width:820px){.split{grid-template-columns:1fr;gap:0}}
 </style></head><body>
-<header>
-  <nav class="site-nav" aria-label="RoleTrail">
-    <strong><a href="/">RoleTrail</a></strong>
-    <a href="/jobs">Discover jobs</a>
-    <a href="/tracker">Applications</a>
-    <a href="/workbench" aria-current="page">Workbench</a>
-    <a href="/markets">Job markets</a>
-    <a href="/leads">Research inbox</a>
-    <a href="/outreach">Outreach and referrals</a>
-  </nav>
-</header>
+<!-- WORKSPACE -->
 <div class="tab-bar"><div class="tab-row">
   <nav>
     <button data-tab="gate" class="on">Today</button>

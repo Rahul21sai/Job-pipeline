@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+from .workspace_ui import workspace
 from . import store
 
 router = APIRouter()
@@ -113,7 +114,7 @@ def _local(request):
 
 @router.get("/outreach", response_class=HTMLResponse)
 def page():
-    return (Path(__file__).with_name("ui") / "outreach.html").read_text(encoding="utf-8")
+    return workspace((Path(__file__).with_name("ui") / "outreach.html").read_text(encoding="utf-8"), "outreach")
 
 
 @router.get("/api/outreach")

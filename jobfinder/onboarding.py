@@ -14,12 +14,13 @@ from threading import Lock
 from fastapi import APIRouter, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from .workspace_ui import workspace
 from . import config
 from .profile import (load_profile, read_search_preferences, search_preferences_path,
                       search_settings)
 
 _LOCK = Lock()
-_PAGE = Template(Path(__file__).with_name("ui").joinpath("profile.html").read_text(encoding="utf-8"))
+_PAGE = Template(workspace(Path(__file__).with_name("ui").joinpath("profile.html").read_text(encoding="utf-8"), "profile"))
 _FIELDS = ("target_titles", "skills", "locations", "years_experience_start")
 
 

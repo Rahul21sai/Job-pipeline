@@ -4,6 +4,12 @@
 
 A private dashboard for finding software engineering and AI jobs, deciding which ones deserve time and tracking what happens after applying. It separates employer openings from research leads and flags unknown experience, location and pay. QA, SDET and testing roles are excluded from recommendations.
 
+## Open the application
+
+On Windows, extract the project and double-click **Start RoleTrail.cmd**. It runs the local Python server and opens a dedicated browser window. [Windows launcher and first setup](docs/desktop.md)
+
+Open **Sources** to preview links from WhatsApp, LinkedIn, Telegram, Gmail, Instagram, X or a saved email. Approve selected links for the research inbox. Confirm the employer posting before adding a snapshot to All jobs. **Alerts & sync** shows account setup, local delivery history and a preview of personal digests. [Source capabilities and permissions](docs/source-workspace.md)
+
 ## Browse jobs
 
 [See the product map and backend architecture](docs/job-catalog.md). After starting the app, open [For you](http://127.0.0.1:8765/jobs) for software, backend, AI and agentic engineering matches, or [All jobs](http://127.0.0.1:8765/jobs?view=all) for the complete locally collected inventory across disciplines. Search, filter, inspect source links and save a role without changing application status. A previous search profile stays in effect until you update it.
@@ -17,6 +23,8 @@ Install your own clean copy under your own computer account. To help another job
 The [product map and design review](docs/product-design.md) explain which features run locally, how to check recommendations and what a future shared service would require.
 
 ## Start on Windows
+
+Use [the desktop launcher](docs/desktop.md) for the standard setup. The following steps are the PowerShell alternative.
 
 Run these commands from PowerShell on your personal computer with Git and Python installed. If you already have a checkout, back up your private database and use your updated checkout.
 

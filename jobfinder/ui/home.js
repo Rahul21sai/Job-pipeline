@@ -74,7 +74,7 @@ function dueQueues(data) {
 
 function firstVisit(data) {
   const {summary, pipeline, scans} = data;
-  return !scans.latest && !summary.newly_observed && !summary.priorities && !summary.checked_openings
+  return !data.overview?.research?.pending && !scans.latest && !summary.newly_observed && !summary.priorities && !summary.checked_openings
     && !data.catalog?.jobs.length && !summary.research_leads && !summary.followups && !pipeline.prepared && !pipeline.sent;
 }
 
@@ -106,6 +106,11 @@ function paintBrief(data) {
     label = 'Review openings';
     url = '#roles';
     filter = 'verify';
+  } else if (!data.overview?.history_unavailable && data.overview?.research?.pending) {
+    title = 'Check incoming links';
+    description = 'Confirm the employer and role before adding a posting to your job list.';
+    label = 'Review leads';
+    url = '/leads#signals';
   } else if (data.catalog?.jobs.length) {
     title = 'Review your job matches';
     description = 'Check the posting details before adding a role to your shortlist.';
@@ -174,7 +179,7 @@ function paintNext(data) {
   const counts = data.summary;
   if (firstVisit(data)) {
     const firstAction = data.profileConfigured === false
-      ? nextItem('Run your first scan', 'Check employer boards and configured sources', null, 'refresh', 'lime')
+      ? nextItem('Scan employer boards', 'Check employer boards and configured sources', null, 'refresh', 'lime')
       : nextItem(data.profileConfigured ? 'Edit search preferences' : 'Set search preferences',
         'Choose target titles and locations', '/profile', 'settings', 'sage');
     const actions = [firstAction,
@@ -206,8 +211,8 @@ function paintNext(data) {
   if (!actions.length) {
     actions.push(nextItem('Check source coverage', 'See the latest discovery run', '#source-health', 'source', 'sage'));
   }
-  actions.push(nextItem('Review research leads', counts.research_leads
-    ? plural(counts.research_leads, 'saved lead') : 'Open the research inbox', '/leads', 'research', 'sage'));
+  actions.push(nextItem('Check company leads', counts.research_leads
+    ? plural(counts.research_leads, 'research lead') : 'Open the research inbox', '/leads', 'research', 'sage'));
   actions.push(counts.research_leads
     ? nextItem('Prepare a résumé', 'Start from a job description', '/workbench#tailor', 'file', 'blue')
     : nextItem('Import a research ZIP', 'Preview companies and openings', '/leads#import-pack', 'file', 'blue'));
@@ -221,6 +226,16 @@ function paintMetrics(data) {
   setText('#metric-sent', number.format(data.pipeline.sent));
   setText('#metric-due', number.format(counts.followups));
   $('#due-metric').href = dueQueues(data).url;
+  // A new inbox may have reviewable links long before the first board scan.
+  const matches = data.catalog?.total || counts.priorities;
+  $('#matches-activity').hidden = !matches;
+  if (matches) setText('#metric-shortlist', number.format(matches));
+  $('#metric-new').parentElement.hidden = !counts.newly_observed && !data.scans.last_success;
+  $('#eligible-metric').hidden = !counts.apply;
+  $('#metric-sent').parentElement.hidden = !data.pipeline.sent;
+  $('#due-metric').hidden = !counts.followups;
+  $('.activity').hidden = !$('.activity a:not([hidden])');
+  $('#dashboard-summary').hidden = !$('.activity').hidden;
   for (const name of ['all', 'apply', 'verify']) {
     const count = name === 'all' ? data.roles.length
       : data.roles.filter(role => role.recommendation === name).length;
@@ -242,61 +257,79 @@ function roleOptions(data) {
   return [...feed, ...data.priorities.filter(role => !matched.has(String(role.id)))];
 }
 
-function catalogRow(job) {
-  const url = `/jobs?job=${encodeURIComponent(job.id)}`;
-  const words = job.company?.match(/[\p{L}\p{N}]+/gu) || [];
-  const initials = words.length > 1 ? words.slice(0, 2).map(word => Array.from(word)[0]).join('')
-    : Array.from(words[0] || '•').slice(0, 2).join('');
-  const facts = [job.company, job.location, job.work_mode_label && job.work_mode !== 'unknown'
-    ? job.work_mode_label : ''].filter(Boolean);
-  const skills = (job.skills || []).slice(0, 3).map(skill => `<span class="skill">${safe(skill)}</span>`).join('');
-  const review = job.recommendation === 'apply' ? 'Eligible'
-    : job.recommendation === 'verify' ? 'Needs review' : '';
-  const source = [job.source_label, job.status === 'imported' ? 'Imported' : '', review]
-    .filter(Boolean).join(' · ');
-  return `<article class="role-row catalog-row">
-    <span class="role-logo" aria-hidden="true">${safe(initials.toLocaleUpperCase())}</span>
-    <div class="role-meta">
-      <a class="role-title" href="${safe(url)}">${safe(job.title)}</a>
-      ${facts.length ? `<p>${safe(facts.join(' · '))}</p>` : ''}
-      ${source ? `<p class="role-date">${safe(source)}</p>` : ''}
-      ${skills ? `<div class="role-skills">${skills}</div>` : ''}
-    </div>
-    <div class="role-end">
-      <a class="button button-outline role-details" href="${safe(url)}" aria-label="View details for ${safe(job.title)}">
-        <span>Details</span>${arrows('arrow')}
-      </a>
-    </div>
-  </article>`;
+const pendingBookmarks = new Set();
+
+function bookmarkLabel(job) {
+  return `${job.saved ? 'Unsave' : 'Save'} ${job.title} at ${job.company}`;
+}
+
+async function toggleBookmark(id) {
+  if (pendingBookmarks.has(id)) return;
+  const current = snapshot.roles.find(job => job.catalog && job.id === id);
+  if (!current) return;
+  pendingBookmarks.add(id);
+  const note = $('#bookmark-note');
+  note.className = 'visually-hidden';
+  note.textContent = '';
+  const buttons = () => [...document.querySelectorAll('[data-save]')].filter(item => item.dataset.save === id);
+  for (const button of buttons()) button.setAttribute('aria-busy', 'true');
+  try {
+    const {job} = await getJSON(`/api/catalog/jobs/${encodeURIComponent(id)}/bookmark`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({saved: !current.saved}),
+    });
+    for (const role of snapshot.roles) {
+      if (role.catalog && role.id === id) role.saved = job.saved;
+    }
+    for (const button of buttons()) {
+      button.setAttribute('aria-pressed', String(job.saved));
+      button.setAttribute('aria-label', bookmarkLabel(job));
+      button.title = bookmarkLabel(job);
+    }
+    note.textContent = job.saved ? 'Job saved.' : 'Job removed from Saved jobs.';
+  } catch {
+    note.className = 'message';
+    note.textContent = 'Could not update your saved jobs. Refresh and try again.';
+  } finally {
+    pendingBookmarks.delete(id);
+    for (const button of buttons()) button.removeAttribute('aria-busy');
+  }
 }
 
 function roleRow(role) {
-  if (role.catalog) return catalogRow(role);
-  const review = localLink(role.review_url, `/advisor?job_id=${encodeURIComponent(role.id)}`);
+  const review = role.catalog ? `/jobs?job=${encodeURIComponent(role.id)}`
+    : localLink(role.review_url, `/advisor?job_id=${encodeURIComponent(role.id)}`);
   const posting = publicLink(role.url);
-  const eligible = role.recommendation === 'apply';
-  const initial = Array.from((role.company || '?').trim())[0] || '?';
-  const location = role.location || 'Location not listed';
   const source = publicLink(role.source_url);
   const sourceCredit = source && role.source_label
-    ? ` · <a href="${safe(source)}" target="_blank" rel="noopener noreferrer">${safe(role.source_label)}</a>`
-    : '';
-  const observed = displayDate(role.freshness?.last_observed, {
+    ? `<a href="${safe(source)}" target="_blank" rel="noopener noreferrer">${safe(role.source_label)}</a>`
+    : safe(role.source_label || 'Daily brief');
+  const observed = displayDate(role.freshness?.last_observed || role.last_seen, {
     timeZone: snapshot.timezone, month: 'short', day: 'numeric',
   });
-  const freshness = role.freshness?.first_observed_today ? 'First seen today' : observed ? `Last seen ${observed}` : '';
-  return `<article class="role-row">
-    <span class="role-logo" aria-hidden="true">${safe(initial.toUpperCase())}</span>
+  const freshness = role.freshness?.first_observed_today ? 'First seen today' : observed ? `Seen ${observed}` : '';
+  const mode = role.work_mode !== 'unknown' && role.work_mode_label;
+  const skills = (role.skills || []).slice(0, 3).join(' · ');
+  const status = role.recommendation === 'apply' ? 'Eligible'
+    : role.recommendation === 'verify' ? 'Needs review'
+      : role.status === 'imported' ? 'Imported' : role.status_label || 'Unassessed';
+  const hint = role.status === 'imported' && status !== 'Imported' ? 'Imported' : '';
+  const action = role.catalog
+    ? `<button type="button" class="icon-link save-role" data-save="${safe(role.id)}"
+      aria-label="${safe(bookmarkLabel(role))}" title="${safe(bookmarkLabel(role))}" aria-pressed="${Boolean(role.saved)}"
+      aria-busy="${pendingBookmarks.has(role.id)}">${arrows('save')}</button>`
+    : posting ? `<a href="${safe(posting)}" class="icon-link" target="_blank" rel="noopener noreferrer"
+      aria-label="Open employer posting for ${safe(role.title)}">${arrows('external')}</a>` : '';
+  return `<article class="role-row${role.catalog ? ' catalog-row' : ''}">
     <div class="role-meta">
       <a class="role-title" href="${safe(review)}">${safe(role.title)}</a>
-      <p>${safe(role.company)} · ${safe(location)}${sourceCredit}</p>
-      ${freshness ? `<p class="role-date">${safe(freshness)}</p>` : ''}
+      <p>${safe(role.company)}${skills ? `<span class="skills"> · ${safe(skills)}</span>` : ''}</p>
     </div>
-    <div class="role-end">
-      <span class="role-status ${eligible ? 'apply' : 'verify'}">${eligible ? 'Eligible' : 'Needs review'}</span>
-      ${posting ? `<a href="${safe(posting)}" class="icon-link" target="_blank" rel="noopener noreferrer"
-        aria-label="Open employer posting for ${safe(role.title)}">${arrows('external')}</a>` : ''}
+    <div class="role-location">${safe(role.location || 'Not listed')}${mode ? `<p>${safe(mode)}</p>` : ''}</div>
+    <div class="role-source">
+      <span class="role-status ${safe(role.recommendation)}">${safe(status)}</span>
+      <p>${sourceCredit}${hint ? ` · ${hint}` : ''}${freshness ? ` · ${safe(freshness)}` : ''}</p>
     </div>
+    <div class="role-end">${action}</div>
   </article>`;
 }
 
@@ -305,12 +338,10 @@ function snapshotRow(opening) {
   const title = safe(opening.title);
   const company = safe(opening.company);
   const location = safe(opening.location || 'Location not listed');
-  const initial = Array.from((opening.company || '?').trim())[0] || '?';
   const observed = displayDate(opening.freshness?.last_observed, {
     timeZone: snapshot.timezone, month: 'short', day: 'numeric', year: 'numeric',
   });
   return `<article class="role-row snapshot-row">
-    <span class="role-logo" aria-hidden="true">${safe(initial.toUpperCase())}</span>
     <div class="role-meta">
       ${link ? `<a class="role-title" href="${safe(link)}" target="_blank" rel="noopener noreferrer">
         ${title}${arrows('external')}</a>` : `<strong class="role-title">${title}</strong>`}
@@ -337,11 +368,29 @@ function paintRoles() {
   $('.role-controls').hidden = !options.length;
   const feedCount = snapshot.catalog?.total;
   const feedLoaded = snapshot.catalog?.jobs.length;
+  $('#roles-caption').hidden = Boolean(snapshot.catalog && !(feedCount > feedLoaded));
   setText('#roles-caption', feedCount > feedLoaded
     ? `Includes the top ${number.format(feedLoaded)} of ${number.format(feedCount)} feed matches.`
-    : feedLoaded ? 'Recommended from your personalized feed'
-      : options.length ? 'Ranked openings from your daily brief' : 'Openings for your search preferences');
+    : 'Catalog unavailable. Showing the daily brief.');
   const list = $('#role-list');
+  const setup = !options.length && !snapshot.scans.latest && snapshot.catalog;
+  $('#roles-title').textContent = setup ? 'Add openings' : 'For you';
+  $('.inbox-actions').hidden = Boolean(setup);
+  if (setup) {
+    const hasLeads = !snapshot.overview?.history_unavailable && snapshot.overview?.research?.pending;
+    list.innerHTML = `<div class="setup">
+      <p>Review each posting before adding it to your job list.</p>
+      ${hasLeads ? `<a href="/leads#signals">${arrows('research')}<span><strong>Review leads</strong>
+         Confirm the employer listing and role details</span>${arrows('arrow')}</a>` : ''}
+      <a href="/connections#links">${arrows('plug')}<span><strong>Paste public links</strong>
+        WhatsApp, LinkedIn, Telegram, Instagram or X</span>${arrows('arrow')}</a>
+      <a href="/connections#eml">${arrows('outreach')}<span><strong>Import a job alert</strong>
+        Open a saved email (.eml) on this device</span>${arrows('arrow')}</a>
+      <a href="/jobs/import">${arrows('download')}<span><strong>Import a Jobs in BLR page</strong>
+        Review the listings in a saved HTML file</span>${arrows('arrow')}</a>
+    </div>`;
+    return;
+  }
   if (!roles.length) {
     const scanned = snapshot.scans.latest;
     const searchUrl = query ? `/jobs?view=all&q=${encodeURIComponent(query)}` : '/jobs?view=all';
@@ -355,7 +404,8 @@ function paintRoles() {
     </div>`;
     return;
   }
-  list.innerHTML = roles.slice(0, roleLimit).map(roleRow).join('') +
+  list.innerHTML = '<div class="columns" aria-hidden="true"><span>Role &amp; company</span><span>Location</span><span>Status &amp; source</span></div>' +
+    roles.slice(0, roleLimit).map(roleRow).join('') +
     (roles.length > roleLimit
       ? '<button type="button" class="text-button role-more" id="show-more">Show more roles</button>' : '');
 }
@@ -391,6 +441,25 @@ function paintPipeline(data) {
     </div>`).join('');
 }
 
+function paintInbox(overview) {
+  const available = overview && !overview.history_unavailable;
+  const pending = available ? overview.research?.pending : null;
+  const platforms = [...new Set((overview?.research?.recent || []).map(link => link.platform).filter(Boolean))];
+  $('#pending-metric').hidden = !pending;
+  if (pending) setText('#metric-pending', number.format(pending));
+  setText('#inbox-summary', !available ? 'Inbox counts unavailable. Open saved links.'
+    : pending ? (platforms.length ? `Recent links · ${platforms.slice(0, 3).join(', ')}`
+      : `${plural(pending, 'lead')} awaiting review`) : 'No links waiting for review');
+  const channels = {gmail: 'Gmail', telegram: 'Telegram', instagram: 'Instagram', x: 'X'};
+  const configured = Object.entries(channels)
+    .filter(([key]) => overview?.intake?.[key]?.state === 'configured').map(([, label]) => label);
+  if (overview) {
+    setText('#source-settings', configured.length ? `Configured locally · ${configured.join(', ')}`
+      : 'Add a public link from LinkedIn, WhatsApp, X, Telegram or Instagram.');
+  }
+  $('#source-settings').hidden = !overview;
+}
+
 function paintSources(data) {
   const scans = data.scans;
   const latest = scans.latest;
@@ -401,7 +470,9 @@ function paintSources(data) {
     failed: 'Failed', running: 'Scanning', not_run: 'No scans yet', interrupted: 'Interrupted'};
   badge.textContent = labels[badgeState] || 'Unavailable';
   badge.className = `source-state ${badgeState || ''}`;
-  let details = '<p>Run a scan to check your sources.</p>';
+  const boards = data.overview?.board_count;
+  let details = boards ? `<p>${plural(boards, 'board endpoint')} configured.</p>`
+    : '<p>Check employer boards and search feeds.</p>';
   if (latest) {
     const finished = displayDate(latest.finished || latest.started, {
       timeZone: data.timezone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
@@ -421,13 +492,15 @@ function paintSources(data) {
 async function loadDashboard() {
   $('#dashboard-error').hidden = true;
   try {
-    const [data, preferences, catalog] = await Promise.all([
+    const [data, preferences, catalog, overview] = await Promise.all([
       getJSON('/api/brief'),
       getJSON('/api/profile').catch(() => null),
       getJSON(catalogUrl).catch(() => null),
+      getJSON('/api/sources/overview').catch(() => null),
     ]);
     data.profileConfigured = preferences?.configured;
     data.catalog = catalog;
+    data.overview = overview;
     data.roles = roleOptions(data);
     snapshot = data;
     const today = $('#today');
@@ -435,16 +508,9 @@ async function loadDashboard() {
     today.insertAdjacentHTML('afterbegin', arrows('calendar'));
     today.append(displayDate(data.date, {timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric'}));
     today.hidden = false;
-    const hour = Number(new Intl.DateTimeFormat('en-GB', {
-      timeZone: data.timezone, hour: '2-digit', hourCycle: 'h23',
-    }).format());
-    setText('#greeting', hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
-    const matchCount = data.catalog?.total;
-    const priorityCount = data.summary.priorities;
-    setText('#dashboard-summary', matchCount
-      ? `${plural(matchCount, 'job match', 'job matches')} in your personalized feed.`
-      : priorityCount ? `${plural(priorityCount, 'opening')} ranked in your daily brief.`
-        : 'Review openings and keep track of your applications.');
+    setText('#dashboard-summary', firstVisit(data) ? 'Start with a job alert, a public link or an employer scan.'
+      : 'Check imported links and follow up on applications.');
+    paintInbox(overview);
     paintBrief(data);
     paintNext(data);
     paintScanButton();
@@ -553,11 +619,6 @@ window.addEventListener('storage', event => {
   if (event.key === themeKey) paintTheme(event.newValue === 'dark');
 });
 
-$('#menu-toggle').addEventListener('click', function () {
-  const open = this.getAttribute('aria-expanded') === 'true';
-  this.setAttribute('aria-expanded', String(!open));
-  this.setAttribute('aria-label', open ? 'Show navigation' : 'Hide navigation');
-});
 $('#brief-action').addEventListener('click', beginScan);
 $('#scan-button').addEventListener('click', beginScan);
 $('#retry').addEventListener('click', loadDashboard);
@@ -581,6 +642,8 @@ $('#role-search').addEventListener('input', () => {
   paintRoles();
 });
 $('#role-list').addEventListener('click', event => {
+  const bookmark = event.target.closest('[data-save]');
+  if (bookmark) return toggleBookmark(bookmark.dataset.save);
   if (event.target.id !== 'show-more') return;
   const previousLimit = roleLimit;
   roleLimit += 6;

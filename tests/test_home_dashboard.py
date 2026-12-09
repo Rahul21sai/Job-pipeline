@@ -25,6 +25,8 @@ def test_overview_links_and_role_sections_are_available_without_profile_request(
     assert 'id="roles"' in page
     assert 'id="imported-openings"' in page
     assert 'data-filter="checked"' not in page
+    for url in ("/connections#links", "/connections#eml", "/jobs/import", "/leads#signals"):
+        assert f'href="{url}"' in page
 
 
 @pytest.fixture(scope="module")
@@ -119,6 +121,10 @@ async function verify() {
   check('no private settings in dashboard', !document.body.innerText.includes('Fictional private name'));
   const title = content('#brief-title');
   if (scenario === 'new') {
+    check('no fake activity on a fresh install', selector('.activity').hidden);
+    for (const url of ['/connections#links', '/connections#eml', '/jobs/import']) {
+      check('selectable source on first run', selector(`#role-list a[href="${url}"]`));
+    }
     check('setup is first action', title === 'Set up your search' && selector('#brief-link').getAttribute('href') === '/profile');
     check('scan and import are both possible', selector('[data-start-scan]') && selector('#next-list [href="/leads#import-pack"]'));
     check('no phantom jobs', content('#metric-new') === '0' && selector('#imported-openings').hidden);
@@ -128,7 +134,15 @@ async function verify() {
     check('refreshes coverage', content('#source-state') === 'Partial coverage');
     check('refreshes counts', content('#metric-new') === '1');
     check('scan control resets', !selector('#scan-button').disabled);
+  } else if (scenario === 'inbox') {
+    check('leads outside the catalog', !selector('#role-list .role-row') && content('#metric-new') === '0');
+    check('research queue shown before scanning', !selector('.activity').hidden
+      && content('#metric-pending') === '3' && selector('#brief-link').hash === '#signals');
+    check('local configuration distinguished from working connection', content('#source-settings') === 'Configured locally · Gmail, X');
+    check('inbox links are private', !document.body.innerText.includes('private.example'));
+    check('real inbox action', selector('#role-list [href="/leads#signals"]'));
   } else if (scenario === 'imported') {
+    check('overview failure keeps saved links reachable', content('#inbox-summary').includes('unavailable'));
     check('imported evidence surfaced', title === 'Revisit imported openings' && selector('#brief-link').hash === '#imported-openings');
     check('imported evidence ahead of empty shortlist', selector('.role-stack').firstElementChild.id === 'imported-openings');
     check('earlier observation visible', content('#import-list').includes('Snapshot checked'));
@@ -140,6 +154,17 @@ async function verify() {
     check('catalog role precedes older snapshots', selector('.role-stack').firstElementChild.id === 'roles');
     check('catalog-only role opens its real detail route', selector('#role-list [href="/jobs?job=job%3A123"]'));
     check('catalog role does not become an eligible match', content('#metric-matches') === '0');
+    check('source names and review status shown', content('#role-list').includes('Jobs in BLR')
+      && content('#role-list').includes('Needs review'));
+    const bookmark = selector('#role-list [data-save]');
+    check('starts unsaved', bookmark.getAttribute('aria-pressed') === 'false');
+    bookmark.click();
+    await find(() => bookmark.getAttribute('aria-pressed') === 'true', 'bookmark acknowledged');
+    selector('[data-filter="verify"]').click();
+    check('bookmark retained through filter changes', selector('[data-save]').getAttribute('aria-pressed') === 'true');
+    selector('[data-save]').click();
+    await find(() => selector('[data-save]').getAttribute('aria-pressed') === 'false', 'bookmark removed');
+    check('no application created', content('#metric-sent') === '0');
     check('snapshot link still available below catalog', selector('#import-list [href="https://example.test/platform"]'));
   } else if (scenario === 'returning') {
     check('due activity has priority', title === '1 follow-up due' && selector('#brief-link').getAttribute('href') === '/tracker?view=due');
@@ -173,7 +198,7 @@ verify().then(() => { selector('#fixture-status').textContent = 'PASS'; })
 
 
 @pytest.mark.parametrize(("case", "width"), [
-    ("new", 375), ("imported", 375), ("catalog_imported", 375),
+    ("new", 375), ("inbox", 375), ("imported", 375), ("catalog_imported", 375),
     ("returning", 375), ("profile_unavailable", 375), ("returning", 1366),
 ])
 def test_dashboard_in_chromium(chromium, tmp_path, case, width, overview_html):
@@ -189,7 +214,18 @@ def test_dashboard_in_chromium(chromium, tmp_path, case, width, overview_html):
 const scenario = {json.dumps(case)};
 const isMobile = {json.dumps(width == 375)};
 let scanned = false;
-globalThis.fetch = async path => {{
+globalThis.fetch = async (path, options) => {{
+  if (path === '/api/sources/overview') {{
+    if (scenario === 'imported') return new Response('', {{status: 503}});
+    return Response.json({{
+      board_count: 8,
+      research: {{pending: scenario === 'inbox' ? 3 : 0, recent: [{{url: "https://private.example/id"}}]}},
+      intake: {{gmail: {{state:'configured'}}, x: {{state:'configured'}}, instagram: {{state:'needs_setup'}}}},
+    }});
+  }}
+  if (path === '/api/catalog/jobs/job%3A123/bookmark' && options.method === 'POST') {{
+    return Response.json({{job: {{...{catalog_jobs}[0], saved: JSON.parse(options.body).saved}}}});
+  }}
   if (path === '/api/brief') return Response.json(scanned ? {scanned} : {data});
   if (path === '/api/profile') return scenario === 'profile_unavailable'
     ? new Response('', {{status: 404}})

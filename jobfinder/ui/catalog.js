@@ -25,7 +25,8 @@ const workModes = [
   ['onsite', 'On-site'], ['unknown', 'Not stated'],
 ];
 const locations = [
-  ['', 'Any location'], ['india', 'India · local listing'], ['remote_india', 'Remote · India or worldwide'],
+  ['', 'Any location'], ['india', 'India · local listing'], ['remote_india', 'Remote · India'],
+  ['remote_worldwide', 'Remote · Worldwide'],
   ['remote_us', 'Remote · US location'], ['remote_other', 'Remote · other countries or regions'],
   ['remote_unknown', 'Remote · eligibility unclear'], ['international', 'Outside India · local listing'],
   ['unknown', 'Work location unclear'],
@@ -481,7 +482,7 @@ function detailHTML(job) {
     </header>
     <div class="detail-body">
       <div>
-        ${job.match_reasons?.length ? `<section><h2>Why this job matches</h2><ul>${job.match_reasons.map(reason => `<li>${safe(reason)}</li>`).join('')}</ul></section>` : ''}
+        ${job.match_reasons?.length ? `<section><h2>How this fits your search</h2><ul>${job.match_reasons.map(reason => `<li>${safe(reason)}</li>`).join('')}</ul></section>` : ''}
         <section aria-labelledby="about-job">
           <h2 id="about-job">${job.description_is_summary ? 'Captured summary' : 'Job description'}</h2>
           <p class="detail-description">${safe(job.description || 'No description was captured. Check the original posting for the role details.')}</p>

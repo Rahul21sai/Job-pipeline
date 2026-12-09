@@ -49,7 +49,8 @@ DEFAULT_TARGET_TITLES = [
     "SDE", "SWE", "Member of Technical Staff",
     "Backend Engineer", "Backend Developer", "Full Stack Engineer",
     "Full Stack Developer",
-    "AI Engineer", "AI Developer", "AI Research Engineer", "AI Researcher",
+    "Applied AI Engineer", "Applied AI Developer", "AI Engineer", "AI Developer",
+    "AI Research Engineer", "AI Researcher",
     "Machine Learning Engineer", "Machine Learning Scientist",
     "Machine Learning Researcher", "ML Engineer", "ML Scientist", "MLOps Engineer",
     "Deep Learning Engineer", "Agentic AI Engineer", "Agentic AI Developer",
@@ -63,7 +64,9 @@ DEFAULT_TARGET_TITLES = [
 # imported from. The rationale for the QA terms is on the config.py definition.
 DEFAULT_AVOID_TITLES = config.DEFAULT_AVOID_TITLES
 
-DEFAULT_LOCATIONS = ["Bengaluru", "Bangalore", "Hyderabad", "India", "Remote"]
+# Both spellings are useful search terms on employer boards. India qualifies
+# remote work in this city-specific search, not additional on-site locations.
+DEFAULT_LOCATIONS = ["Bengaluru", "Bangalore", "India", "Remote"]
 
 # A target title needs a role noun, or at least two words. Bare "Platform" or
 # "AI" would match half the postings on any board.

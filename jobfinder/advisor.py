@@ -10,6 +10,7 @@ import re
 from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
 
+from .workspace_ui import workspace
 from . import eligibility, market, private_pack, scoring, store, tracker
 from .advisor_review import (
     INACTIVE,
@@ -269,7 +270,7 @@ def api_brief(response: Response):
 
 @router.get("/advisor", response_class=HTMLResponse)
 def advisor_page():
-    page = (UI / "advisor.html").read_text(encoding="utf-8")
+    page = workspace((UI / "advisor.html").read_text(encoding="utf-8"), "advisor")
     style = (UI / "home.css").read_text(encoding="utf-8")
     script = (UI / "advisor.js").read_text(encoding="utf-8")
     return HTMLResponse(

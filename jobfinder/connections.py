@@ -16,6 +16,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from . import config, mail_digest, notify, store
+from .workspace_ui import workspace
 from .connection_providers import (
     IntegrationError, NotionClient, NotionSettings, RequestRejected, WhatsAppSettings,
     notion_values, opted_in, posting_match, private_http, send_whatsapp,
@@ -394,7 +395,9 @@ def api_connections():
 
 @router.get("/connections", response_class=HTMLResponse)
 def connections_page():
-    html = HTML.read_text(encoding="utf-8")
+    html = workspace(HTML.read_text(encoding="utf-8"), "sources")
+    html = html.replace("/* SOURCE_STYLE */", HTML.with_suffix(".css").read_text(encoding="utf-8"))
+    html = html.replace("/* SOURCE_SCRIPT */", HTML.with_suffix(".js").read_text(encoding="utf-8"))
     status = connection_status(config.DB_PATH)
     for channel in ("notion", "whatsapp", "email", "telegram"):
         record = status[channel]

@@ -109,19 +109,7 @@
   </style>
 </head>
 <body>
-  <header class="workspace-header">
-    <nav class="workspace-nav" aria-label="Workspace">
-      <a class="brand" href="/" aria-label="RoleTrail home">
-        <span class="workspace-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M6 24.5c4.1 0 7-2.9 7-6.5s2.9-6.5 7-6.5h4"/><path d="m21 7.5 4 4-4 4"/><circle cx="6" cy="24.5" r="1.75"/></svg></span>
-        RoleTrail
-      </a>
-      <div class="workspace-links">
-        <a href="/">Overview</a>
-        <a href="/jobs">Discover</a>
-        <a href="/tracker">Applications</a>
-      </div>
-    </nav>
-  </header>
+  <!-- WORKSPACE -->
   <main>
     <h1>Search preferences</h1>
     <p class="intro">Choose the titles and locations RoleTrail should look for on your next scan.</p>
@@ -136,7 +124,7 @@
           </div>
           <div>
             <label for="locations">Locations</label>
-            <p id="locations-hint" class="hint">One city or country per line. Add <strong>Remote</strong> if you want remote roles, and list the countries where you can work.</p>
+            <p id="locations-hint" class="hint">One place per line. <strong>Bengaluru</strong> and <strong>Remote</strong> include local roles and remote work explicitly open in India. In this combination India is a remote country. For nationwide roles use India and Remote without a city. Find worldwide listings in All jobs.</p>
             <textarea id="locations" name="locations" required maxlength="5000" aria-describedby="locations-hint">$locations</textarea>
           </div>
           <div>

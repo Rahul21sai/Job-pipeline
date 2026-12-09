@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
+from . import workspace_ui
 from . import market, store
 from .eligibility import is_qa_title
 
@@ -158,8 +159,7 @@ def markets(
     )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Job markets · RoleTrail</title>
-<style>{_STYLE}</style></head><body><main><nav aria-label="RoleTrail"><strong><a href="/">RoleTrail</a></strong><a href="/leads">Research inbox</a>
-<a href="/tracker">Application tracker</a><a href="/outreach">Outreach</a></nav>
+<style>{_STYLE}{workspace_ui.STYLE}</style></head><body>{workspace_ui.navigation("markets")}<main>
 <h1>Job markets</h1><p>Find saved roles by work location, company evidence and source.</p>
 <div class="counts"><div><strong>{counts["target_names"]:,}</strong>Target names</div>
 <div><strong>{counts["registered_boards"]:,}</strong>Boards in the verified registry</div>
