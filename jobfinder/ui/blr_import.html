@@ -5,27 +5,94 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Import Jobs in BLR listings | RoleTrail</title>
   <style>
-    :root { color-scheme: light; background: #f4f6f2; color: #16271d; font: 1rem/1.55 system-ui, sans-serif; }
+    :root {
+      color-scheme: light;
+      --canvas: #fafafa;
+      --surface: #fff;
+      --ink: #16181d;
+      --muted: #60646c;
+      --rule: #e6e7eb;
+      --control: #d4d7dd;
+      --accent: #06785e;
+      --primary: #101828;
+      --on-primary: #fff;
+      --soft: #f4f5f6;
+      --good-bg: #e8f6f0;
+      --good-text: #07644e;
+      --warn-bg: #fdf3df;
+      --warn-text: #785012;
+      --error-bg: #fdf0ee;
+      --error-text: #9b3024;
+      --radius: 8px;
+      --shadow: none;
+      font: 15px/1.5 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
     * { box-sizing: border-box; }
-    main { max-width: 48rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-    a { color: #185136; text-underline-offset: .2em; }
-    h1 { line-height: 1.15; letter-spacing: -.035em; }
-    h2 { font-size: 1.2rem; }
-    section, fieldset { margin: 1.5rem 0; padding: 1rem 1.25rem; background: white; border: 1px solid #cbd6ce; border-radius: .65rem; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .workspace-header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+    .workspace-nav { min-height: 58px; max-width: 1120px; padding: 8px 24px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 25px; }
+    .workspace-nav .brand { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; color: var(--ink); font-size: 17px; font-weight: 750; letter-spacing: -.04em; text-decoration: none; }
+    .workspace-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 7px; background: var(--primary); color: var(--on-primary); }
+    .workspace-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+    .workspace-links { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+    .workspace-links a { display: block; padding: 6px 9px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .workspace-links a:hover, .workspace-links a[aria-current] { color: var(--ink); background: var(--soft); }
+    main { max-width: 1120px; margin: 0 auto; padding: 34px 24px 60px; }
+    h1 { margin: 0 0 6px; color: var(--ink); font: 700 clamp(27px, 5vw, 37px)/1.13 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.042em; }
+    h2 { margin: 0 0 6px; color: var(--ink); font: 680 17px/1.3 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
+    p { color: var(--muted); }
+    input, textarea, select, button { font: inherit; }
+    input:not([type="checkbox"]), textarea, select { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--control); border-radius: 6px; color: var(--ink); background: var(--surface); }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; }
+    button, .button.button-dark { min-height: 36px; padding: 7px 12px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
+    button:not(:disabled):hover, .button.button-dark:hover { opacity: .84; }
+    button:disabled { opacity: .6; cursor: default; }
+    .secondary-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 20px; font-size: 13px; font-weight: 600; }
+    @media (max-width: 600px) {
+      .workspace-nav { padding-inline: 15px; gap: 5px 12px; }
+      .workspace-links a { padding-inline: 6px; }
+      main { padding: 26px 15px 44px; }
+    }
+    main { max-width: 780px; }
+    main > p { margin: 0 0 20px; }
+    .back-link { display: inline-block; margin: 0 0 12px; font-size: 13px; font-weight: 650; }
+    section, fieldset { min-inline-size: 0; margin: 14px 0; padding: 16px 19px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
     legend, label { font-weight: 650; }
-    label { display: block; margin-top: .75rem; }
-    input, textarea { width: 100%; margin: .25rem 0 .5rem; color: inherit; font: inherit; }
-    input[type=url], textarea { padding: .55rem; border: 1px solid #7b8c80; border-radius: .25rem; }
-    button { padding: .55rem .9rem; border: 1px solid transparent; border-radius: .3rem; font: inherit; font-weight: 650; color: #fff; background: #185136; cursor: pointer; }
-    :focus-visible { outline: 3px solid #237858; outline-offset: 3px; }
-    ul { padding-left: 1.2rem; }
-    li + li { margin-top: .65rem; }
-    [role=alert], [role=status] { border-left: 4px solid; padding-left: 1rem; }
-    [role=alert] { color: #9d2525; }
+    legend { padding: 0 6px; margin-left: -6px; }
+    label { display: block; margin-bottom: 4px; font-size: 13px; }
+    input, textarea { display: block; width: 100%; margin: 0 0 10px; }
+    input[type="file"]::file-selector-button { margin-right: 9px; border: 0; border-radius: 4px; padding: 5px 8px; font: inherit; font-size: 13px; font-weight: 650; color: var(--ink); background: var(--soft); cursor: pointer; }
+    form p { margin: 0; font-size: 13px; }
+    section p { margin: 5px 0; }
+    ul { margin: 12px 0 16px; padding-left: 19px; }
+    li + li { margin-top: 8px; }
+    [role="alert"], [role="status"] { border-radius: 6px; padding: 9px 12px; }
+    [role="alert"] { background: var(--error-bg); color: var(--error-text); }
+    [role="status"] { background: var(--good-bg); color: var(--good-text); }
   </style>
 </head>
-<body><main>
-  <a href="/jobs">← Job catalog</a>
+<body>
+<header class="workspace-header">
+  <nav class="workspace-nav" aria-label="Workspace">
+    <a class="brand" href="/" aria-label="RoleTrail home">
+      <span class="workspace-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M6 24.5c4.1 0 7-2.9 7-6.5s2.9-6.5 7-6.5h4"/><path d="m21 7.5 4 4-4 4"/><circle cx="6" cy="24.5" r="1.75"/></svg></span>
+      RoleTrail
+    </a>
+    <div class="workspace-links">
+      <a href="/">Overview</a>
+      <a href="/jobs">Discover</a>
+      <a href="/tracker">Applications</a>
+    </div>
+  </nav>
+</header>
+<main>
+  <a class="back-link" href="/jobs">← Job catalog</a>
   <h1>Import Jobs in BLR listings</h1>
   <p>Review listings from a saved public page before adding them to the catalog. RoleTrail reads what you provide locally.</p>
   {{RESULT}}

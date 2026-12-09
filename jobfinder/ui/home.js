@@ -38,6 +38,9 @@ let snapshot;
 let activeFilter = 'all';
 let roleLimit = 6;
 let importLimit = 3;
+const themeKey = 'roletrail-theme';
+const catalogUrl = '/api/catalog/jobs?view=for_you&limit=100';
+
 let scanReady = false;
 let scanRunning = false;
 
@@ -72,7 +75,7 @@ function dueQueues(data) {
 function firstVisit(data) {
   const {summary, pipeline, scans} = data;
   return !scans.latest && !summary.newly_observed && !summary.priorities && !summary.checked_openings
-    && !summary.research_leads && !summary.followups && !pipeline.prepared && !pipeline.sent;
+    && !data.catalog?.jobs.length && !summary.research_leads && !summary.followups && !pipeline.prepared && !pipeline.sent;
 }
 
 function paintBrief(data) {
@@ -103,6 +106,11 @@ function paintBrief(data) {
     label = 'Review openings';
     url = '#roles';
     filter = 'verify';
+  } else if (data.catalog?.jobs.length) {
+    title = 'Review your job matches';
+    description = 'Check the posting details before adding a role to your shortlist.';
+    label = 'See priority matches';
+    url = '#roles';
   } else if (counts.checked_openings) {
     title = 'Revisit imported openings';
     description = 'These snapshots preserve earlier checks. Open the employer postings to confirm availability.';
@@ -132,7 +140,6 @@ function paintBrief(data) {
     label = 'Browse saved jobs';
     url = '/jobs?view=all';
   }
-  setText('#brief-label', gettingStarted ? 'Getting started' : 'Today’s brief');
   setText('#brief-title', title);
   setText('#brief-description', description);
   const action = $('#brief-action');
@@ -188,6 +195,10 @@ function paintNext(data) {
   } else if (counts.verify) {
     actions.push(nextItem('Verify role requirements', plural(counts.verify, 'opening'), '#roles', 'search', 'sand', 'verify'));
   }
+  if (!counts.apply && !counts.verify && data.catalog?.jobs.length) {
+    actions.push(nextItem('Review saved jobs', 'Open your bookmarked postings',
+      '/jobs?view=all&saved=true', 'save', 'sage'));
+  }
   if (counts.checked_openings) {
     actions.push(nextItem('Recheck imported openings', plural(counts.checked_openings, 'snapshot'),
       '#imported-openings', 'research', 'blue'));
@@ -210,13 +221,57 @@ function paintMetrics(data) {
   setText('#metric-sent', number.format(data.pipeline.sent));
   setText('#metric-due', number.format(counts.followups));
   $('#due-metric').href = dueQueues(data).url;
-  const apply = data.priorities.filter(role => role.recommendation === 'apply').length;
-  for (const [name, count] of [['all', data.priorities.length], ['apply', apply], ['verify', data.priorities.length - apply]]) {
+  for (const name of ['all', 'apply', 'verify']) {
+    const count = name === 'all' ? data.roles.length
+      : data.roles.filter(role => role.recommendation === name).length;
     setText(`#count-${name}`, number.format(count));
   }
 }
 
+function roleOptions(data) {
+  if (!data.catalog?.jobs.length) return data.priorities;
+  const priorities = new Map(data.priorities.map(role => [String(role.id), role]));
+  const matched = new Set();
+  const feed = data.catalog.jobs.map(job => {
+    const jobId = job.workbench_url?.match(/[?&]job_id=(\d+)/)?.[1];
+    const priority = priorities.get(jobId);
+    if (priority) matched.add(jobId);
+    const recommendation = priority?.recommendation || (job.review_status === 'Needs review' ? 'verify' : '');
+    return {...job, recommendation, catalog: true};
+  });
+  return [...feed, ...data.priorities.filter(role => !matched.has(String(role.id)))];
+}
+
+function catalogRow(job) {
+  const url = `/jobs?job=${encodeURIComponent(job.id)}`;
+  const words = job.company?.match(/[\p{L}\p{N}]+/gu) || [];
+  const initials = words.length > 1 ? words.slice(0, 2).map(word => Array.from(word)[0]).join('')
+    : Array.from(words[0] || '•').slice(0, 2).join('');
+  const facts = [job.company, job.location, job.work_mode_label && job.work_mode !== 'unknown'
+    ? job.work_mode_label : ''].filter(Boolean);
+  const skills = (job.skills || []).slice(0, 3).map(skill => `<span class="skill">${safe(skill)}</span>`).join('');
+  const review = job.recommendation === 'apply' ? 'Eligible'
+    : job.recommendation === 'verify' ? 'Needs review' : '';
+  const source = [job.source_label, job.status === 'imported' ? 'Imported' : '', review]
+    .filter(Boolean).join(' · ');
+  return `<article class="role-row catalog-row">
+    <span class="role-logo" aria-hidden="true">${safe(initials.toLocaleUpperCase())}</span>
+    <div class="role-meta">
+      <a class="role-title" href="${safe(url)}">${safe(job.title)}</a>
+      ${facts.length ? `<p>${safe(facts.join(' · '))}</p>` : ''}
+      ${source ? `<p class="role-date">${safe(source)}</p>` : ''}
+      ${skills ? `<div class="role-skills">${skills}</div>` : ''}
+    </div>
+    <div class="role-end">
+      <a class="button button-outline role-details" href="${safe(url)}" aria-label="View details for ${safe(job.title)}">
+        <span>Details</span>${arrows('arrow')}
+      </a>
+    </div>
+  </article>`;
+}
+
 function roleRow(role) {
+  if (role.catalog) return catalogRow(role);
   const review = localLink(role.review_url, `/advisor?job_id=${encodeURIComponent(role.id)}`);
   const posting = publicLink(role.url);
   const eligible = role.recommendation === 'apply';
@@ -272,7 +327,7 @@ function snapshotRow(opening) {
 
 function paintRoles() {
   if (!snapshot) return;
-  const options = snapshot.priorities;
+  const options = snapshot.roles;
   const search = $('#role-search');
   if (!options.length) search.value = '';
   const query = search.value.trim().toLowerCase();
@@ -280,9 +335,12 @@ function paintRoles() {
     (activeFilter === 'all' || role.recommendation === activeFilter)
       && (!query || [role.company, role.title, role.location].join(' ').toLowerCase().includes(query)));
   $('.role-controls').hidden = !options.length;
-  setText('#roles-caption', snapshot.summary.priorities > options.length
-    ? `Showing ${number.format(options.length)} of ${number.format(snapshot.summary.priorities)} ranked postings.`
-    : 'Discovered postings ranked for your search.');
+  const feedCount = snapshot.catalog?.total;
+  const feedLoaded = snapshot.catalog?.jobs.length;
+  setText('#roles-caption', feedCount > feedLoaded
+    ? `Includes the top ${number.format(feedLoaded)} of ${number.format(feedCount)} feed matches.`
+    : feedLoaded ? 'Recommended from your personalized feed'
+      : options.length ? 'Ranked openings from your daily brief' : 'Openings for your search preferences');
   const list = $('#role-list');
   if (!roles.length) {
     const scanned = snapshot.scans.latest;
@@ -293,7 +351,7 @@ function paintRoles() {
         ? 'No eligible matches' : activeFilter === 'verify' ? 'No roles waiting for review' : 'No priority roles yet'}</strong>
       <p>${query ? 'Try a different company, title, or location.' : !scanned && !options.length
         ? 'Run a source scan to start finding postings.' : 'Check the full list of saved openings.'}</p>
-      ${scanned || options.length ? `<a class="text-link" href="${safe(searchUrl)}">Browse jobs ${arrows('arrow')}</a>` : ''}
+      <a class="text-link" href="${safe(searchUrl)}">Browse jobs ${arrows('arrow')}</a>
     </div>`;
     return;
   }
@@ -308,7 +366,7 @@ function paintImports() {
   panel.hidden = !openings.length;
   if (!openings.length) return;
   const roles = $('#roles');
-  if (snapshot.priorities.length) roles.after(panel);
+  if (snapshot.roles.length) roles.after(panel);
   else roles.before(panel);
   setText('#imports-caption', `${plural(snapshot.summary.checked_openings, 'snapshot')} from earlier checks. Confirm availability with the employer.`);
   $('#import-list').innerHTML = openings.slice(0, importLimit).map(snapshotRow).join('') +
@@ -363,22 +421,35 @@ function paintSources(data) {
 async function loadDashboard() {
   $('#dashboard-error').hidden = true;
   try {
-    const [data, preferences] = await Promise.all([
+    const [data, preferences, catalog] = await Promise.all([
       getJSON('/api/brief'),
       getJSON('/api/profile').catch(() => null),
+      getJSON(catalogUrl).catch(() => null),
     ]);
     data.profileConfigured = preferences?.configured;
+    data.catalog = catalog;
+    data.roles = roleOptions(data);
     snapshot = data;
     const today = $('#today');
     today.replaceChildren();
     today.insertAdjacentHTML('afterbegin', arrows('calendar'));
     today.append(displayDate(data.date, {timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric'}));
     today.hidden = false;
+    const hour = Number(new Intl.DateTimeFormat('en-GB', {
+      timeZone: data.timezone, hour: '2-digit', hourCycle: 'h23',
+    }).format());
+    setText('#greeting', hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
+    const matchCount = data.catalog?.total;
+    const priorityCount = data.summary.priorities;
+    setText('#dashboard-summary', matchCount
+      ? `${plural(matchCount, 'job match', 'job matches')} in your personalized feed.`
+      : priorityCount ? `${plural(priorityCount, 'opening')} ranked in your daily brief.`
+        : 'Review openings and keep track of your applications.');
     paintBrief(data);
     paintNext(data);
     paintScanButton();
     paintMetrics(data);
-    if (!data.priorities.length && activeFilter !== 'all') selectFilter('all');
+    if (!data.roles.length && activeFilter !== 'all') selectFilter('all');
     else paintRoles();
     paintImports();
     paintPipeline(data);
@@ -388,7 +459,7 @@ async function loadDashboard() {
     $('#dashboard-error').hidden = false;
     if (!snapshot) {
       setText('#brief-title', 'Brief unavailable');
-      setText('#next-list', 'Next steps are unavailable.');
+      setText('#next-list', 'Your action plan is unavailable.');
       setText('#role-list', 'Priority roles are unavailable.');
       setText('#pipeline-bars', 'The application pipeline is unavailable.');
       setText('#source-state', 'Unavailable');
@@ -461,6 +532,26 @@ async function beginScan() {
   }
   await monitorScan();
 }
+
+function paintTheme(dark) {
+  const root = document.documentElement;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  $('#theme-toggle').setAttribute('aria-pressed', String(dark));
+  const meta = $('meta[name="theme-color"]');
+  meta.content = dark ? '#15181e' : '#fafafa';
+}
+
+paintTheme(document.documentElement.dataset.theme === 'dark');
+$('#theme-toggle').addEventListener('click', () => {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  paintTheme(dark);
+  try {
+    localStorage.setItem(themeKey, dark ? 'dark' : 'light');
+  } catch {}
+});
+window.addEventListener('storage', event => {
+  if (event.key === themeKey) paintTheme(event.newValue === 'dark');
+});
 
 $('#menu-toggle').addEventListener('click', function () {
   const open = this.getAttribute('aria-expanded') === 'true';

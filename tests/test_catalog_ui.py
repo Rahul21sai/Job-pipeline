@@ -2,7 +2,9 @@
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from urllib.parse import urlsplit
 
+import pytest
 from fastapi.testclient import TestClient
 
 from jobfinder import catalog, config, store
@@ -37,20 +39,30 @@ HARNESS = """
     }
     throw new Error(description + ' (' + location.search + ', ' + summary() + ')');
   }
-  function checkMobileWidth(section) {
+  function checkViewport(section) {
     const {clientWidth, scrollWidth} = document.documentElement;
-    check(clientWidth < 600, 'mobile viewport active');
+    check(expectedMobile ? clientWidth < 600 : clientWidth >= 1000, 'expected viewport active');
     check(scrollWidth <= clientWidth, section + ' fits viewport (' + clientWidth + ', ' + scrollWidth + ')');
   }
   async function verify() {
+    if (sessionStorage.getItem('check-catalog-theme')) {
+      check(document.documentElement.dataset.theme === 'dark', 'theme restored after reload');
+      sessionStorage.removeItem('check-catalog-theme');
+      return;
+    }
     await until('personalized feed starts with one match', () => settled() && count() === 1);
     check(select('[data-value="for_you"]').getAttribute('aria-pressed') === 'true', 'For you active');
     check(select('#cards h3').textContent.includes('Backend Engineer'), 'expected personalized title');
-    checkMobileWidth('personalized feed');
+    checkViewport('personalized feed');
 
     press('view', 'all');
     await until('broader feed and first page', () => settled() && count() === 24);
     check(parameter('view') === 'all' && summary() === '27 postings', 'all jobs state');
+    if (!expectedMobile) {
+      select('button[data-layout="grid"]').click();
+      check(select('#cards').dataset.layout === 'grid', 'grid layout selected');
+      checkViewport('grid layout');
+    }
     choose('sort', 'title');
     await until('title sorting', () => settled() && select('#cards h3')?.textContent.includes('Backend Engineer'));
     check(parameter('sort') === 'title', 'sort in URL');
@@ -66,25 +78,36 @@ HARNESS = """
     press('experience', 'entry');
     await until('experience filter keeps the entry role', () => settled() && count() === 1);
     check(parameter('experience') === 'entry', 'experience in URL');
+    if (!select('#extra-filters').hidden) select('#filters-toggle').click();
     select('#filters-toggle').click();
     check(!select('#extra-filters').hidden && select('#filters-toggle').getAttribute('aria-expanded') === 'true',
       'additional filters expanded');
     choose('work_mode', 'remote');
     await until('incompatible filters show empty state', () => settled() && select('[data-reset]'));
     check(summary() === '0 postings', 'empty result count');
-    checkMobileWidth('expanded filters');
+    checkViewport('expanded filters');
     select('[data-reset]').click();
     await until('clear restores first page', () => settled() && count() === 24);
     check(parameter('work_mode') === null && parameter('role_family') === null, 'filters cleared');
 
     const query = select('#query');
-    query.value = 'Backend Python';
+    query.focus();
+    query.value = 'Backend ';
     query.dispatchEvent(new Event('input', {bubbles: true}));
-    await until('debounced search matches title and requirement', () => settled() && count() === 1);
+    await until('first search word settles', () => parameter('q') === 'Backend' && settled() && count() === 1);
+    check(query.value === 'Backend ', 'debounce preserves typed trailing space');
+    query.value += 'Python';
+    query.dispatchEvent(new Event('input', {bubbles: true}));
+    await until('debounced search matches title and requirement',
+      () => parameter('q') === 'Backend Python' && settled() && count() === 1);
     check(parameter('q') === query.value, 'search in URL');
     check(select('#cards h3').textContent.includes('<strong data-fixture>'), 'title text remains literal');
     check(!select('#cards [data-fixture]'), 'title markup is escaped');
-    select('#cards h3 a').click();
+    const jobLink = select('#cards h3 a');
+    const detailUrl = new URL(jobLink.href);
+    check(detailUrl.pathname === '/jobs' && detailUrl.searchParams.get('job')
+      && detailUrl.searchParams.get('q') === 'Backend Python', 'job title links directly to detail with search context');
+    jobLink.click();
     await until('job details open', () => !select('#detail').hidden && select('#detail h1'));
     check(document.activeElement === select('#detail h1'), 'detail heading focused');
     check(!select('#detail [data-fixture]'), 'detail markup is escaped');
@@ -92,7 +115,7 @@ HARNESS = """
     check(select('#detail [href^="https://jobs.lever.co/fixture/"]'), 'official posting link');
     check(select('#detail [href^="/workbench?job_id="]'), 'résumé workbench link');
     check(parameter('job') && parameter('q') === 'Backend Python', 'detail keeps search context');
-    checkMobileWidth('job details');
+    checkViewport('job details');
 
     select('#detail [data-bookmark]').click();
     await until('bookmark saved', () => select('#detail [data-bookmark]').getAttribute('aria-pressed') === 'true');
@@ -112,6 +135,15 @@ HARNESS = """
     select('#cards [data-bookmark]').click();
     await until('removing bookmark reloads saved results', () => settled() && summary() === '0 postings');
     check(count() === 0, 'removed card absent');
+    if (!expectedMobile) {
+      if (document.documentElement.dataset.theme === 'dark') select('#theme-toggle').click();
+      select('#theme-toggle').click();
+      check(document.documentElement.dataset.theme === 'dark' && localStorage.getItem('roletrail-theme') === 'dark',
+        'theme applied and stored');
+      sessionStorage.setItem('check-catalog-theme', 'true');
+      location.reload();
+      return new Promise(() => {});
+    }
   }
   verify().then(() => { select('#fixture-status').textContent = 'PASS'; })
     .catch(error => { select('#fixture-status').textContent = 'FAILED ' + error.message; });
@@ -120,7 +152,8 @@ HARNESS = """
 """
 
 
-def test_catalog_in_chromium(chromium, tmp_path, monkeypatch):
+@pytest.mark.parametrize("width", [375, 1366])
+def test_catalog_in_chromium(chromium, tmp_path, monkeypatch, width):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "catalog.db")
     monkeypatch.setattr(catalog, "load_profile", lambda: Profile(
         target_titles=["Backend Engineer"], locations=["India"],
@@ -146,8 +179,10 @@ def test_catalog_in_chromium(chromium, tmp_path, monkeypatch):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             result = client.request(self.command, self.path, headers=dict(self.headers), content=body)
             content = result.content
-            if result.headers.get("content-type", "").startswith("text/html") and self.path == "/jobs":
-                content = result.text.replace("</body>", HARNESS + "</body>").encode()
+            if (result.headers.get("content-type", "").startswith("text/html")
+                    and urlsplit(self.path).path == "/jobs"):
+                viewport = f"<script>const expectedMobile = {str(width == 375).lower()};</script>"
+                content = result.text.replace("</body>", viewport + HARNESS + "</body>").encode()
             self.send_response(result.status_code)
             self.send_header("Content-Type", result.headers["content-type"])
             self.send_header("Content-Length", str(len(content)))
@@ -165,7 +200,7 @@ def test_catalog_in_chromium(chromium, tmp_path, monkeypatch):
                 result = subprocess.run([
                     chromium, "--headless", "--disable-background-networking", "--disable-component-update",
                     "--no-first-run", "--no-proxy-server", "--no-sandbox", "--disable-gpu",
-                    f"--user-data-dir={tmp_path / 'browser'}", "--window-size=390,844",
+                    f"--user-data-dir={tmp_path / 'browser'}", f"--window-size={width},844",
                     "--virtual-time-budget=10000", "--dump-dom", origin + "/jobs",
                 ], capture_output=True, text=True, encoding="utf-8", timeout=30)
             finally:

@@ -43,7 +43,7 @@ def chromium():
 
 
 def brief_fixture(case):
-    imported = case in {"imported", "returning"}
+    imported = case in {"imported", "catalog_imported", "returning"}
     returning = case == "returning"
     receipt = {"finished": "2026-12-09T04:00:00Z", "successful": 1, "failures": 1, "scan_state": "partial"}
     return {
@@ -87,10 +87,11 @@ async function find(assertion, label) {
   }
   throw new Error(label);
 }
-function checkMobileWidth() {
+function checkViewport() {
   const {clientWidth, scrollWidth} = document.documentElement;
   const viewport = `clientWidth=${clientWidth}, scrollWidth=${scrollWidth}, innerWidth=${innerWidth}`;
-  check(`mobile layout breakpoint active (${viewport})`, matchMedia('(max-width: 560px)').matches);
+  check(`expected layout breakpoint active (${viewport})`,
+    matchMedia(isMobile ? '(max-width: 560px)' : '(min-width: 1000px)').matches);
   if (scrollWidth <= clientWidth) return;
   const outside = [...document.body.querySelectorAll('*')].flatMap(element => {
     if (!(element instanceof HTMLElement)) return [];
@@ -103,11 +104,16 @@ function checkMobileWidth() {
 }
 async function verify() {
   await find(() => !selector('#scan-button').disabled, 'dashboard initialization');
-  checkMobileWidth();
+  checkViewport();
   check('search preferences in navigation', selector('#site-nav [href="/profile"]'));
-  for (const url of ['/jobs', '/jobs?view=all']) {
-    check(`visible shortcut to ${url}`, selector(`.mobile-discovery [href="${url}"]`).getBoundingClientRect().height > 0);
+  if (isMobile) {
+    for (const url of ['/jobs', '/jobs?view=all']) {
+      check(`visible shortcut to ${url}`, selector(`.mobile-discovery [href="${url}"]`).getBoundingClientRect().height > 0);
+    }
   }
+  const searchForm = selector('#global-search').form;
+  check('global search submits to All jobs', searchForm.method === 'get' && searchForm.getAttribute('action') === '/jobs'
+    && new FormData(searchForm).get('view') === 'all' && searchForm.querySelector('[name="q"]'));
   check('personalized jobs in the brief', selector('.brief-actions [href="/jobs"]'));
   check('all jobs in the priority section', selector('#roles [href="/jobs?view=all"]'));
   check('no private settings in dashboard', !document.body.innerText.includes('Fictional private name'));
@@ -126,8 +132,15 @@ async function verify() {
     check('imported evidence surfaced', title === 'Revisit imported openings' && selector('#brief-link').hash === '#imported-openings');
     check('imported evidence ahead of empty shortlist', selector('.role-stack').firstElementChild.id === 'imported-openings');
     check('earlier observation visible', content('#import-list').includes('Snapshot checked'));
+    check('imported snapshot retains its employer link', selector('#import-list [href="https://example.test/platform"]'));
     check('snapshots do not inflate discovery counts', content('#metric-new') === '0' && content('#metric-matches') === '0');
     check('snapshots outside discovered roles', !content('#role-list').includes('Imported Platform Engineer'));
+  } else if (scenario === 'catalog_imported') {
+    await find(() => selector('#role-list .catalog-row'), 'catalog-only role rendered');
+    check('catalog role precedes older snapshots', selector('.role-stack').firstElementChild.id === 'roles');
+    check('catalog-only role opens its real detail route', selector('#role-list [href="/jobs?job=job%3A123"]'));
+    check('catalog role does not become an eligible match', content('#metric-matches') === '0');
+    check('snapshot link still available below catalog', selector('#import-list [href="https://example.test/platform"]'));
   } else if (scenario === 'returning') {
     check('due activity has priority', title === '1 follow-up due' && selector('#brief-link').getAttribute('href') === '/tracker?view=due');
     check('follow-up deep link', selector('#next-list [href="/tracker?id=8#record"]'));
@@ -142,11 +155,16 @@ async function verify() {
     search.dispatchEvent(new Event('input'));
     check('search fallback opens the matching catalog query',
       selector('.empty-roles a').getAttribute('href') === '/jobs?view=all&q=missing%20%26%20not%20found');
+    const root = document.documentElement;
+    const previous = root.dataset.theme === 'dark' ? 'dark' : 'light';
+    const next = previous === 'dark' ? 'light' : 'dark';
+    selector('#theme-toggle').click();
+    check('theme is applied and persisted', root.dataset.theme === next && localStorage.getItem('roletrail-theme') === next);
   } else {
     check('missing profile fallback', title === 'Run your first source scan' && !selector('#brief-action').hidden);
     check('optional profile does not block dashboard', selector('#dashboard-error').hidden);
   }
-  checkMobileWidth();
+  checkViewport();
 }
 verify().then(() => { selector('#fixture-status').textContent = 'PASS'; })
   .catch(error => { selector('#fixture-status').textContent = 'FAILED ' + error.message; });
@@ -154,13 +172,22 @@ verify().then(() => { selector('#fixture-status').textContent = 'PASS'; })
 """
 
 
-@pytest.mark.parametrize("case", ["new", "imported", "returning", "profile_unavailable"])
-def test_dashboard_in_chromium(chromium, tmp_path, case, overview_html):
+@pytest.mark.parametrize(("case", "width"), [
+    ("new", 375), ("imported", 375), ("catalog_imported", 375),
+    ("returning", 375), ("profile_unavailable", 375), ("returning", 1366),
+])
+def test_dashboard_in_chromium(chromium, tmp_path, case, width, overview_html):
     page = overview_html
     data = json.dumps(brief_fixture(case))
     scanned = json.dumps(brief_fixture("returning"))
+    catalog_jobs = json.dumps([{
+        "id": "job:123", "title": "Catalog Data Engineer", "company": "Example Networks",
+        "location": "Bengaluru", "status": "imported", "source_label": "Jobs in BLR",
+        "skills": ["Python"], "review_status": "Needs review",
+    }] if case == "catalog_imported" else [])
     mocks = f"""<script>
 const scenario = {json.dumps(case)};
+const isMobile = {json.dumps(width == 375)};
 let scanned = false;
 globalThis.fetch = async path => {{
   if (path === '/api/brief') return Response.json(scanned ? {scanned} : {data});
@@ -169,6 +196,11 @@ globalThis.fetch = async path => {{
     : Response.json({{configured: scenario !== 'new', author: 'Fictional private name'}});
   if (path === '/api/find') {{ scanned = true; return Response.json({{ok: true}}); }}
   if (path === '/api/task/find') return Response.json(scanned ? {{state: 'done', new: 1}} : {{state: 'idle'}});
+  if (String(path).startsWith('/api/catalog/jobs?')) {{
+    if (scenario === 'imported') return new Response('', {{status: 503}});
+    const jobs = {catalog_jobs};
+    return Response.json({{jobs, total: jobs.length}});
+  }}
   throw new Error('Unexpected request: ' + path);
 }};
 </script>"""
@@ -178,7 +210,7 @@ globalThis.fetch = async path => {{
     result = subprocess.run([
         chromium, "--headless", "--disable-background-networking", "--disable-component-update",
         "--no-first-run", "--no-sandbox", "--disable-gpu", f"--user-data-dir={tmp_path / 'profile'}",
-        "--window-size=390,844", "--virtual-time-budget=5000", "--dump-dom", fixture.as_uri(),
+        f"--window-size={width},844", "--virtual-time-budget=5000", "--dump-dom", fixture.as_uri(),
     ], capture_output=True, text=True, encoding="utf-8", timeout=25)
     assert result.returncode == 0, result.stderr
     marker = result.stdout.partition('<pre id="fixture-status"')[2]

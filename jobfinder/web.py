@@ -633,49 +633,25 @@ _PAGE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workbench · RoleTrail</title>
 <style>
-  /* The full workbench gives access to the underlying job and résumé tools.
-     98.9% of what this fetches is ruled out and most mornings hold zero
-     eligible requisitions, so the design's hardest job is making "nothing
-     today" read as the instrument working rather than as a failure.
-
-     The one rule that does the work: --signal (pine) marks an eligible
-     requisition and appears NOWHERE else on the page. After a run of grey
-     mornings, green means a job exists.
-
-     No webfont, by design - the tool must work offline and the test suite
-     enforces it. Use locally installed fonts to keep the page available offline. */
   :root{
-    --field:#EEF1F4;        /* page. cool grey, deliberately not warm cream */
-    --surface:#F8FAFB;
-    --ink:#17212B;          /* text. genuinely blue-grey, not a tinted black */
-    /* #5A6874, not the #63727F this started as: measured against
-       --field that scored 4.36 and AA needs 4.5, and it is used at
-       12.5px on a chip, which is where a miss would matter most. */
-    --muted:#5A6874;
-    --rule:#C7D0D9;
-    --rule-soft:#DDE3E9;
-    --signal:#0F6E5C;       /* ELIGIBLE ONLY */
-    /* #836728, not the #8A6D2F this started as: measured 4.30 against --field
-       and AA needs 4.5. Same correction the --muted line above records, for
-       the same reason. It is the tightest pair on the page - 4.71 against
-       --field, measured 2026-09-30 - so it is the one a palette nudge breaks
-       first. TestEveryColourPairInTheUiMeetsAa re-measures it every run. */
-    --pending:#836728;      /* nobody can tell yet - needs a human */
-    --stop:#A4243B;         /* a failed guard or a hard error. Nothing else. */
-    --sans:'IBM Plex Sans','Segoe UI Variable Text','Segoe UI',system-ui,
-           -apple-system,sans-serif;
-    --mono:'IBM Plex Mono',ui-monospace,Consolas,'Cascadia Mono',monospace;
-    /* The --ok / --accent / --panel aliases that used to live here are gone.
-       They existed so the un-rebuilt tabs inherited the palette, and they were
-       the exact mechanism by which --signal leaked onto a set API key, a
-       passing guard, a fit score and a coverage bar - four places where green
-       stopped meaning "a job exists". With every tab rebuilt they have no
-       remaining use, and leaving them would re-open the leak. */
+    --field:#fafafa;
+    --surface:#fff;
+    --ink:#16181d;
+    --navy:#101828;
+    --muted:#60646c;
+    --rule:#e6e7eb;
+    --rule-soft:#e6e7eb;
+    --control:#cfd2d8;
+    --signal:#06785e; /* Eligible jobs only. */
+    --pending:#836728;
+    --stop:#a4243b;
+    --sans:"Instrument Sans","Segoe UI",system-ui,sans-serif;
+    --mono:ui-monospace,Consolas,monospace;
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
   body{margin:0;background:var(--field);color:var(--ink);
-       font:400 15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+       font:400 14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
   /* --mono is for numerals. It is not on .meta as a whole any more: that put
      the words "engine", "model", "via" and the model name itself in a
      typewriter face, which is exactly the label-in-mono the design rules out.
@@ -685,40 +661,34 @@ _PAGE = r"""<!doctype html>
   td.num,.n,code{font-family:var(--mono);
        font-variant-numeric:tabular-nums}
 
-  header{display:flex;justify-content:space-between;align-items:baseline;
-         gap:20px;flex-wrap:wrap;padding:20px 28px 16px;
-         border-bottom:1px solid var(--rule)}
-  h1{margin:0;font-size:15px;font-weight:600;letter-spacing:-.005em}
-  h1 span{color:var(--muted);font-weight:400}
-  h1 a{color:var(--ink);font-weight:700;text-decoration:none}
-  .meta{font-size:12px;color:var(--muted);display:flex;gap:16px;
-        flex-wrap:wrap;line-height:1.7}
-  .meta b{color:var(--ink);font-weight:500}
-  /* A fault in the status bar is the only thing up here worth interrupting
-     for, so it is the only thing up here that gets a colour. Per-span and not
-     .meta.bad span:last-child, which coloured only one of two faults. */
+  header,.tab-bar{background:var(--surface);border-bottom:1px solid var(--rule)}
+  .site-nav,.tab-row{max-width:1160px;margin:auto;padding:8px 24px}
+  .site-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .site-nav a{display:inline-block;padding:6px 9px;color:var(--muted);
+              text-decoration:none;border-radius:6px}
+  .site-nav a:hover,.site-nav a[aria-current="page"]{color:var(--navy);background:#f1f2f4}
+  .site-nav strong{margin-right:12px;font-size:1.15rem;letter-spacing:-.04em}
+  .site-nav strong a{padding-left:0;color:var(--navy)}
+  .tab-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .meta{font-size:12px;color:var(--muted);display:flex;gap:8px 14px;flex-wrap:wrap}
+  .meta b{color:var(--ink);font-weight:600}
   .meta span.bad,.meta span.bad b{color:var(--stop)}
 
-  nav{display:flex;gap:4px;padding:0 28px;border-bottom:1px solid var(--rule);
-      overflow-x:auto;scrollbar-width:none}
-  nav::-webkit-scrollbar{display:none}
-  nav button{background:none;border:0;border-bottom:2px solid transparent;
-             color:var(--muted);padding:11px 12px;cursor:pointer;
-             font:inherit;font-size:14px;white-space:nowrap}
-  nav button:hover{color:var(--ink)}
-  nav button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
-  /* <b> only so the two labels are one element each; the weight comes from
-     .on, so it must not be bold by default. */
+  nav{display:flex;gap:4px;flex-wrap:wrap}
+  nav button{background:none;border:0;border-radius:6px;color:var(--muted);
+             padding:7px 10px;cursor:pointer;font:inherit;font-size:13px;white-space:nowrap}
+  nav button:hover,nav button.on{background:#edf0f4;color:var(--navy)}
+  nav button.on{font-weight:650}
   nav button b{font-weight:inherit}
   nav .tight{display:none}
 
-  main{padding:0 28px 64px;max-width:1160px}
+  main{padding:0 24px 48px;max-width:1160px;margin:auto}
   section{display:none} section.on{display:block}
 
   /* The hero is a sentence, not a big number in a gradient box. What a person
      wants at 08:30 is to be told whether today holds anything. */
-  .verdict{padding:44px 0 36px;border-bottom:1px solid var(--rule-soft)}
-  .verdict p{margin:0;font-size:clamp(1.6rem,4.2vw,2.5rem);font-weight:300;
+  .verdict{padding:27px 0 22px;border-bottom:1px solid var(--rule-soft)}
+  .verdict p{margin:0;font-size:clamp(1.6rem,4.2vw,2.35rem);font-weight:700;
              line-height:1.18;letter-spacing:-.02em;max-width:26ch}
   .verdict p.has{color:var(--signal)}
   .verdict .under{margin-top:14px;font-size:14px;color:var(--muted);
@@ -726,12 +696,14 @@ _PAGE = r"""<!doctype html>
   .verdict .under b{font-family:var(--mono);font-variant-numeric:tabular-nums;
                     color:var(--ink);font-weight:500}
   .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
-  button.act{font:inherit;font-size:13.5px;padding:7px 14px;cursor:pointer;
-             border:1px solid var(--rule);background:var(--surface);
-             color:var(--ink);border-radius:2px}
-  button.act:hover{border-color:var(--ink)}
-  button.act[disabled]{opacity:.45;cursor:default}
-  button.act.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+  .act{display:inline-flex;align-items:center;min-height:36px;
+       font:inherit;font-size:13px;font-weight:600;padding:7px 12px;cursor:pointer;
+       border:1px solid var(--control);background:var(--surface);
+       color:var(--navy);border-radius:8px;text-decoration:none}
+  .act:hover{background:#f1f2f4}
+  .act:disabled{opacity:.55;cursor:default}
+  .act.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+  .act.primary:hover{background:#25334b}
 
   .group{margin-top:34px}
   .group > h2{margin:0 0 2px;font-size:15px;font-weight:600;
@@ -797,17 +769,17 @@ _PAGE = r"""<!doctype html>
      navigates - but it is the one thing on the row worth doing first, so it
      gets weight the two secondary buttons do not. */
   a.go{font-size:13px;font-weight:500;color:var(--ink);text-decoration:none;
-       border:1px solid var(--ink);padding:3px 10px;border-radius:2px;
+       border:1px solid var(--ink);padding:3px 10px;border-radius:6px;
        white-space:nowrap}
   a.go:hover{background:var(--ink);color:#fff}
   .go.off{font-size:13px;color:var(--muted);border:1px dashed var(--rule);
-          padding:3px 10px;border-radius:2px}
+          padding:3px 10px;border-radius:6px}
   a.open{font-size:13px;color:var(--ink);text-decoration:none;
           border-bottom:1px solid var(--rule)}
   a.open:hover{border-bottom-color:var(--ink)}
   button.mini{font:inherit;font-size:12.5px;background:none;cursor:pointer;
               border:1px solid var(--rule);color:var(--muted);padding:3px 9px;
-              border-radius:2px;white-space:nowrap}
+              border-radius:6px;white-space:nowrap}
   button.mini:hover{color:var(--ink);border-color:var(--ink)}
   .refs{grid-column:1/-1;margin:10px 0 2px;padding:12px 14px;
         background:var(--surface);border:1px solid var(--rule-soft);
@@ -832,8 +804,8 @@ _PAGE = r"""<!doctype html>
   .empty{color:var(--muted);padding:18px 0}
   label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
   input,textarea,select{font:inherit;font-size:14px;width:100%;
-    padding:7px 9px;background:var(--surface);border:1px solid var(--rule);
-    color:var(--ink);border-radius:2px}
+    padding:8px 10px;background:var(--surface);border:1px solid var(--control);
+    color:var(--ink);border-radius:8px}
   /* Focus is the one place --signal is not the accent: a focus ring is chrome,
      and spending pine on it would put green on the page every time a field is
      clicked. --ink reads as strongly and means nothing about eligibility. */
@@ -848,7 +820,9 @@ _PAGE = r"""<!doctype html>
   @media (prefers-reduced-motion:reduce){
     *{transition:none !important;animation:none !important}}
   @media (max-width:620px){
-    header,nav,main{padding-left:16px;padding-right:16px}
+    main,.site-nav,.tab-row{padding-left:14px;padding-right:14px}
+    .site-nav{gap:3px}
+    .site-nav strong{width:100%}
     .verdict{padding:30px 0 26px}
     nav .full{display:none}
     nav .tight{display:inline}
@@ -878,8 +852,21 @@ _PAGE = r"""<!doctype html>
      those two mean "waiting on an eyeball" and "a guard failed". */
   td.absent{color:var(--ink);font-weight:500}
   .split{display:grid;grid-template-columns:1fr 1fr;gap:34px}
-  /* A paste box the full 1160px wide is not more usable, just longer lines. */
-  .form{max-width:720px}
+  .page-title{margin:24px 0 0;color:var(--navy);font-size:clamp(1.75rem,4vw,2.45rem);
+              font-weight:700;letter-spacing:-.045em;line-height:1.1}
+  .page-title+.lede{margin-top:6px}
+  .form,.result-panel{padding:16px;background:var(--surface);border:1px solid var(--rule);
+                     border-radius:8px;min-width:0}
+  .form{max-width:760px;margin-top:18px}
+  .form .note,.result-panel .note{color:var(--muted);font-size:13px;margin:4px 0 8px}
+  .form .row>label:not(.ck){min-width:0}
+  .form label:not(.ck){font-weight:600;color:var(--ink)}
+  .form label>input:not([type="checkbox"]){display:block;margin-top:4px}
+  .form .tailor-options{display:grid;gap:8px;margin-top:12px}
+  .tailor-options .ck{align-items:baseline}
+  .form .acts{align-items:center;margin-top:14px}
+  #tailorOut{margin-top:16px;gap:12px;align-items:start}
+  #tailorOut h2{font-size:15px;margin:0;color:var(--navy)}
   .muted{color:var(--muted);font-size:13px}
   code{font-size:12.5px;background:var(--surface);padding:1px 5px;
        overflow-wrap:anywhere}
@@ -949,38 +936,32 @@ _PAGE = r"""<!doctype html>
   .ck{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;
       color:var(--ink);flex:0 1 auto}
   .ck input{width:auto;flex:0 0 auto}
-  .row button.act{flex:0 0 auto}
+  #pdfWrap{margin-top:8px}
   #pdfWrap iframe{width:100%;height:min(72vh,860px);border:1px solid var(--rule);
                   display:block}
   @media (max-width:820px){.split{grid-template-columns:1fr;gap:0}}
 </style></head><body>
 <header>
-  <h1><a href="/">RoleTrail</a> <span>/ Workbench</span></h1>
-  <div class="meta" id="status">loading&hellip;</div>
+  <nav class="site-nav" aria-label="RoleTrail">
+    <strong><a href="/">RoleTrail</a></strong>
+    <a href="/jobs">Discover jobs</a>
+    <a href="/tracker">Applications</a>
+    <a href="/workbench" aria-current="page">Workbench</a>
+    <a href="/markets">Job markets</a>
+    <a href="/leads">Research inbox</a>
+    <a href="/outreach">Outreach and referrals</a>
+  </nav>
 </header>
-<nav>
-  <!-- Each label says what you DO there, in the order you would do it: see
-       today's matches, dig through everything, build the resume, track what
-       you sent, and read what the market keeps asking for. "Tailor",
-       "Pipeline" and "Market" were words from inside the code.
-
-       Two labels per tab. Five descriptive labels measure 516px and a phone
-       gives the nav 343px, so on a narrow screen the fifth tab would sit off
-       the right edge with the scrollbar hidden by `nav::-webkit-scrollbar` -
-       unreachable, and invisibly so. The old jargon labels did not fit either
-       (376px), so this is an existing defect rather than a cost of the longer
-       wording, and shortening the labels back would not have fixed it. The
-       tight set measures 249px, which clears a 360px Android too. -->
-  <button data-tab="gate" class="on">Today</button>
-  <button data-tab="jobs"><b class="full">All jobs</b><b
-     class="tight">All</b></button>
-  <button data-tab="tailor"><b class="full">Make a resume</b><b
-     class="tight">Resume</b></button>
-  <button data-tab="pipeline"><b class="full">What I sent</b><b
-     class="tight">Sent</b></button>
-  <button data-tab="market"><b class="full">Skills in demand</b><b
-     class="tight">Skills</b></button>
-</nav>
+<div class="tab-bar"><div class="tab-row">
+  <nav>
+    <button data-tab="gate" class="on">Today</button>
+    <button data-tab="jobs"><b class="full">All jobs</b><b class="tight">All</b></button>
+    <button data-tab="tailor"><b class="full">Make a resume</b><b class="tight">Resume</b></button>
+    <button data-tab="pipeline"><b class="full">What I sent</b><b class="tight">Sent</b></button>
+    <button data-tab="market"><b class="full">Skills in demand</b><b class="tight">Skills</b></button>
+  </nav>
+  <div class="meta" id="status">Loading&hellip;</div>
+</div></div>
 <main>
   <section id="gate" class="on">
     <div class="verdict">
@@ -990,12 +971,6 @@ _PAGE = r"""<!doctype html>
         <button class="act primary" id="bScan">Scan for new postings</button>
         <button class="act" id="bDigest">Show the daily brief</button>
         <button class="act" id="bSend" disabled>Send to Telegram</button>
-      </div>
-      <div class="acts" aria-label="Workspace tools" style="margin-top:12px;flex-wrap:wrap">
-        <a class="act" href="/markets">Browse job markets</a>
-        <a class="act" href="/leads">Research inbox</a>
-        <a class="act" href="/outreach">Outreach and referrals</a>
-        <a class="act" href="/tracker">Application tracker</a>
       </div>
       <div id="digestBox" style="display:none;margin-top:18px"></div>
     </div>
@@ -1028,49 +1003,39 @@ _PAGE = r"""<!doctype html>
     </div>
   </section>
 
-  <section id="tailor">
-    <p class="lede">Paste a job description and get a PDF resume rewritten for
-      it. <b>Your master resume is never touched</b> &mdash; this writes a
-      separate copy, then runs six checks on it, the strictest being that
-      nothing appears on the copy that was not already on your master. If a
-      check fails you still get the file, with the reason.</p>
+  <section id="tailor" aria-labelledby="tailor-title">
+    <h1 class="page-title" id="tailor-title">Resume workbench</h1>
+    <p class="lede">Tailor a copy of your master resume to a job description. Review six checks and the PDF before you send it.</p>
     <div class="block form">
-      <h2>The job description</h2>
+      <h2>Job description</h2>
       <div id="tSelection" hidden>
         <p class="note" id="tSelectedTitle"></p>
         <button class="act" id="tClear" type="button">Use a pasted job description</button>
       </div>
       <div id="tPaste">
-      <p class="note">Paste the responsibilities and requirements. Leaving out
-        the about-us and benefits boilerplate costs you nothing and makes the
-        run cheaper.</p>
-      <div class="row">
-        <label for="tCompany">Company<input id="tCompany"></label>
-        <label for="tRole">Role<input id="tRole"></label>
+        <div class="row">
+          <label for="tCompany">Company<input id="tCompany"></label>
+          <label for="tRole">Role<input id="tRole"></label>
+        </div>
+        <label for="tJd">Responsibilities and requirements</label>
+        <textarea id="tJd"></textarea>
       </div>
-      <label for="tJd">Responsibilities and requirements</label>
-      <textarea id="tJd"></textarea>
-      </div>
-      <div class="row" style="margin-top:14px">
-        <button class="act primary" id="tailorBtn">Build my resume</button>
+      <div class="tailor-options">
         <label class="ck"><input type="checkbox" id="tSkip">
-          Skip the PDF, give me the LaTeX source only</label>
+          Write the LaTeX source only</label>
         <label class="ck"><input type="checkbox" id="tAllow">
-          Let it add claims that are not on my master resume</label>
-        <span class="muted" id="tailorState" style="flex:1 1 100%"></span>
+          Allow claims that are not on my master resume</label>
+      </div>
+      <div class="acts">
+        <button class="act primary" id="tailorBtn">Build my resume</button>
+        <span class="muted" id="tailorState" role="status"></span>
       </div>
     </div>
     <div class="split" id="tailorOut" style="display:none">
-      <div>
-        <div class="block"><div id="tailorBody"></div></div>
-      </div>
-      <div>
-        <div class="block">
-          <h2>Compiled PDF</h2>
-          <p class="note">The file that would be attached, not a picture of
-            one.</p>
-          <div id="pdfWrap"></div>
-        </div>
+      <div class="result-panel" id="tailorBody"></div>
+      <div class="result-panel">
+        <h2>Compiled PDF</h2>
+        <div id="pdfWrap"></div>
       </div>
     </div>
   </section>

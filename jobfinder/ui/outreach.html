@@ -4,16 +4,127 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outreach · RoleTrail</title>
-<style>
-:root{font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;color:#18271f;background:#f6f7f2;--ink:#18271f;--muted:#536559;--accent:#153e32;--line:#dce4dc;--paper:#fff;--focus:#497d5b}
-*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:24px}nav,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}nav{padding-bottom:16px;border-bottom:1px solid var(--line)}nav strong{margin-right:auto;font-size:1.1rem}nav strong a{text-decoration:none}a{color:var(--accent);text-underline-offset:3px}h1,h2{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.12;letter-spacing:-.04em;margin:24px 0 8px}h2{font-size:1.35rem;margin:0 0 8px}
-section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;margin:18px 0}label{display:grid;gap:4px;font-weight:600;font-size:.9rem}input,select,textarea,button{font:inherit;color:inherit;border-radius:7px;border:1px solid var(--line);padding:8px;min-width:0}input:not([type=checkbox]),textarea,select{width:100%}textarea{min-height:9rem;resize:vertical}button{background:var(--accent);border-color:var(--accent);color:white;cursor:pointer;font-weight:600}button:disabled{background:#e5ebe8;border-color:var(--line);color:var(--muted);cursor:default}a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}p,.sub{color:var(--muted)}.sub{font-size:.875rem;margin:4px 0}.fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.actions,.row{margin-top:12px}.actions input[type=number]{max-width:13rem}.actions label.review{display:flex;align-items:center;gap:8px}.row{border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}.row select,.row input{width:auto}output{color:var(--accent)}output:not(:empty){display:block;margin-top:8px}.tracker-fields{padding-top:16px;margin-top:20px;border-top:1px solid var(--line)}@media(max-width:580px){main{padding:12px}section{padding:14px}nav strong{margin-right:0;width:100%}}
-</style>
+<script>
+    try {
+      if (localStorage.getItem("roletrail-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch {}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #fafafa;
+      --surface: #fff;
+      --ink: #16181d;
+      --muted: #60646c;
+      --rule: #e6e7eb;
+      --control: #d4d7dd;
+      --accent: #06785e;
+      --primary: #101828;
+      --on-primary: #fff;
+      --soft: #f4f5f6;
+      --good-bg: #e8f6f0;
+      --good-text: #07644e;
+      --warn-bg: #fdf3df;
+      --warn-text: #785012;
+      --error-bg: #fdf0ee;
+      --error-text: #9b3024;
+      --radius: 8px;
+      --shadow: none;
+      font: 15px/1.5 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #15181e;
+      --surface: #1d2129;
+      --ink: #edf0f5;
+      --muted: #acb4c1;
+      --rule: #333946;
+      --control: #4b5263;
+      --accent: #82d9ba;
+      --primary: #e9efff;
+      --on-primary: #101828;
+      --soft: #262b35;
+      --good-bg: #153d33;
+      --good-text: #93e0c5;
+      --warn-bg: #392d18;
+      --warn-text: #f7cd79;
+      --error-bg: #442721;
+      --error-text: #ffb2a7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .workspace-header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+    .workspace-nav { min-height: 58px; max-width: 1120px; padding: 8px 24px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 25px; }
+    .workspace-nav .brand { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; color: var(--ink); font-size: 17px; font-weight: 750; letter-spacing: -.04em; text-decoration: none; }
+    .workspace-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 7px; background: var(--primary); color: var(--on-primary); }
+    .workspace-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+    .workspace-links { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+    .workspace-links a { display: block; padding: 6px 9px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .workspace-links a:hover, .workspace-links a[aria-current] { color: var(--ink); background: var(--soft); }
+    main { max-width: 1120px; margin: 0 auto; padding: 34px 24px 60px; }
+    h1 { margin: 0 0 6px; color: var(--ink); font: 700 clamp(27px, 5vw, 37px)/1.13 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.042em; }
+    h2 { margin: 0 0 6px; color: var(--ink); font: 680 17px/1.3 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
+    p { color: var(--muted); }
+    input, textarea, select, button { font: inherit; }
+    input:not([type="checkbox"]), textarea, select { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--control); border-radius: 6px; color: var(--ink); background: var(--surface); }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; }
+    button, .button.button-dark { min-height: 36px; padding: 7px 12px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
+    button:not(:disabled):hover, .button.button-dark:hover { opacity: .84; }
+    button:disabled { opacity: .6; cursor: default; }
+    .secondary-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 20px; font-size: 13px; font-weight: 600; }
+    @media (max-width: 600px) {
+      .workspace-nav { padding-inline: 15px; gap: 5px 12px; }
+      .workspace-links a { padding-inline: 6px; }
+      main { padding: 26px 15px 44px; }
+    }
+    section { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 19px; margin: 14px 0; }
+    h1 + p { margin-top: 0; }
+    label { display: grid; gap: 4px; font-weight: 650; font-size: 13px; }
+    input:not([type="checkbox"]), textarea, select { width: 100%; }
+    textarea { min-height: 8rem; }
+    .sub { font-size: 13px; margin: 5px 0; }
+    .fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+    .fields + label { margin-top: 12px; }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .actions, .row { margin-top: 12px; }
+    .actions input[type="number"] { max-width: 13rem; }
+    .actions label.review { display: flex; align-items: center; gap: 6px; }
+    .row { border-top: 1px solid var(--rule); padding-top: 12px; overflow-wrap: anywhere; }
+    .row select, .row input { width: auto; }
+    output { color: var(--accent); }
+    output:not(:empty) { display: block; margin-top: 8px; }
+    .tracker-fields { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--rule); }
+    @media (max-width: 600px) {
+      section { padding: 15px; }
+    }
+  </style>
 </head>
-<body><main>
-<nav aria-label="RoleTrail"><strong><a href="/">RoleTrail</a></strong><a href="/leads">Research inbox</a><a href="/tracker">Application tracker</a></nav>
+<body>
+<header class="workspace-header">
+  <nav class="workspace-nav" aria-label="Workspace">
+    <a class="brand" href="/" aria-label="RoleTrail home">
+      <span class="workspace-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M6 24.5c4.1 0 7-2.9 7-6.5s2.9-6.5 7-6.5h4"/><path d="m21 7.5 4 4-4 4"/><circle cx="6" cy="24.5" r="1.75"/></svg></span>
+      RoleTrail
+    </a>
+    <div class="workspace-links">
+      <a href="/">Overview</a>
+      <a href="/jobs">Discover</a>
+      <a href="/tracker">Applications</a>
+    </div>
+  </nav>
+</header>
+<main>
 <h1>Outreach and follow-ups</h1>
 <p>Draft a personal note about one role, or update your LinkedIn profile. Drafts and contact names stay in this tab.</p>
+<div class="secondary-nav"><a href="/leads">Research inbox</a></div>
 
 <section aria-labelledby="message-heading">
 <h2 id="message-heading">Recruiter messages and referrals</h2>

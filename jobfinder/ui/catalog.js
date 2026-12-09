@@ -18,6 +18,8 @@ const broaderRoles = [
   ['infrastructure', 'Infrastructure'], ['support', 'Support'],
 ];
 let roleOptions = [...roles, ...broaderRoles];
+let currentFacets = {};
+const feedTotals = new Map();
 const workModes = [
   ['', 'Any work mode'], ['remote', 'Remote'], ['hybrid', 'Hybrid'],
   ['onsite', 'On-site'], ['unknown', 'Not stated'],
@@ -44,6 +46,7 @@ let listJobs = [];
 let detailJob;
 let restoreJob = '';
 const bookmarkPending = new Set();
+const compactWorkspace = matchMedia('(max-width: 850px)');
 
 function safe(value) {
   const escapes = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
@@ -87,11 +90,11 @@ function urlFor(query) {
   return '/jobs' + (params.size ? '?' + params.toString() : '');
 }
 
-function setState(changes, {replace = false, focus = false} = {}) {
+function setState(changes, {replace = false, focus = false, preserveInput = false} = {}) {
   const query = {...state, ...changes};
+  if ('q' in changes && !preserveInput) $('#query').value = query.q;
   if (urlFor(query) === urlFor(state)) return;
   state = query;
-  if ('q' in changes && $('#query').value !== state.q) $('#query').value = state.q;
   history[replace ? 'replaceState' : 'pushState']({fromCatalog: Boolean(changes.job)}, '', urlFor(state));
   render({focus});
 }
@@ -107,57 +110,148 @@ async function getJSON(url, options = {}) {
 }
 
 function controls() {
-  $('#experience').innerHTML = segmentButtons('experience', experience);
-  $('#work_mode').innerHTML = optionsHTML(workModes);
-  $('#location').innerHTML = optionsHTML(locations);
   $('#query').maxLength = 150;
+  paintWorkspaceSize();
+  compactWorkspace.addEventListener('change', paintWorkspaceSize);
+  syncTheme(readPreference('roletrail-theme') === 'dark' ? 'dark' : 'light');
+  syncLayout(readPreference('roletrail-results-layout') === 'grid' ? 'grid' : 'list');
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) $('.search kbd').textContent = '⌘ K';
 }
 
-function segmentButtons(field, options) {
-  return options.map(([value, label]) =>
-    `<button type="button" data-field="${field}" data-value="${safe(value)}" aria-pressed="false">${safe(label)}</button>`
+function readPreference(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function savePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* Storage may be unavailable. */ }
+}
+
+function syncTheme(theme) {
+  const dark = theme === 'dark';
+  document.documentElement.dataset.theme = theme;
+  const button = $('#theme-toggle');
+  button.innerHTML = icon(dark ? 'sun' : 'moon');
+  button.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  button.title = button.getAttribute('aria-label');
+  $('meta[name="theme-color"]').content = dark ? '#15181e' : '#fafafa';
+}
+
+function syncLayout(layout) {
+  $('#cards').dataset.layout = layout;
+  for (const button of document.querySelectorAll('.layout-toggle [data-layout]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.layout === layout));
+  }
+}
+
+function showFilters(open) {
+  $('#extra-filters').hidden = !open;
+  $('#filters-toggle').setAttribute('aria-expanded', String(open));
+}
+
+function paintWorkspaceSize() {
+  showFilters(!compactWorkspace.matches);
+  const sort = $('.sort');
+  if (compactWorkspace.matches) $('.result-tools').append(sort);
+  else $('.desktop-tools').prepend(sort);
+}
+
+function facetCount(field, value) {
+  const options = currentFacets[field];
+  if (!options?.length) return null;
+  if (!value) return options.reduce((sum, option) => sum + option.count, 0);
+  return options.find(option => option.value === value)?.count ?? null;
+}
+
+function facetButtons(field, options) {
+  return options.map(([value, label]) => {
+    const count = facetCount(field, value);
+    return `<button type="button" data-field="${field}" data-value="${safe(value)}" aria-pressed="false"><span>${safe(label)}</span>${count == null ? '' : `<span class="facet-count" data-facet-count>${count.toLocaleString()}</span>`}</button>`;
+  }).join('');
+}
+
+function optionsHTML(field, options) {
+  return options.map(([value, label]) => {
+    const count = facetCount(field, value);
+    return `<option value="${safe(value)}">${safe(label)}${count == null ? '' : ` (${count.toLocaleString()})`}</option>`;
+  }).join('');
+}
+
+function feedKey() {
+  return state.saved ? 'saved' : state.view;
+}
+
+function paintFeedTotals() {
+  for (const button of document.querySelectorAll('.views button')) {
+    const feed = button.dataset.field === 'saved' ? 'saved' : button.dataset.value;
+    const total = feedTotals.get(feed);
+    const count = button.querySelector('.tab-count');
+    count.hidden = total == null;
+    count.textContent = total == null ? '' : total.toLocaleString();
+  }
+}
+
+function paintActiveFilters() {
+  const group = $('#active-filters');
+  const entries = Object.entries({...filters, role_family: roleOptions})
+    .filter(([field]) => state[field])
+    .map(([field, options]) => [field, options.find(([value]) => value === state[field])?.[1] || state[field]]);
+  if (state.q) entries.unshift(['q', state.q]);
+  group.hidden = entries.length === 0;
+  group.innerHTML = entries.map(([field, label]) =>
+    `<button type="button" data-remove-filter="${field}" aria-label="Remove ${safe(label)} filter">${safe(label)}${icon('close')}</button>`
   ).join('');
 }
 
-function optionsHTML(options) {
-  return options.map(([value, label]) => `<option value="${safe(value)}">${safe(label)}</option>`).join('');
-}
-
 function paintControls() {
-  const inPersonalFeed = state.view === 'for_you' && !state.saved;
+  const inPersonalFeed = feedKey() === 'for_you';
   const visibleRole = ([value]) => !inPersonalFeed || ['', 'software', 'backend', 'ai_ml', 'agentic_ai', state.role_family].includes(value);
   const chips = roles.filter(visibleRole);
   const activeCategory = roleOptions.find(([value]) => value === state.role_family);
   if (activeCategory && !roles.some(([value]) => value === activeCategory[0])) chips.push(activeCategory);
-  const chipMarkup = segmentButtons('role_family', chips);
-  const chipGroup = $('#role-filters');
-  if (chipGroup.dataset.options !== chipMarkup) {
-    const focused = chipGroup.contains(document.activeElement) ? document.activeElement.dataset.value : undefined;
-    chipGroup.innerHTML = chipMarkup;
-    chipGroup.dataset.options = chipMarkup;
-    if (focused !== undefined) {
-      [...chipGroup.children].find(button => button.dataset.value === focused)?.focus();
+  for (const [field, options, selector] of [
+    ['role_family', chips, '#role-filters'], ['experience', experience, '#experience'],
+  ]) {
+    const group = $(selector);
+    const markup = facetButtons(field, options);
+    if (group.dataset.options !== markup) {
+      const focused = group.contains(document.activeElement) ? document.activeElement.dataset.value : undefined;
+      group.innerHTML = markup;
+      group.dataset.options = markup;
+      if (focused !== undefined) [...group.children].find(button => button.dataset.value === focused)?.focus();
     }
   }
-  const categorySelect = $('#role_family');
-  const categoryMarkup = optionsHTML(roleOptions.filter(visibleRole));
-  if (categorySelect.dataset.options !== categoryMarkup) {
-    categorySelect.innerHTML = categoryMarkup;
-    categorySelect.dataset.options = categoryMarkup;
+  for (const [field, options] of [
+    ['role_family', roleOptions.filter(visibleRole)], ['work_mode', workModes], ['location', locations],
+  ]) {
+    const select = $(`#${field}`);
+    const markup = optionsHTML(field, options);
+    if (select.dataset.options !== markup) {
+      select.innerHTML = markup;
+      select.dataset.options = markup;
+    }
+    select.value = state[field];
   }
-  categorySelect.value = state.role_family;
   for (const button of document.querySelectorAll('[data-field]')) {
     const {field, value} = button.dataset;
     const pressed = field === 'view' ? !state.saved && state.view === value : String(state[field]) === value;
     button.setAttribute('aria-pressed', String(pressed));
   }
-  for (const field of ['work_mode', 'location']) $(`#${field}`).value = state[field];
+  for (const link of document.querySelectorAll('[data-feed-nav]')) {
+    if (link.dataset.feedNav === feedKey()) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  }
   $('#sort').value = state.sort || (state.view === 'all' ? 'newest' : 'relevance');
-  const count = Number(Boolean(state.work_mode)) + Number(Boolean(state.location))
-    + Number(Boolean(state.role_family) && !roles.some(([value]) => value === state.role_family));
+  for (const select of document.querySelectorAll('.select-control select')) {
+    select.previousElementSibling.textContent = select.selectedOptions[0]?.textContent || '';
+  }
+  const count = Object.keys(filters).filter(field => state[field]).length;
   $('#filter-count').hidden = count === 0;
   $('#filter-count').textContent = count;
   $('#results-title').textContent = state.saved ? 'Saved jobs' : 'Openings';
+  $('#feed-description').textContent = state.saved ? 'Jobs you’ve bookmarked.'
+    : inPersonalFeed ? 'Openings that match your search preferences.' : 'Openings from all configured sources.';
+  if (!state.job) paintActiveFilters();
+  paintFeedTotals();
 }
 
 function dateLabel(value) {
@@ -224,19 +318,23 @@ function card(job) {
   const date = posted ? 'Posted ' + posted : observed ? 'Found ' + observed : '';
   const description = job.summary || job.description;
   return `<article class="card">
-    <div class="card-head">
-      ${employerMark(job.company)}
-      <div><p class="company">${safe(job.company || 'Employer not listed')}</p>
-        <h3><a href="${link}" data-job="${safe(job.id)}">${safe(job.title)}</a></h3></div>
-      ${bookmarkButton(job)}
+    ${employerMark(job.company)}
+    <div class="card-main">
+      <div>
+        <h3><a href="${link}" data-job="${safe(job.id)}">${safe(job.title)}</a></h3>
+        <p class="company">${safe(job.company || 'Employer not listed')}</p>
+      </div>
+      ${meta(job)}
+      ${badges(job)}
+      ${description ? `<p class="description">${safe(description)}</p>` : ''}
+      ${skills(job.skills, 5)}
     </div>
-    ${meta(job)}
-    ${badges(job)}
-    ${description ? `<p class="description">${safe(description)}</p>` : ''}
-    ${skills(job.skills, 5)}
-    <div class="card-foot">
-      <p class="job-source">${icon('source')}${safe(job.source_label || 'Source unknown')}${date ? `<span class="dot" aria-hidden="true">·</span><span>${safe(date)}</span>` : ''}</p>
-      <a class="detail-link" href="${link}" data-job="${safe(job.id)}" aria-label="View details for ${safe(job.title)}">Details ${icon('arrow')}</a>
+    <div class="card-side">
+      <div class="card-actions">
+        ${bookmarkButton(job)}
+        <a class="button" href="${link}" data-job="${safe(job.id)}" aria-label="View details for ${safe(job.title)}">Details ${icon('arrow')}</a>
+      </div>
+      <p class="job-source">${safe(job.source_label || 'Source unknown')}${date ? ` <span aria-hidden="true">·</span> ${safe(date)}` : ''}</p>
     </div>
   </article>`;
 }
@@ -297,10 +395,12 @@ async function loadList({focus = false} = {}) {
       setState({page: Math.max(1, Math.ceil(total / pageSize))}, {replace: true, focus});
       return;
     }
+    currentFacets = facets || {};
     if (facets?.role_family?.length) {
       roleOptions = [['', 'All roles'], ...facets.role_family.map(({value, label}) => [value, label])];
-      paintControls();
     }
+    if (!state.q && !Object.keys(filters).some(field => state[field])) feedTotals.set(feedKey(), total);
+    paintControls();
     listJobs = jobs;
     cards.innerHTML = jobs.length ? jobs.map(card).join('') : emptyList();
     $('#result-summary').textContent = total
@@ -374,20 +474,20 @@ function detailHTML(job) {
       ${meta(job)}
       ${badges(job, true)}
       <div class="detail-actions">
-        ${original ? `<a class="button dark posting-link" href="${safe(original)}" target="_blank" rel="noopener noreferrer"><span>View posting <small>${safe(hostname)}</small></span>${icon('external')}</a>` : ''}
+        ${original ? `<a class="button dark posting-link" href="${safe(original)}" target="_blank" rel="noopener noreferrer"><span>Open posting site <small>${safe(hostname)}</small></span>${icon('external')}</a>` : ''}
         ${workbench && !inactive.has(job.status) ? `<a class="button" href="${safe(workbench)}">Prepare résumé ${icon('arrow')}</a>` : ''}
         ${bookmarkButton(job, true)}
       </div>
     </header>
     <div class="detail-body">
       <div>
+        ${job.match_reasons?.length ? `<section><h2>Why this job matches</h2><ul>${job.match_reasons.map(reason => `<li>${safe(reason)}</li>`).join('')}</ul></section>` : ''}
         <section aria-labelledby="about-job">
           <h2 id="about-job">${job.description_is_summary ? 'Captured summary' : 'Job description'}</h2>
           <p class="detail-description">${safe(job.description || 'No description was captured. Check the original posting for the role details.')}</p>
         </section>
         ${job.requirements && job.requirements !== job.description ? `<section><h2>Captured requirements</h2><p class="detail-description">${safe(job.requirements)}</p></section>` : ''}
         ${job.skills?.length ? `<section><h2>Skills mentioned</h2>${skills(job.skills, job.skills.length)}</section>` : ''}
-        ${job.match_reasons?.length ? `<section><h2>Match notes</h2><ul>${job.match_reasons.map(reason => `<li>${safe(reason)}</li>`).join('')}</ul></section>` : ''}
       </div>
       <aside class="detail-aside" aria-label="Posting facts and history">
         <section><h2>At a glance</h2>${factsHTML(details)}
@@ -432,12 +532,14 @@ function render(options) {
   $('#browse').hidden = Boolean(state.job);
   $('#detail').hidden = !state.job;
   if (state.job) {
+    clearTimeout(searchTimer);
     listRequest?.abort();
     if (options?.focus) window.scrollTo(0, 0);
     loadDetail(options);
   } else {
     detailRequest?.abort();
     document.title = 'Discover jobs · RoleTrail';
+    currentFacets = {};
     paintControls();
     loadList(options);
   }
@@ -469,6 +571,10 @@ async function updateBookmark(id, saved) {
     if (detailJob?.id === id) detailJob.saved = job.saved;
     paintBookmarkButtons(id, job.saved);
     $('#announcements').textContent = job.saved ? 'Job saved.' : 'Job removed from saved jobs.';
+    if (feedTotals.has('saved')) {
+      feedTotals.set('saved', Math.max(0, feedTotals.get('saved') + (job.saved ? 1 : -1)));
+      paintFeedTotals();
+    }
     if (!state.job && state.saved && !job.saved) loadList({focus: true});
   } catch {
     const message = 'The bookmark couldn’t be updated. Try again.';
@@ -492,6 +598,8 @@ async function monitorScan(task) {
     await new Promise(resolve => setTimeout(resolve, 1000));
     task = await getJSON('/api/task/find');
   }
+  feedTotals.clear();
+  paintFeedTotals();
   if (!state.job) loadList();
   if (task.state === 'error') {
     $('#scan-status').textContent = 'The source scan failed. Check your connections and try again.';
@@ -505,7 +613,7 @@ async function monitorScan(task) {
     const coverage = scans?.latest?.scan_state === 'partial' ? ' with partial coverage' : '';
     $('#scan-status').textContent = `Scan finished${coverage}. ${count} new ${count === 1 ? 'posting' : 'postings'} captured.`;
   } else {
-    $('#scan-status').textContent = 'No scan is running in this session. Check Overview for the latest scan status.';
+    $('#scan-status').textContent = 'No scan is running in this session. Check Home for the latest scan status.';
   }
 }
 
@@ -533,7 +641,11 @@ async function scanSources(start = true, current) {
 
 function applySearch(query) {
   clearTimeout(searchTimer);
-  setState({q: query.trim(), page: 1}, {replace: true});
+  if (state.job) {
+    setState({q: query.trim(), page: 1, job: ''}, {preserveInput: true});
+    return;
+  }
+  setState({q: query.trim(), page: 1}, {replace: true, preserveInput: true});
 }
 
 $('#query').addEventListener('input', event => {
@@ -545,10 +657,15 @@ $('#search-form').addEventListener('submit', event => {
   event.preventDefault();
   applySearch($('#query').value);
 });
-$('#filters-toggle').addEventListener('click', event => {
-  const open = $('#extra-filters').hidden;
-  $('#extra-filters').hidden = !open;
-  event.currentTarget.setAttribute('aria-expanded', String(open));
+$('#filters-toggle').addEventListener('click', () => showFilters($('#extra-filters').hidden));
+document.addEventListener('keydown', event => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    $('#query').focus();
+  }
+});
+window.addEventListener('storage', event => {
+  if (event.key === 'roletrail-theme') syncTheme(event.newValue === 'dark' ? 'dark' : 'light');
 });
 document.addEventListener('change', event => {
   const field = event.target.dataset.select;
@@ -559,8 +676,23 @@ document.addEventListener('click', event => {
   if (!action) return;
   if (action.tagName === 'A' && (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) return;
   const data = action.dataset;
-  if (data.job) {
+  if (action.id === 'theme-toggle') {
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    syncTheme(theme);
+    savePreference('roletrail-theme', theme);
+  } else if (data.layout) {
+    syncLayout(data.layout);
+    savePreference('roletrail-results-layout', data.layout);
+  } else if (data.feedNav) {
     event.preventDefault();
+    clearTimeout(searchTimer);
+    const saved = data.feedNav === 'saved';
+    setState({job: '', view: saved ? 'all' : data.feedNav, saved, q: '', page: 1, sort: '',
+      role_family: '', experience: '', work_mode: '', location: ''});
+  } else if (data.job) {
+    event.preventDefault();
+    if ($('#query').value.trim() !== state.q) applySearch($('#query').value);
+    else clearTimeout(searchTimer);
     restoreJob = data.job;
     setState({job: data.job}, {focus: true});
   } else if ('back' in data) {
@@ -583,8 +715,13 @@ document.addEventListener('click', event => {
   } else if (data.field) {
     setState({[data.field]: data.value, page: 1});
   } else if ('resetExtra' in data) {
-    setState({role_family: '', work_mode: '', location: '', page: 1});
+    setState({role_family: '', experience: '', work_mode: '', location: '', page: 1});
+  } else if (data.removeFilter) {
+    if (data.removeFilter === 'q') clearTimeout(searchTimer);
+    setState({[data.removeFilter]: '', page: 1});
+    $('#results-title').focus();
   } else if ('reset' in data) {
+    clearTimeout(searchTimer);
     setState({q: '', role_family: '', experience: '', work_mode: '', location: '', page: 1});
   } else if ('retry' in data) {
     render({focus: true});

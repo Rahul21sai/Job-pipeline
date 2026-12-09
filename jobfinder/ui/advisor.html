@@ -3,41 +3,118 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f6f7f2">
   <title>Job review · RoleTrail</title>
   <style>/* SHARED_STYLE */</style>
+  <script>
+    try {
+      if (localStorage.getItem("roletrail-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch {}
+  </script>
   <style>
-    .review-nav { display: flex; align-items: center; gap: 18px; font-size: 13px; }
-    .review-nav a { color: var(--forest); font-weight: 650; }
-    .review-nav .brand { margin: 0; font-size: 24px; text-decoration: none; }
-    .advisor-main { max-width: 1140px; padding: 29px 28px 48px; }
+    :root {
+      color-scheme: light;
+      --canvas: #fafafa;
+      --surface: #fff;
+      --ink: #16181d;
+      --muted: #60646c;
+      --rule: #e6e7eb;
+      --control: #d4d7dd;
+      --accent: #06785e;
+      --primary: #101828;
+      --on-primary: #fff;
+      --soft: #f4f5f6;
+      --good-bg: #e8f6f0;
+      --good-text: #07644e;
+      --warn-bg: #fdf3df;
+      --warn-text: #785012;
+      --error-bg: #fdf0ee;
+      --error-text: #9b3024;
+      --radius: 8px;
+      --shadow: none;
+      font: 15px/1.5 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #15181e;
+      --surface: #1d2129;
+      --ink: #edf0f5;
+      --muted: #acb4c1;
+      --rule: #333946;
+      --control: #4b5263;
+      --accent: #82d9ba;
+      --primary: #e9efff;
+      --on-primary: #101828;
+      --soft: #262b35;
+      --good-bg: #153d33;
+      --good-text: #93e0c5;
+      --warn-bg: #392d18;
+      --warn-text: #f7cd79;
+      --error-bg: #442721;
+      --error-text: #ffb2a7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .workspace-header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+    .workspace-nav { min-height: 58px; max-width: 1120px; padding: 8px 24px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 25px; }
+    .workspace-nav .brand { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; color: var(--ink); font-size: 17px; font-weight: 750; letter-spacing: -.04em; text-decoration: none; }
+    .workspace-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 7px; background: var(--primary); color: var(--on-primary); }
+    .workspace-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+    .workspace-links { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+    .workspace-links a { display: block; padding: 6px 9px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .workspace-links a:hover, .workspace-links a[aria-current] { color: var(--ink); background: var(--soft); }
+    main { max-width: 1120px; margin: 0 auto; padding: 34px 24px 60px; }
+    h1 { margin: 0 0 6px; color: var(--ink); font: 700 clamp(27px, 5vw, 37px)/1.13 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.042em; }
+    h2 { margin: 0 0 6px; color: var(--ink); font: 680 17px/1.3 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
+    p { color: var(--muted); }
+    input, textarea, select, button { font: inherit; }
+    input:not([type="checkbox"]), textarea, select { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--control); border-radius: 6px; color: var(--ink); background: var(--surface); }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; }
+    button, .button.button-dark { min-height: 36px; padding: 7px 12px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
+    button:not(:disabled):hover, .button.button-dark:hover { opacity: .84; }
+    button:disabled { opacity: .6; cursor: default; }
+    .secondary-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 20px; font-size: 13px; font-weight: 600; }
+    @media (max-width: 600px) {
+      .workspace-nav { padding-inline: 15px; gap: 5px 12px; }
+      .workspace-links a { padding-inline: 6px; }
+      main { padding: 26px 15px 44px; }
+    }
+    .button.button-dark:not(:disabled):hover { background: var(--primary); }
+    .button:focus-visible, a:focus-visible, input:focus-visible { outline-color: var(--accent); }
+    .skip-link { color: var(--ink); background: var(--surface); }
+    .advisor-main { max-width: 1120px; padding-bottom: 48px; }
     .advisor-intro { margin-bottom: 21px; }
-    .advisor-grid { display: grid; grid-template-columns: minmax(210px, .78fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-    .advisor-stack { display: grid; gap: 16px; min-width: 0; }
-    .advisor-card { padding: 20px; }
-    .advisor-card h2 { margin: 0 0 8px; color: var(--ink); font-size: 19px; line-height: 1.25; }
+    .advisor-grid { display: grid; grid-template-columns: minmax(210px, .78fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+    .advisor-stack { display: grid; gap: 14px; min-width: 0; }
+    .advisor-card { padding: 18px; }
+    .advisor-card h2 { margin: 0 0 8px; color: var(--ink); font-size: 17px; line-height: 1.25; }
     .advisor-card h3 { margin: 0 0 5px; font-size: 14px; }
     .advisor-muted { color: var(--muted); font-size: 13px; }
     .advisor-search { display: flex; gap: 6px; margin-top: 12px; }
     .advisor-search input { min-width: 0; width: 100%; }
-    .advisor-search input, .advisor-textarea { border: 1px solid #b9c8bb; border-radius: 8px; padding: 8px 10px; font: inherit; background: #fff; color: var(--ink); }
-    .advisor-textarea:focus-visible { outline: 2px solid #497d5b; outline-offset: 3px; }
     .job-results { margin: 10px 0 0; padding: 0; list-style: none; }
     .job-results li { border-top: 1px solid var(--rule); }
     .job-result { display: block; padding: 10px 0; text-decoration: none; }
     .job-result strong { display: block; overflow-wrap: anywhere; }
-    .job-result:hover strong, .job-result[aria-current] strong { text-decoration: underline; color: var(--forest); }
-    .advisor-hero { margin-bottom: 16px; padding: 24px; border-radius: var(--radius); background: var(--forest); color: #f4f9f1; }
-    .advisor-hero h2 { margin: 7px 0 5px; color: inherit; font: 400 clamp(26px, 4vw, 40px)/1.1 Georgia, serif; letter-spacing: -.043em; overflow-wrap: anywhere; }
-    .advisor-hero p { color: #e2eee3; }
-    .advisor-hero a { color: #eefbe9; }
+    .job-result:hover strong, .job-result[aria-current] strong { text-decoration: underline; color: var(--accent); }
+    .advisor-hero { margin-bottom: 14px; padding: 19px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+    .advisor-hero h2 { margin: 7px 0 5px; color: inherit; font-size: clamp(22px, 4vw, 30px); letter-spacing: -.035em; overflow-wrap: anywhere; }
+    .advisor-hero p { color: var(--muted); }
+    .advisor-hero a { color: var(--accent); }
     .review-badge { display: inline-flex; width: fit-content; padding: 3px 9px; border-radius: 20px; font-size: 12px; font-weight: 700; }
-    .review-badge[data-state="pass"], .review-badge[data-state="apply"] { background: #e2f0db; color: #245038; }
-    .review-badge[data-state="review"], .review-badge[data-state="verify"] { background: #fbefce; color: #624b13; }
-    .review-badge[data-state="fail"], .review-badge[data-state="skip"] { background: #f6e2df; color: #7a342e; }
-    .review-badge[data-state="info"] { background: #edf2ef; color: #40554a; }
+    .review-badge[data-state="pass"], .review-badge[data-state="apply"] { background: var(--good-bg); color: var(--good-text); }
+    .review-badge[data-state="review"], .review-badge[data-state="verify"] { background: var(--warn-bg); color: var(--warn-text); }
+    .review-badge[data-state="fail"], .review-badge[data-state="skip"] { background: var(--error-bg); color: var(--error-text); }
+    .review-badge[data-state="info"] { background: var(--soft); color: var(--muted); }
     .advisor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 15px; margin-top: 15px; }
-    .advisor-actions .button-light { color: #18372c; text-decoration: none; }
+    .advisor-actions .button-light { min-height: 36px; padding: 7px 12px; border-color: var(--control); border-radius: 6px; color: var(--ink); background: var(--surface); text-decoration: none; }
     .advisor-actions a:not(.button) { font-size: 13px; font-weight: 650; }
     .advisor-facts, .review-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
     .advisor-facts { margin: 0 0 12px; padding: 0; }
@@ -59,12 +136,10 @@
     .advisor-submit { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
     .coverage-results { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 12px; overflow-wrap: anywhere; }
     .coverage-results p + p { margin-top: 5px; }
-    .advisor-error { margin-bottom: 10px; color: #7a342e; font-weight: 650; }
+    .advisor-error { margin-bottom: 10px; color: var(--error-text); font-weight: 650; }
     @media (max-width: 760px) {
       .advisor-grid { grid-template-columns: 1fr; }
       .advisor-main { padding: 22px 16px 32px; }
-      .advisor-header .topbar { padding: 0 16px; }
-      .review-nav { gap: 12px; flex-wrap: wrap; }
     }
     @media (max-width: 400px) {
       .advisor-card, .advisor-hero { padding: 15px; }
@@ -74,17 +149,26 @@
 </head>
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
-  <header class="advisor-header">
-    <nav class="topbar review-nav" aria-label="Workspace">
-      <a class="brand" href="/" aria-label="RoleTrail home"><span>Role<span class="brand-trail">Trail</span></span></a>
-      <a href="/">Overview</a>
-      <a href="/workbench#jobs">Jobs</a>
-      <a href="/workbench#tailor">Résumé workbench</a>
+  <header class="workspace-header">
+    <nav class="workspace-nav" aria-label="Workspace">
+      <a class="brand" href="/" aria-label="RoleTrail home">
+        <span class="workspace-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M6 24.5c4.1 0 7-2.9 7-6.5s2.9-6.5 7-6.5h4"/><path d="m21 7.5 4 4-4 4"/><circle cx="6" cy="24.5" r="1.75"/></svg></span>
+        RoleTrail
+      </a>
+      <div class="workspace-links">
+        <a href="/">Overview</a>
+        <a href="/jobs">Discover</a>
+        <a href="/tracker">Applications</a>
+      </div>
     </nav>
   </header>
   <main class="advisor-main" id="content">
     <header class="advisor-intro">
       <h1>Job review</h1>
+      <div class="secondary-nav">
+        <a href="/workbench#jobs">Saved jobs</a>
+        <a href="/workbench#tailor">Résumé workbench</a>
+      </div>
     </header>
     <noscript><p class="advisor-error">Enable JavaScript to review a saved job.</p></noscript>
     <div class="advisor-grid">
