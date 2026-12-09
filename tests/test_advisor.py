@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from jobfinder import advisor, config, leads, outreach, private_pack, store, tracker, workbench
+from jobfinder import advisor, config, leads, outreach, private_pack, scoring, store, tracker, workbench
 from jobfinder.discover.base import JobPosting
 from jobfinder.profile import load_profile
 
@@ -169,14 +169,17 @@ def test_offline_review_explains_fit_and_compares_literal_resume_evidence(profil
     app = FastAPI()
     app.include_router(advisor.router)
 
+    keywords = ["Python", "C", "C++", "C#", "Kubernetes", "data pipeline"]
+    before = "Python and C++ processed data with a pipeline. Candidate's private sentence."
+    after = "Python, C, C++, and C# with a Kubernetes data pipeline."
     with TestClient(app) as client:
         base = client.get(f"/api/advisor/jobs/{job}")
         comparison = client.post(
             f"/api/advisor/jobs/{job}",
             json={
-                "keywords": ["Python", "C", "Kubernetes", "python"],
-                "resume_before": "Python and C++ only. Candidate's private sentence.",
-                "resume_after": "Python and Kubernetes with C.",
+                "keywords": [*keywords, "python"],
+                "resume_before": before,
+                "resume_after": after,
             },
         )
         assert client.get(f"/api/advisor/jobs/{qa}").json()["evaluation"]["decision"] == "skip"
@@ -195,14 +198,20 @@ def test_offline_review_explains_fit_and_compares_literal_resume_evidence(profil
     assert payload["evaluation"]["experience"]["minimum_years"] == 2
     assert payload["evaluation"]["skills"]["matched"] == ["Python", "C", "Kubernetes"]
     assert payload["resume_coverage"] == {
-        "keywords": ["Python", "C", "Kubernetes"],
+        "keywords": keywords,
         "source": "supplied",
-        "before": {"percentage": 33.3, "matched": ["Python"], "missing": ["C", "Kubernetes"]},
-        "after": {"percentage": 100.0, "matched": ["Python", "C", "Kubernetes"], "missing": []},
+        "before": {"percentage": 33.3, "matched": ["Python", "C++"],
+                   "missing": ["C", "C#", "Kubernetes", "data pipeline"]},
+        "after": {"percentage": 100.0, "matched": keywords, "missing": []},
         "delta": 66.7,
-        "added": ["C", "Kubernetes"],
+        "added": ["C", "C#", "Kubernetes", "data pipeline"],
         "removed": [],
     }
+    for version, resume in (("before", before), ("after", after)):
+        score, matched, missing = scoring.ats_coverage(resume, keywords)
+        assert payload["resume_coverage"][version] == {
+            "percentage": score, "matched": matched, "missing": missing,
+        }
     assert any("newly visible terms" in item for item in payload["evaluation"]["gap_prompts"])
     assert "Candidate's private sentence" not in comparison.text
 

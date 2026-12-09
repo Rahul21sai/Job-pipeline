@@ -209,7 +209,7 @@ h1 { margin-top: 4px; font: 400 clamp(35px, 4.1vw, 55px)/1.04 Georgia, serif; le
 .metric-detail { margin-top: 2px; color: var(--muted); font-size: 11px; }
 .detail-layout { align-items: start; }
 .roles-card { scroll-margin-top: 16px; }
-.role-stack { display: grid; gap: 13px; min-width: 0; }
+.role-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; min-width: 0; }
 .roles-heading { flex-wrap: nowrap; }
 .roles-heading .text-link { flex: none; }
 .text-link, .text-button {
@@ -273,7 +273,7 @@ h1 { margin-top: 4px; font: 400 clamp(35px, 4.1vw, 55px)/1.04 Georgia, serif; le
 .empty-roles p { max-width: 40ch; color: var(--muted); font-size: 12px; }
 .empty-roles .text-link { margin-top: 1px; }
 .role-more { display: flex; justify-content: center; margin: 5px auto 3px; min-height: 32px; }
-.side-stack { display: grid; gap: 13px; min-width: 0; }
+.side-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; min-width: 0; }
 .pipeline-bars { display: grid; gap: 9px; padding: 3px 17px 13px; }
 .pipeline-item { display: grid; grid-template-columns: 73px minmax(24px, 1fr) minmax(23px, auto); align-items: center; gap: 8px; font-size: 12px; }
 .pipeline-item span:first-child { color: var(--muted); }
@@ -313,7 +313,7 @@ h1 { margin-top: 4px; font: 400 clamp(35px, 4.1vw, 55px)/1.04 Georgia, serif; le
   .metric > .metric-icon .icon { width: 16px; height: 16px; }
 }
 @media (max-width: 850px) {
-  .workspace { grid-template-columns: 1fr; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: relative; height: auto; display: grid; grid-template-columns: 1fr auto; gap: 0; padding: 11px 17px; border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; }
   .brand { margin-left: 0; font-size: 22px; }
   .brand-mark { height: 32px; width: 32px; border-radius: 8px; }
@@ -331,11 +331,11 @@ h1 { margin-top: 4px; font: 400 clamp(35px, 4.1vw, 55px)/1.04 Georgia, serif; le
   .breadcrumbs { gap: 6px; font-size: 12px; }
   .page-heading { align-items: start; flex-direction: column; gap: 7px; margin-bottom: 15px; }
   .page-date { font-size: 11px; }
-  .overview-layout, .detail-layout { grid-template-columns: 1fr; }
+  .overview-layout, .detail-layout { grid-template-columns: minmax(0, 1fr); }
   .brief { min-height: 206px; padding: 19px 16px; }
   .trail-art { width: 88%; opacity: .48; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 0; }
-  .metric { min-height: 95px; }
+  .metric { min-height: 95px; overflow-wrap: anywhere; }
   .metric-value { font-size: 26px; }
   .next-list, .card-heading, .role-controls, .pipeline-bars, .source-detail { padding-inline: 13px; }
   .card-footer { margin-inline: 13px; }

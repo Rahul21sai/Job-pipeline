@@ -92,35 +92,8 @@ def _normalise(text: str) -> str:
 
 
 # ── Step 1: deterministic YOE extraction ─────────────────────────────────────
-# Checked FIRST, before any plain year pattern. "Bachelor's degree, OR 3+ years
-# of relevant work experience" contains the string "3+ years", so a naive
-# `(\d+)\+ years` regex reads it as a three-year requirement and rejects it.
-# The degree satisfies it. This is the exact wording on Visa REF088653W (posted
-# 24 Sep 2026), the best-matched live requisition found in research, so reading
-# it wrong loses the single best opening in the market.
-#
-# Two rules, and each exists because the previous pattern broke on real data.
-#
-# 1. The "or" must connect DIRECTLY to the number. Amazon's JDs list the degree
-#    and the experience as two separate, both-mandatory bullets:
-#
-#        - Bachelor's degree in computer science or equivalent
-#        - 5+ years of non-internship professional software development
-#
-#    _normalise collapses "\n- " into a space, erasing the bullet boundary, and
-#    the old `[^.]` gaps crossed it freely because bullet lists carry no
-#    periods. So "or equivalent" + "5+ years" read as "a degree satisfies the
-#    5-year alternative", and every Amazon SDE-II demanding 3-5 years landed at
-#    the top of the eligible list - five of the top eight rows. "or equivalent"
-#    now can never be the alternative, because a word sits between "or" and the
-#    digits.
-#
-# 2. No year count between the degree and the "or" (`[^.\d]`). Otherwise
-#    "Bachelor's degree - 5+ years of Java or 3 years of Kotlin" reads the
-#    second clause as a degree substitute.
-#
-# The Visa wording this was built for still matches, as do "OR at least 3
-# years" and "or 3-5 years".
+# Tie the degree directly to its experience alternative within one clause.
+# This keeps "degree or equivalent" separate from another years requirement.
 _DEGREE_OR_YEARS = re.compile(
     r"(?:bachelor|bachelors|bachelor's|master|masters|degree)"
     r"[^.\d]{0,40}?\bor\b[\s,:;–—-]*"
@@ -137,34 +110,93 @@ _YEARS = re.compile(
     re.IGNORECASE,
 )
 _EXPERIENCE_CONTEXT = re.compile(r"\s+(?:of|in|with|experience)\b", re.IGNORECASE)
+_CLAUSE_BREAK = re.compile(r"(?<!\bmin)\.(?=\s|$)|[\n;!?]+(?!\s*(?:[-•]\s*)?or\b)", re.I)
+_OPTIONAL_SECTION = re.compile(
+    r"(?:preferred(?:\s+(?:qualifications?|requirements?|skills?|experience))?|"
+    r"nice[- ]to[- ]haves?|bonus(?: qualifications?)?|optional(?: qualifications?)?|"
+    r"about (?:us|the company)|company overview|who we are|benefits)\s*(?::|$)", re.I,
+)
+_REQUIRED_SECTION = re.compile(
+    r"(?:(?:required|minimum|basic|essential|mandatory)(?:\s+(?:qualifications?|"
+    r"requirements?|skills?|experience))?|requirements|qualifications|what you(?:'ll| will) need|"
+    r"about the role|responsibilities)\s*(?::|$)", re.I,
+)
+_PREFERENCE = re.compile(
+    r"\b(?:prefer(?:red|ably)?|optional|desirable|nice[- ]to[- ]have|a plus|a bonus|"
+    r"an advantage|not required)\b", re.I,
+)
+_EMPLOYER_CLAIM = re.compile(
+    r"\b(?:we|(?:our|the)\s+(?:company|business|team|firm|organisation|organization|founders?))"
+    r"\s+(?:have|has|bring|brings|boast|boasts|celebrate|celebrates)\b"
+    r"(?:\s+(?:a|combined|over|more|than|nearly|almost|approximately|around|total|of))*\s*$", re.I,
+)
+_OR = re.compile(r"\bor\s*(?:[-•,]\s*)?(?:with\s+)?$", re.I)
+_OR_CREDENTIAL = re.compile(
+    r"\bor\s+(?:(?:an?|the)\s+)?(?:equivalent\b|(?:bachelor|master|doctoral|ph\.?d)\b)", re.I,
+)
 _EARLY_CAREER = (
     "new grad", "new graduate", "recent graduate", "entry level", "entry-level",
     "fresher", "freshers", "university graduate", "campus hire",
 )
 
 
-def _experience_requirements(block: str) -> tuple[float | None, float | None]:
-    """Return the independent experience floor and the degree alternative."""
-    text = _normalise(block)
-    degree = _DEGREE_OR_YEARS.search(text)
-    thresholds = [
-        float(match["years"]) for match in _YEARS.finditer(text)
-        if (degree is None or not degree.start() <= match.start() < degree.end())
-        and (match["qualifier"] or match["range"] or _EXPERIENCE_CONTEXT.match(text, match.end()))
-    ]
-    # Each minimum sets a floor on total experience. A smaller skills
-    # requirement cannot cancel a larger overall requirement.
-    independent = max(thresholds, default=None)
-    alternative = float(degree[1]) if degree else None
-    if independent is None and alternative is None and any(
-            phrase in text.lower() for phrase in _EARLY_CAREER):
-        independent = 0.0
-    return independent, alternative
+def _experience_requirements(block: str) -> tuple[float | None, float | None, str | None]:
+    """Return the mandatory floor, a degree alternative, and unresolved wording."""
+    thresholds, alternatives = [], []
+    optional_section = excluded = ambiguous = early_career = False
+    for raw_clause in _CLAUSE_BREAK.split(unicodedata.normalize("NFKC", block or "")):
+        clause = _normalise(raw_clause).lstrip("#•*- ")
+        optional_heading = _OPTIONAL_SECTION.match(clause)
+        heading = optional_heading or _REQUIRED_SECTION.match(clause)
+        if heading:
+            optional_section = bool(optional_heading)
+            clause = clause[heading.end():].strip()
+        degree = _DEGREE_OR_YEARS.search(clause)
+        bare_requirement = _YEARS.fullmatch(clause)
+        hits = [m for m in _YEARS.finditer(clause)
+                if m["qualifier"] or m["range"] or heading or bare_requirement
+                or (degree and degree.start() <= m.start() < degree.end())
+                or _EXPERIENCE_CONTEXT.match(clause, m.end())]
+        if optional_section:
+            excluded |= bool(hits)
+            continue
+
+        early_career |= any(phrase in clause.lower() for phrase in _EARLY_CAREER)
+        for idx, hit in enumerate(hits):
+            previous = hits[idx - 1] if idx else None
+            following = hits[idx + 1] if idx + 1 < len(hits) else None
+            before = clause[previous.end() if previous else 0:hit.start()]
+            after = clause[hit.end():following.start() if following else len(clause)]
+            prefix = before.rsplit(",", 1)[-1]
+            suffix = after.split(",", 1)[0]
+            if (_EMPLOYER_CLAIM.search(before) or _PREFERENCE.search(prefix)
+                    or _PREFERENCE.search(suffix)):
+                excluded = True
+                continue
+            if degree and degree.start() <= hit.start() < degree.end():
+                alternatives.append(float(degree[1]))
+            elif ((previous and _OR.search(before)) or (following and _OR.search(after))
+                  or _OR_CREDENTIAL.search(prefix) or _OR_CREDENTIAL.search(suffix)):
+                ambiguous = True
+            else:
+                thresholds.append(float(hit["years"]))
+
+    required = max(thresholds, default=None)
+    alternative = max(alternatives, default=None)
+    review = None
+    if ambiguous:
+        review = "Confirm which experience requirement applies to the alternative qualification paths."
+    elif required is None and alternative is None:
+        if early_career:
+            required = 0.0
+        elif excluded:
+            review = "The experience figures are preferences or employer background. Confirm the minimum."
+    return required, alternative, review
 
 
 def extract_min_years(block: str) -> tuple[float | None, bool]:
     """The stated experience floor and whether a degree can substitute for it."""
-    independent, alternative = _experience_requirements(block)
+    independent, alternative, _ = _experience_requirements(block)
     if alternative is not None and (independent is None or alternative > independent):
         return alternative, True
     return independent, False
@@ -284,6 +316,8 @@ def _plain(reason: str) -> tuple[str, str, str] | None:
 
     if low == "no minimum experience":
         return "pass", "years", raw
+    if low.startswith(("confirm which experience requirement", "the experience figures are")):
+        return "unsure", "years", raw
 
     if low.startswith("requires"):
         got = grab(r"requires\s+(\d+(?:\.\d+)?)y,\s*has\s+(\d+(?:\.\d+)?)y")
@@ -854,7 +888,9 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
         reasons.append(f"title proximity: level {level:g}, gap {gap:g}")
 
     # -- Step 1, then Step 3.5: how many years, and does he have them? --------
-    required, alternative = _experience_requirements(description)
+    required, alternative, experience_review = _experience_requirements(description)
+    if experience_review:
+        unknowns.append(experience_review)
     candidate_years = candidate_yoe(profile, cfg, today)
     definite_shortfall = (required is not None and candidate_years is not None
                           and candidate_years < required)
@@ -878,6 +914,9 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
         note = (f"requires {required:g}y, has {displayed_yoe:.1f}y "
                 "from employment start")
         (reasons if yoe_verdict == _SATISFIED else rejections).append(note)
+    elif experience_review:
+        # The wording needs a human decision before it can be a hard gate.
+        pass
     elif classify is None:
         # Step 2 is skipped entirely. Silence is not a zero.
         yoe_verdict = _UNKNOWN

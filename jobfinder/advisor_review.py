@@ -128,11 +128,6 @@ def role_alignment(job, profile):
     return any(scoring._contains_phrase(title, target) for target in profile.target_titles)
 
 
-def _literal(text, term):
-    term = scoring._normalise(term).strip()
-    return bool(term and re.search(r"(?<![\w+#])" + re.escape(term) + r"(?![\w+#])", text))
-
-
 def _terms(items):
     seen = set()
     result = []
@@ -251,12 +246,9 @@ def screen(row, job, profile, now, *, aligned=None, info=None, facts=None):
 def _coverage_version(text, keywords):
     if text is None or not text.strip() or not keywords:
         return None
-    normal = scoring._normalise(text)
-    matched, missing = [], []
-    for keyword in keywords:
-        (matched if _literal(normal, keyword) else missing).append(keyword)
+    percentage, matched, missing = scoring.ats_coverage(text, keywords)
     return {
-        "percentage": round(len(matched) / len(keywords) * 100, 1),
+        "percentage": percentage,
         "matched": matched,
         "missing": missing,
     }
@@ -319,7 +311,9 @@ def job_review(row, profile, evidence, now, comparison=None, *, screening=None):
     info, facts, gate, decision = screening.info, screening.freshness, screening.gate, screening.decision
     score, score_reasons = scoring.fit_score(job, profile)
     description = scoring._normalise(job.description)
-    skill_matches = _terms(skill for skill in profile.skills if _literal(description, skill))
+    skill_matches = _terms(
+        skill for skill in profile.skills if scoring._contains_literal(description, skill)
+    )
     gate_checks = eligibility.explain(gate.reasons)
     summary = [chip["text"] for chip in gate_checks if chip["kind"] != "pass"]
     if eligibility.is_qa_title(job.title):

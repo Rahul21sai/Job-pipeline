@@ -49,9 +49,18 @@ def _contains_phrase(haystack: str, phrase: str) -> bool:
     return False
 
 
+def _contains_literal(haystack: str, phrase: str) -> bool:
+    """Match a contiguous phrase in normalized text, including symbols in names."""
+    phrase = _normalise(phrase).strip()
+    if not phrase:
+        return False
+    pattern = r"(?<![\w+#])" + re.escape(phrase) + r"(?![\w+#])"
+    return bool(re.search(pattern, haystack))
+
+
 def ats_coverage(resume_text: str,
                  keywords: list[str]) -> tuple[float, list[str], list[str]]:
-    """(percentage, matched, missing) for the JD keywords in the resume text.
+    """(percentage, matched, missing) for literal JD keywords in the resume text.
 
     Run against text extracted from the compiled PDF, not the .tex source — the
     goal is what a parser actually sees.
@@ -62,7 +71,7 @@ def ats_coverage(resume_text: str,
     keywords = list(keywords)
     matched, missing = [], []
     for keyword in keywords:
-        (matched if _contains_phrase(haystack, keyword) else missing).append(keyword)
+        (matched if _contains_literal(haystack, keyword) else missing).append(keyword)
     return round(100.0 * len(matched) / len(keywords), 1), matched, missing
 
 

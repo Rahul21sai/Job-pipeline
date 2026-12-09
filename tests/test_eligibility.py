@@ -54,6 +54,22 @@ def test_title_level(title, level):
     ("Minimum 5 years of professional experience. 1+ years of JavaScript.", 5.0, False),
     ("1+ years of JavaScript. Minimum 5 years of professional experience.", 5.0, False),
     ("At least 1.5 years of professional experience", 1.5, False),
+    ("Minimum 2 years of software development. Preferred qualifications: 5 years of Java.",
+     2.0, False),
+    ("We have 15 years of experience building products. Required Experience: 1+ years in Python.",
+     1.0, False),
+    ("Required: 1+ year with Java. 5+ years in Python preferred.", 1.0, False),
+    ("1+ years of engineering experience. Our company has 20 years of industry leadership.",
+     1.0, False),
+    ("Preferred Qualifications\n- 5+ years of Java\n- 10 years in cloud\n"
+     "Basic Qualifications\n- Minimum 2 years of development", 2.0, False),
+    ("Must have 2+ years of development, 5+ years of JVM experience preferred", 2.0, False),
+    ("5+ years of professional experience. 2+ years in Python or 3+ years in Java.", 5.0, False),
+    ("Required: 1+ years working with Java or Scala and 2+ years of development.", 2.0, False),
+    ("Required Experience:\n3 years", 3.0, False),
+    ("We have an opening for a candidate with 3 years of development.", 3.0, False),
+    ("Our team brings together engineers. We have over 20 years of industry experience.",
+     None, False),
     # Review Focus #2 - the exact Visa REF088653W pattern. A naive regex
     # rejects this; the degree satisfies it.
     ("Bachelor's degree, OR 3+ years of relevant work experience", 3.0, True),
@@ -63,6 +79,41 @@ def test_title_level(title, level):
 ])
 def test_extract_min_years(block, years, degree_sub):
     assert extract_min_years(block) == (years, degree_sub)
+
+
+@pytest.mark.parametrize("block", [
+    "Minimum 2 years of software development. Preferred qualifications: 5 years of Java.",
+    "We have 15 years of experience building products. Required Experience: 1+ years in Python.",
+    "Required: 1+ year with Java. 5+ years in Python preferred.",
+    "1+ years of engineering experience. Our company has 20 years of industry leadership.",
+])
+def test_preferred_and_employer_years_cannot_reject_candidate(block):
+    result = assess(Job("Software Engineer", block), PROF, CFG, today="2028-10-01")
+    assert result.bucket == "eligible", result.reasons
+
+
+@pytest.mark.parametrize("block", [
+    "Preferred qualifications: 5 years of Java.",
+    "Our company has 20+ years of industry leadership.",
+    "5+ years of Java or 3 years of Kotlin.",
+    "Master's degree or Bachelor's degree with 3+ years.",
+    "3+ years of professional experience or equivalent practical experience.",
+])
+def test_experience_without_a_clear_mandatory_floor_goes_to_review(block):
+    def classify(_):
+        pytest.fail("The classifier should not set a hard floor from these clauses")
+
+    result = assess(Job("Software Engineer", block), PROF, CFG, today=TODAY, classify=classify)
+    assert result.bucket == "needs_eyeball", result.reasons
+    assert result.required_min_years is None
+
+
+def test_independent_mandatory_floor_can_reject_despite_ambiguous_paths():
+    job = Job("Software Engineer", "Minimum 5 years of professional experience. "
+              "2 years in Java or 3 years in Python.")
+    result = assess(job, PROF, CFG, today="2028-10-01")
+    assert result.bucket == "rejected", result.reasons
+    assert result.required_min_years == 5.0
 
 
 # ---- Step 4: the verifier ---------------------------------------------------
@@ -377,10 +428,6 @@ class TestOrEquivalentIsNotAnAlternative:
         # The residual risk the Task 4 agent flagged, on one line.
         ("Bachelor's degree in CS or equivalent, and 3+ years of experience",
          (3.0, False)),
-        # A year count between the degree and the "or" is a different clause.
-        ("Bachelor's degree\n- 5+ years of Java or 3 years of Kotlin",
-         (5.0, False)),
-        ("Master's degree or Bachelor's degree with 3+ years", (3.0, False)),
     ])
     def test_separate_requirements_are_not_a_substitution(self, block,
                                                           expected):

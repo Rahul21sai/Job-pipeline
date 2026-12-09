@@ -471,12 +471,13 @@ class TestTruncationRetry:
                 + "collaborating cross-funct")
 
     def test_retries_and_succeeds(self, master_tex, monkeypatch):
-        budgets, retries = [], []
+        budgets, retries, user_prompts = [], [], []
         full = make_tailored(master_tex)
 
         def fake_call(system_prompt, user_prompt, max_tokens=4096, **kwargs):
             llm.last_usage = None
             budgets.append(max_tokens)
+            user_prompts.append(user_prompt)
             return full if len(budgets) > 1 else self.truncate(full)
 
         monkeypatch.setattr(llm, "call_llm", fake_call)
@@ -486,6 +487,8 @@ class TestTruncationRetry:
         assert len(budgets) == 2, "should have retried exactly once"
         assert budgets[1] > budgets[0], "budget must grow on retry"
         assert retries, "on_retry callback should fire"
+        assert user_prompts[0] == user_prompts[1]
+        assert user_prompts[1].endswith(master_tex)
 
     def test_gives_up_with_a_clear_message(self, monkeypatch, master_tex):
         truncated = self.truncate(make_tailored(master_tex))
@@ -553,6 +556,16 @@ class TestPromptContract:
         assert "Technical Skills: 221" in user
         assert "header/summary: 176" in user
         assert "TOTAL across all sections: 1506" in user
+
+    @pytest.mark.parametrize("shorten_note", ["", "compiled to 2 pages"])
+    def test_full_latex_is_passed_verbatim(self, master_tex, shorten_note):
+        source = "% Preserve  these spaces and blank lines.\n\n\n" + master_tex
+        source = source.replace("  colorlinks=true,", "\tcolorlinks=true,")
+        source += "% Keep the trailing comment.\n"
+        user = prompts.tailoring_user(source, JD, "A", "B", shorten_note=shorten_note)
+
+        marker = "Original LaTeX resume — return the full modified document:\n"
+        assert user.partition(marker)[2] == source
 
     def test_shorten_note_is_surfaced_prominently(self, master_tex):
         user = prompts.tailoring_user(master_tex, JD, "A", "B",

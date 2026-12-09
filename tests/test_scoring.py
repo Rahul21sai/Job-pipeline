@@ -113,6 +113,11 @@ class TestTitleAndSeniority:
                                              description="teeth"), profile)
         assert score < 40
 
+    def test_fit_keeps_flexible_multiword_skill_matching(self, profile):
+        profile.skills = ["REST API design"]
+        _, reasons = scoring.fit_score(FakeJob(description="Designed REST APIs"), profile)
+        assert "1 profile skills present: REST API design" in reasons
+
     def test_missing_description_is_noted_not_penalised(self, profile):
         """Greenhouse boards are fetched without ?content=true for speed, so a
         missing description is a property of the source, not the job."""
@@ -152,10 +157,20 @@ class TestAtsCoverage:
         coverage, _, _ = scoring.ats_coverage("We use Google Cloud", ["Go"])
         assert coverage == 0.0
 
-    def test_multiword_phrase_matches_reordered_text(self):
-        coverage, _, _ = scoring.ats_coverage(
-            "designed REST APIs for scale", ["REST API design"])
-        assert coverage == 100.0
+    def test_multiword_phrase_requires_contiguous_words(self):
+        keywords = ["REST API design", "REST APIs", "data pipeline"]
+        assert scoring.ats_coverage(
+            "Designed REST APIs for a data\n pipeline.", keywords
+        ) == (66.7, ["REST APIs", "data pipeline"], ["REST API design"])
+
+    def test_symbol_suffixes_distinguish_programming_languages(self):
+        keywords = ["C", "C++", "C#"]
+        assert scoring.ats_coverage("Uses C++ and C#.", keywords) == (
+            66.7, ["C++", "C#"], ["C"]
+        )
+        assert scoring.ats_coverage("Uses C++17 and C#Script.", keywords) == (
+            0.0, [], keywords
+        )
 
     def test_case_insensitive(self):
         coverage, _, _ = scoring.ats_coverage("built JAVA services", ["java"])

@@ -73,7 +73,7 @@ def brief_fixture(case):
 
 
 HARNESS = """
-<pre id="fixture-status">RUNNING</pre>
+<pre id="fixture-status" hidden>RUNNING</pre>
 <script>
 const selector = value => document.querySelector(value);
 const content = value => selector(value).textContent.trim();
@@ -85,8 +85,23 @@ async function find(assertion, label) {
   }
   throw new Error(label);
 }
+function checkMobileWidth() {
+  const {clientWidth, scrollWidth} = document.documentElement;
+  const viewport = `clientWidth=${clientWidth}, scrollWidth=${scrollWidth}, innerWidth=${innerWidth}`;
+  check(`mobile layout breakpoint active (${viewport})`, matchMedia('(max-width: 560px)').matches);
+  if (scrollWidth <= clientWidth) return;
+  const outside = [...document.body.querySelectorAll('*')].flatMap(element => {
+    if (!(element instanceof HTMLElement)) return [];
+    const rect = element.getBoundingClientRect();
+    if (!rect.width || !rect.height || (rect.left >= 0 && rect.right <= clientWidth)) return [];
+    const label = [element.localName, element.id && `#${element.id}`, ...[...element.classList].map(name => `.${name}`)];
+    return [`${label.filter(Boolean).join('')} [${rect.left.toFixed(1)}, ${rect.right.toFixed(1)}]`];
+  });
+  throw new Error(`horizontal overflow (${viewport}). Elements outside viewport: ${outside.slice(0, 8).join(', ') || 'none'}`);
+}
 async function verify() {
   await find(() => !selector('#scan-button').disabled, 'dashboard initialization');
+  checkMobileWidth();
   check('search preferences in navigation', selector('#site-nav [href="/profile"]'));
   check('no private settings in dashboard', !document.body.innerText.includes('Fictional private name'));
   const title = content('#brief-title');
@@ -119,7 +134,7 @@ async function verify() {
     check('missing profile fallback', title === 'Run your first source scan' && !selector('#brief-action').hidden);
     check('optional profile does not block dashboard', selector('#dashboard-error').hidden);
   }
-  check('fits the mobile viewport', document.documentElement.scrollWidth === innerWidth);
+  checkMobileWidth();
 }
 verify().then(() => { selector('#fixture-status').textContent = 'PASS'; })
   .catch(error => { selector('#fixture-status').textContent = 'FAILED ' + error.message; });
@@ -154,5 +169,6 @@ globalThis.fetch = async path => {{
         "--window-size=390,844", "--virtual-time-budget=5000", "--dump-dom", fixture.as_uri(),
     ], capture_output=True, text=True, encoding="utf-8", timeout=25)
     assert result.returncode == 0, result.stderr
-    status = result.stdout.partition('<pre id="fixture-status">')[2].partition("</pre>")[0]
-    assert status == "PASS"
+    marker = result.stdout.partition('<pre id="fixture-status"')[2]
+    status = marker.partition(">")[2].partition("</pre>")[0]
+    assert status == "PASS", status or "Chromium did not return the fixture status"

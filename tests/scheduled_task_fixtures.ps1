@@ -13,23 +13,55 @@ foreach ($root in @($first, $second)) {
     }
 }
 
-function Get-ScheduledTask { $script:tasks }
+# The installers each run in their own script scope. Keep the fake scheduler
+# in one place across calls in this dedicated PowerShell process.
+$global:RoleTrailScheduleFixture = @{
+    Tasks = @()
+    Registered = [Collections.Generic.List[object]]::new()
+    Removed = [Collections.Generic.List[string]]::new()
+}
+
+function Get-ScheduledTask { $global:RoleTrailScheduleFixture.Tasks }
+
+function New-ScheduledTaskAction {
+    param($Execute, $Argument, $WorkingDirectory)
+    [pscustomobject]@{ Execute = $Execute; Arguments = $Argument; WorkingDirectory = $WorkingDirectory }
+}
+
+function New-ScheduledTaskTrigger {
+    param([switch]$Daily, $At)
+    [pscustomobject]@{ Daily = $Daily; At = $At }
+}
+
+function New-ScheduledTaskSettingsSet {
+    param(
+        [switch]$StartWhenAvailable, $RestartCount, $RestartInterval,
+        $ExecutionTimeLimit, $MultipleInstances, [switch]$AllowStartIfOnBatteries,
+        [switch]$DontStopIfGoingOnBatteries
+    )
+    [pscustomobject]@{ StartWhenAvailable = $StartWhenAvailable }
+}
+
+function New-ScheduledTaskPrincipal {
+    param($UserId, $LogonType, $RunLevel)
+    [pscustomobject]@{ UserId = $UserId; LogonType = $LogonType; RunLevel = $RunLevel }
+}
 
 function Register-ScheduledTask {
     param($TaskPath, $TaskName, $Action, $Trigger, $Settings, $Principal, $Description, [switch]$Force)
-    $script:registered += [pscustomobject]@{
+    $global:RoleTrailScheduleFixture.Registered.Add([pscustomobject]@{
         TaskPath = $TaskPath
         TaskName = $TaskName
         Actions = @($Action)
         Principal = $Principal
         State = 'Ready'
         Forced = [bool]$Force
-    }
+    })
 }
 
 function Unregister-ScheduledTask {
     param($TaskPath, $TaskName, [switch]$Confirm)
-    $script:removed += $TaskName
+    $global:RoleTrailScheduleFixture.Removed.Add($TaskName)
 }
 
 function Assert-Blocked {
@@ -44,9 +76,9 @@ function Assert-Blocked {
     throw "Expected installer to report '$Message'."
 }
 
-$tasks = @()
-$registered = @()
-$removed = @()
+$scheduler = $global:RoleTrailScheduleFixture
+$registered = $scheduler.Registered
+$removed = $scheduler.Removed
 $firstInstaller = Join-Path $first 'tools\install-workbench.ps1'
 $secondInstaller = Join-Path $second 'tools\install-workbench.ps1'
 . (Join-Path $source 'scheduled-task-scope.ps1')
@@ -60,9 +92,11 @@ if ($firstName -cne (Get-RoleTrailTaskName 'JobFinder-PrivateMorning' $upperFirs
 & $firstInstaller -WhatIf
 if ($registered.Count) { throw 'Preview registered a task.' }
 & $firstInstaller
+if ($registered.Count -ne 1) { throw 'The fixture did not record the first registration.' }
 $firstTask = $registered[0]
-$tasks = @($firstTask)
+$scheduler.Tasks = @($firstTask)
 & $secondInstaller
+if ($registered.Count -ne 2) { throw 'The fixture did not record the second registration.' }
 $secondTask = $registered[1]
 if ($firstTask.TaskName -eq $secondTask.TaskName -or $secondTask.Forced) {
     throw 'Registering a second checkout reused an existing task name.'
@@ -92,7 +126,7 @@ $firstTelegram = Join-Path $first 'tools\install-schedule.ps1'
 $secondTelegram = Join-Path $second 'tools\install-schedule.ps1'
 & $firstTelegram -TaskName 'JobFinder-DailyBrief'
 $legacyTelegram = $registered[4]
-$tasks = @($legacyTelegram)
+$scheduler.Tasks = @($legacyTelegram)
 Assert-Blocked { & $firstTelegram } 'already has an enabled task'
 Assert-Blocked { & $secondTelegram -TaskName 'JobFinder-DailyBrief' } 'different Windows account, checkout or command'
 & $secondTelegram
