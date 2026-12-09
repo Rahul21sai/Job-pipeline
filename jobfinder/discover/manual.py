@@ -1,7 +1,7 @@
 """Job descriptions supplied by hand: a file, inline text, or a URL to scrape.
 
-This is the path that always works. Workday and Taleo (JPMorgan, Goldman, Visa,
-Apple) have no public job API, so for those companies this is the only path.
+Use a file or pasted text when an employer page needs a browser to reveal the
+job description, or when automatic discovery has no adapter for that board.
 """
 from __future__ import annotations
 

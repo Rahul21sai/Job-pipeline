@@ -34,6 +34,8 @@ class JobPosting:
     workplace_type: str = ""
 
     board_posting_id: str = ""
+    source_expires_at: int | None = None
+    description_is_summary: bool = False
 
     @property
     def legacy_fingerprint(self) -> str:
@@ -43,6 +45,8 @@ class JobPosting:
 
     @property
     def fingerprint(self) -> str:
+        if self.source == "himalayas" and self.board_posting_id:
+            return "himalayas:" + hashlib.sha256(self.board_posting_id.encode()).hexdigest()[:32]
         identity = employer_identity(self.source, self.url,
                                      self.board_posting_id or self.req_id)
         return identity or self.legacy_fingerprint
@@ -175,15 +179,17 @@ def html_to_text(html: str, limit: int = 12000) -> str:
     return text.strip()[:limit]
 
 
-def fetch(url: str, timeout: int | None = None) -> str:
+def fetch(url: str, timeout: int | None = None, *, allow_redirects: bool = True) -> str:
     import requests
 
     response = requests.get(
-        url, timeout=timeout or config.DISCOVER_TIMEOUT,
+        url, timeout=timeout or config.DISCOVER_TIMEOUT, allow_redirects=allow_redirects,
         headers={"User-Agent": config.USER_AGENT,
                  "Accept": "text/html,application/json;q=0.9,*/*;q=0.8"},
     )
     response.raise_for_status()
+    if not allow_redirects and 300 <= response.status_code < 400:
+        raise requests.HTTPError("Unexpected redirect", response=response)
     return response.text
 
 

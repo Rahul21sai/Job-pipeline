@@ -460,7 +460,7 @@ class TestDailyCommand:
         assert "SCAN FAILED" in printed
         assert "every source timed out" in printed
         assert "Traceback" not in printed
-        assert "Req Radar" in printed, "the brief must still be produced"
+        assert "RoleTrail" in printed, "the brief must still be produced"
 
     def test_a_corrupt_watermark_reads_as_never_delivered(self, cli,
                                                           monkeypatch, capsys):

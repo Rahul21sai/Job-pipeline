@@ -3,9 +3,7 @@
 These are documented, unauthenticated, JSON, and intended for public
 consumption — no login, no scraping, no ToS problem, no ban risk.
 
-Coverage caveat worth being clear about: this reaches startups and mid-size
-product companies. It does not reach JPMorgan, Goldman Sachs, Visa or Apple,
-which run Workday or Taleo and publish no public API. Those stay manual-URL.
+JPMorgan, Goldman Sachs, Visa and Apple are covered by separate adapters.
 """
 from __future__ import annotations
 

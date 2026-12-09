@@ -34,12 +34,14 @@ import json
 import re
 import time
 from datetime import date, timedelta
+from urllib.parse import unquote, urlsplit
 
 from .. import config
-from .base import JobPosting, fetch
+from .base import JobPosting, fetch, html_to_text
 
 HOST = "https://{tenant}.{shard}.myworkdayjobs.com"
 JOBS_PATH = "/wday/cxs/{tenant}/{site}/jobs"
+DETAIL_PATH = "/wday/cxs/{tenant}/{site}{external_path}"
 ROBOTS_PATH = "/robots.txt"
 
 #: Sweep order for shard discovery. A tenant lives on exactly one shard and
@@ -217,6 +219,41 @@ def _posting(job: dict, tenant: str, shard: str, site: str, company: str,
         description="",
         posted_at=_resolve_posted(str(job.get("postedOn") or ""), today),
     )
+
+
+def detail_url(posting: JobPosting) -> str:
+    """Derive the CXS detail URL from a Workday-hosted public posting."""
+    tenant = posting.source.removeprefix("workday:")
+    parsed = urlsplit(posting.url)
+    if (not re.fullmatch(r"[a-z0-9-]+", tenant) or parsed.scheme != "https"
+            or not re.fullmatch(rf"{tenant}\.wd\d+\.myworkdayjobs\.com", parsed.netloc)):
+        return ""
+    site, slash, path = parsed.path.lstrip("/").partition("/")
+    if not (slash and re.fullmatch(r"[a-zA-Z0-9_-]+", site) and path.startswith("job/")):
+        return ""
+    segments = [unquote(part) for part in path.split("/")]
+    if any(part in {"", ".", ".."} or re.search(r"[/\\%?#\x00-\x1f\x7f]", part)
+           for part in segments):
+        return ""
+    return f"https://{parsed.netloc}" + DETAIL_PATH.format(
+        tenant=tenant, site=site, external_path=f"/{path}")
+
+
+def read_detail(raw: str, posting: JobPosting) -> tuple[str, str]:
+    """Read the job text and any names hidden by a list-page location count."""
+    payload = json.loads(raw)
+    info = payload.get("jobPostingInfo") if isinstance(payload, dict) else None
+    if not isinstance(info, dict) or not isinstance(info.get("jobDescription"), str):
+        raise BoardError("Workday detail has no jobPostingInfo.jobDescription")
+    if posting.req_id and info.get("jobReqId") and str(info["jobReqId"]) != posting.req_id:
+        raise BoardError("Workday detail has a different requisition ID")
+    original = (posting.location or "").strip()
+    count = re.fullmatch(r"(\d+)\s+locations?", original, flags=re.IGNORECASE)
+    additional = info.get("additionalLocations")
+    locations = [info.get("location"), *(additional if isinstance(additional, list) else [])]
+    places = list(dict.fromkeys(loc.strip() for loc in locations if isinstance(loc, str) and loc.strip()))
+    named = "; ".join(places) if not original or (count and len(places) >= int(count[1])) else ""
+    return html_to_text(info["jobDescription"]), named
 
 
 def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",

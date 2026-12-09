@@ -302,21 +302,20 @@ OVERLEAF_URL = "https://www.overleaf.com/project"
 ADZUNA_COUNTRY = "in"
 DISCOVER_TIMEOUT = 20
 USER_AGENT = env("JF_USER_AGENT", "Job-Pipeline/0.1")
+HIMALAYAS_ENABLED = env("JF_HIMALAYAS_ENABLED").strip().lower() in ("1", "true", "yes")
 
 # Public ATS board endpoints. Every token below was probed live and returned
 # real postings — re-check any time with `jf boards`.
 #
-# Coverage caveat: these are product companies that publish a public board.
-# JPMorgan, Goldman Sachs, Visa and Apple run Workday or Taleo with no public
-# API, so for those use `jf tailor --jd <file>` with the JD pasted in.
+# Other employer boards use dedicated Workday, Oracle and internal adapters.
 GREENHOUSE_BOARDS: list[str] = [
     "databricks", "stripe", "datadog", "mongodb", "cloudflare", "brex",
     "samsara", "elastic", "pinterest", "gitlab", "airbnb", "coinbase",
     "figma", "reddit", "twilio", "robinhood", "asana", "instacart",
-    "vercel", "discord", "dropbox",
+    "vercel", "discord", "dropbox", "superapp",
 ]
 LEVER_BOARDS: list[str] = ["veeva", "matchgroup"]
-ASHBY_BOARDS: list[str] = ["openai", "ramp", "replit", "linear", "posthog"]
+ASHBY_BOARDS: list[str] = ["openai", "ramp", "replit", "linear", "posthog", "parspec"]
 RSS_FEEDS: list[str] = []
 
 # Boards are fetched concurrently; ~29 sequential requests is needlessly slow.

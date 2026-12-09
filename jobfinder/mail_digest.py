@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import config, eligibility, market
+from . import config, eligibility, market, store
 
 
 class MailError(Exception):
@@ -167,7 +167,7 @@ def _body(rows, day, evidence):
         }:
             section = "Confirm location or work eligibility"
         groups[section, info["market_label"]].append((row, info))
-    lines = [f"Job Finder | {day}", "New results from your saved job assessments."]
+    lines = [f"RoleTrail | {day}", "New results from your saved job assessments."]
     if not groups:
         lines.append("No new matches or review items in the saved results for this digest.")
     priority = {"Matches": 0, "Needs your review": 1, "Confirm location or work eligibility": 2}
@@ -192,13 +192,15 @@ def _body(rows, day, evidence):
             )
             tags = info.get("company_tags") or []
             lines.append(f"  Source: {info['source_label']}. " + ", ".join(tags))
+            if info["source_url"]:
+                lines.append(f"  {info['source_url']}")
             for proof in info.get("proofs", []):
                 link = _web_url(proof.get("url"))
                 if link:
                     lines.append(f"  {_clean(proof.get('label'))}: {link}")
             lines.append(
                 f"  Employer posted: {_clean(info['posted_at']) or 'unknown'}. "
-                f"First seen by Job Finder: {_clean(row['first_seen']) or 'unknown'}."
+                f"First seen by RoleTrail: {_clean(row['first_seen']) or 'unknown'}."
             )
             if why:
                 lines.append(f"  {why}")
@@ -228,17 +230,20 @@ def _snapshot(conn, now, has_ledger):
         if has_ledger
         else ""
     )
+    # A standalone preview can open older snapshots without migrating them.
+    active = (store.active_job_sql("j") if "source_expires_at" in store._table_columns(conn, "jobs")
+              else "1=1")
     # Only the gate assigns eligibility. A better fit score cannot override it.
     # Keep the initial floor: a long-running scan can commit after an email has
     # been sent even when it stamped a job before that email's cutoff.
     rows = conn.execute(
         f"""SELECT j.* FROM jobs j
         WHERE eligibility IN ('eligible', 'needs_eyeball')
-        AND assessed_at >= ? AND assessed_at <= ? {skip}
+        AND assessed_at >= ? AND assessed_at <= ? AND {active} {skip}
         ORDER BY assessed_at DESC, fit_score DESC, id""",
         (floor, _stamp(now)),
     ).fetchall()
-    return floor, [dict(r) for r in rows]
+    return floor, [dict(r) for r in rows if not eligibility.is_qa_title(r["title"])]
 
 
 def run(path, *, send=False, now=None, zone="Asia/Kolkata", deliver=_smtp, coverage=""):
@@ -308,7 +313,7 @@ def run(path, *, send=False, now=None, zone="Asia/Kolkata", deliver=_smtp, cover
         message = EmailMessage()
         message["To"] = message["From"] = settings.owner
         message["Date"] = format_datetime(now)
-        message["Subject"] = f"Job Finder | {day} | {len(rows)} new results"
+        message["Subject"] = f"RoleTrail | {day} | {len(rows)} new results"
         message["Message-ID"] = make_msgid(domain=settings.owner.rsplit("@", 1)[-1])
         message.set_content(body)
         conn.execute("INSERT INTO owner_digest VALUES (?, ?, 'reserved')", (day, floor))

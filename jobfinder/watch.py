@@ -149,8 +149,9 @@ def _target(title):
     words = re.sub(r"\b(sde|swe)([12])\b", r"\1 \2", words)
     if level is not None and level > 2:
         return False
-    if re.search(
-        r"\b(test|testing|sdet|qa|quality|intern|support|manager|sales|contract)\b", words
+    if eligibility.is_qa_title(title) or re.search(
+        r"\b(intern|support|manager|sales|contract|release engineer|automation engineer|automation platform)\b",
+        words,
     ):
         return False
     return bool(
@@ -250,6 +251,12 @@ def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evid
     ).fetchall()
     sent = 0
     for row in candidates:
+        if not _target(row["title"]):
+            # This can be a pending observation saved before a title correction.
+            with db:
+                db.execute("UPDATE priority_posts SET state='held' WHERE board=? AND ident=?",
+                           (board, row["ident"]))
+            continue
         labels = market.segment(
             {**dict(row), "source": board, "company": company}, evidence=evidence
         )

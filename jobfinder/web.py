@@ -10,24 +10,41 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException
+from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from . import (compiler, config, eligibility, llm, notify, referrals, scoring,
-               store, tailor)
-from .discover import manual, run_sources
-from .discover.base import dedupe
-from .profile import load_profile
+from . import (compiler, config, eligibility, llm, market, notify, referrals,
+               store, tailor, workbench)
+from .advisor import router as advisor_router
+from .advisor_review import ZONE, freshness, inactive
+from .discover import details
 from .leads import router as leads_router
 from .market_web import router as market_router
+from .profile import load_profile
 from .tracker_web import router as tracker_router
 
-app = FastAPI(title="Job Finder")
+app = FastAPI(title="RoleTrail")
+app.include_router(advisor_router)
 app.include_router(leads_router)
 app.include_router(market_router)
 app.include_router(tracker_router)
+
+
+@app.middleware("http")
+async def same_origin_writes(request: Request, call_next):
+    """Reject cross-site browser writes to the private local workspace."""
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("origin")
+        expected = f"{request.url.scheme}://{request.url.netloc}"
+        fetch_site = request.headers.get("sec-fetch-site")
+        if ((origin is not None and origin != expected)
+                or fetch_site not in {None, "none", "same-origin"}):
+            return JSONResponse({"detail": "Open RoleTrail to make this change."}, 403)
+    return await call_next(request)
+
 
 # Long-running work (a find sweep, a tailor) is pushed to a thread so the page
 # stays responsive; progress is polled from /api/task.
@@ -92,7 +109,7 @@ def api_gate(limit: int = 60):
             out.append({
                 "id": row["id"], "company": row["company"],
                 "title": row["title"], "location": row["location"] or "",
-                "url": row["url"] or "", "source": row["source"],
+                "url": market.public_link(row["url"]), "source": row["source"],
                 "fit": round(row["fit_score"] or 0),
                 "status": row["status"],
                 # `reasons` is the audit trail, kept so a wrong verdict can be
@@ -111,11 +128,12 @@ def api_gate(limit: int = 60):
     with store.session() as conn:
         counts = {
             b: conn.execute(
-                "SELECT COUNT(*) FROM jobs WHERE eligibility = ?", (b,)
+                "SELECT COUNT(*) FROM jobs WHERE eligibility = ? AND " + store.active_job_sql(),
+                (b,),
             ).fetchone()[0] for b in eligibility.BUCKETS
         }
         counts["ungated"] = conn.execute(
-            "SELECT COUNT(*) FROM jobs WHERE eligibility IS NULL"
+            "SELECT COUNT(*) FROM jobs WHERE eligibility IS NULL AND " + store.active_job_sql()
         ).fetchone()[0]
         return {"counts": counts,
                 "eligible": rows("eligible"),
@@ -239,7 +257,7 @@ _JOBS_ORDER = " ORDER BY fit_score DESC NULLS LAST, last_seen DESC LIMIT ?"
 
 
 def _jobs_where(min_score: float, bucket: str, q: str) -> tuple[str, list]:
-    where, params = ["fit_score >= ?"], [min_score]
+    where, params = ["fit_score >= ?", store.active_job_sql()], [min_score]
     if bucket in _BUCKET_SQL:
         where.append(_BUCKET_SQL[bucket])
     if q:
@@ -287,7 +305,9 @@ def api_jobs_counts(min_score: float = 55.0, q: str = ""):
                 params).fetchone()[0]
             for name, sql in _BUCKET_SQL.items()
         }
-        total = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        total = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE " + store.active_job_sql()
+        ).fetchone()[0]
     return {"buckets": buckets, "matched": sum(buckets.values()),
             "total": total}
 
@@ -312,8 +332,8 @@ def api_jobs(limit: int = 40, min_score: float = 55.0, bucket: str = "",
             gate_reasons = []
         out.append(
             {"id": r["id"], "score": r["fit_score"], "company": r["company"],
-             "title": r["title"], "location": r["location"], "url": r["url"],
-             "source": (r["source"] or "").split(":")[0], "status": r["status"],
+             "title": r["title"], "location": r["location"], "url": market.public_link(r["url"]),
+             "source": market.field(r, "source").split(":")[0], "status": r["status"],
              "reasons": json.loads(r["fit_reasons"]) if r["fit_reasons"] else [],
              "eligibility": r["eligibility"],
              "ruled_out_on": (_ruled_out_on(gate_reasons)
@@ -331,7 +351,7 @@ def api_applications(limit: int = 60):
         {"id": r["id"], "company": r["company"], "role": r["role"],
          "coverage": r["ats_coverage"], "pages": r["page_count"],
          "outcome": r["outcome"], "created": (r["created_at"] or "")[:10],
-         "pdf": r["pdf_path"], "url": r["job_url"],
+         "pdf": r["pdf_path"], "url": market.public_link(r["job_url"]),
          # channel and applied_at are what make the funnel readable; a row with
          # no applied_at is a PDF on disk, not an application, and the pipeline
          # has to say so rather than quietly counting it as sent.
@@ -382,32 +402,29 @@ def api_pdf(application_id: int):
 
 @app.post("/api/find")
 async def api_find(min_score: float = Form(55.0)):
-    if _get_task("find").get("state") == "running":
+    # The selector filters the saved board. The shared sweep assesses every posting.
+    run_id = await asyncio.to_thread(workbench.reserve_scan)
+    if run_id is None:
         return JSONResponse({"error": "a search is already running"}, 409)
+    _set_task("find", state="running", notes=[], found=0, unique=0, new=0, error="")
 
     def work():
-        _set_task("find", state="running", notes=[], found=0, new=0)
         try:
-            profile = load_profile()
-            postings, notes = run_sources(profile, config)
-            postings = [p for p in postings if p.title and p.company]
-            for posting in postings:
-                posting.fit_score, posting.fit_reasons = scoring.fit_score(
-                    posting, profile)
-            unique = dedupe(postings)
-            new = 0
-            with store.session() as conn:
-                for posting in unique:
-                    _, is_new = store.upsert_job(conn, posting)
-                    new += int(is_new)
-            _set_task("find", state="done", notes=notes,
-                      found=len(postings), unique=len(unique), new=new)
-        except Exception as exc:  # noqa: BLE001 - surfaced to the UI
-            _set_task("find", state="error",
-                      error=f"{type(exc).__name__}: {exc}")
+            from jf import _sweep
 
-    await asyncio.to_thread(lambda: threading.Thread(target=work,
-                                                     daemon=True).start())
+            result = _sweep(load_profile(), classify=False, verbose=False)
+            state, successful, failures = workbench.source_coverage(result)
+            workbench.finish_scan(run_id, state, len(result.postings), result.new_count,
+                                  successful, failures)
+            _set_task("find", state="done", notes=result.notes, found=result.found_count,
+                      unique=len(result.postings), new=result.new_count)
+        except Exception as exc:  # noqa: BLE001 - surfaced to the UI
+            try:
+                workbench.finish_scan(run_id, "failed", 0, 0, 0, 0)
+            finally:
+                _set_task("find", state="error", error=f"{type(exc).__name__}: {exc}")
+
+    threading.Thread(target=work, daemon=True).start()
     return {"started": True}
 
 
@@ -416,11 +433,12 @@ async def api_tailor(job_id: int = Form(None), company: str = Form(None),
                      role: str = Form(None), jd_text: str = Form(None),
                      skip_compile: bool = Form(False),
                      allow_new_claims: bool = Form(False)):
-    if _get_task("tailor").get("state") == "running":
-        return JSONResponse({"error": "a tailoring run is already going"}, 409)
+    with _LOCK:
+        if _TASKS.get("tailor", {}).get("state") == "running":
+            return JSONResponse({"error": "a tailoring run is already going"}, 409)
+        _TASKS["tailor"] = {"state": "running", "label": f"{role} at {company}"}
 
     def work():
-        _set_task("tailor", state="running", label=f"{role} at {company}")
         try:
             profile = load_profile()
             jd = jd_text or ""
@@ -428,17 +446,30 @@ async def api_tailor(job_id: int = Form(None), company: str = Form(None),
             if job_id:
                 with store.session() as conn:
                     job = store.get_job(conn, job_id)
-                if job is None:
-                    raise ValueError(f"no job with id {job_id}")
+                _require_current_job(job, job_id)
                 resolved_company = company or job["company"]
                 resolved_role = role or job["title"]
-                jd = job["description"] or ""
-                if len(jd) < 400 and job["url"]:
-                    jd = manual.jd_from_url(job["url"])
-                    with store.session() as conn:
-                        conn.execute(
-                            "UPDATE jobs SET description = ? WHERE id = ?",
-                            (jd, job_id))
+                try:
+                    jd, location = details.saved_description(job)
+                except Exception as exc:  # noqa: BLE001 - retrieval can fail offline
+                    raise ValueError(
+                        "The full job description could not be retrieved. "
+                        "Open the job at the employer and paste its current description."
+                    ) from exc
+                if not jd and job["description_is_summary"]:
+                    raise ValueError(
+                        "Only a job summary is available. Paste the full employer description."
+                    )
+                with store.session() as conn:
+                    current = store.get_job(conn, job_id)
+                    _require_current_job(current, job_id)
+                    unchanged = (
+                        current["description"], current["description_is_summary"], current["url"]
+                    ) == (job["description"], job["description_is_summary"], job["url"])
+                    if unchanged and len(jd) >= 200 and (
+                        jd != job["description"] or location != (job["location"] or "")
+                    ):
+                        store.set_job_details(conn, job_id, jd, location)
             if len(jd) < 200:
                 raise ValueError("not enough job description text to tailor "
                                  f"against ({len(jd)} chars)")
@@ -471,9 +502,23 @@ async def api_tailor(job_id: int = Form(None), company: str = Form(None),
             _set_task("tailor", state="error",
                       error=f"{type(exc).__name__}: {exc}")
 
-    await asyncio.to_thread(lambda: threading.Thread(target=work,
-                                                     daemon=True).start())
+    threading.Thread(target=work, daemon=True).start()
     return {"started": True}
+
+
+def _require_current_job(job, job_id):
+    if job is None:
+        raise ValueError(f"no job with id {job_id}")
+    now = datetime.now(timezone.utc)
+    if inactive(job, now):
+        raise ValueError("This saved posting is closed or past its stated deadline.")
+    facts = freshness(first=job["first_seen"], last=job["last_seen"], published=None,
+                      today=now.astimezone(ZONE).date())
+    if facts["observation_status"] in {"stale", "unknown"}:
+        raise ValueError(
+            "The saved posting needs a fresh check. Open it on the employer site "
+            "and paste the current job description."
+        )
 
 
 # ── Page ─────────────────────────────────────────────────────────────────────
@@ -488,15 +533,31 @@ def status_doc():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
+    return HTMLResponse(_OVERVIEW)
+
+
+@app.get("/workbench", response_class=HTMLResponse)
+def workbench_page():
     return HTMLResponse(_PAGE)
 
+
+def _overview_html():
+    ui = Path(__file__).with_name("ui")
+    return (
+        (ui / "home.html").read_text(encoding="utf-8")
+        .replace("/* HOME_STYLE */", (ui / "home.css").read_text(encoding="utf-8"))
+        .replace("/* HOME_SCRIPT */", (ui / "home.js").read_text(encoding="utf-8"))
+    )
+
+
+_OVERVIEW = _overview_html()
 
 _PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Job Finder</title>
+<title>Workbench · RoleTrail</title>
 <style>
-  /* Req Radar. A scarcity instrument, not a job board.
+  /* The full workbench gives access to the underlying job and résumé tools.
      98.9% of what this fetches is ruled out and most mornings hold zero
      eligible requisitions, so the design's hardest job is making "nothing
      today" read as the instrument working rather than as a failure.
@@ -553,6 +614,7 @@ _PAGE = r"""<!doctype html>
          border-bottom:1px solid var(--rule)}
   h1{margin:0;font-size:15px;font-weight:600;letter-spacing:-.005em}
   h1 span{color:var(--muted);font-weight:400}
+  h1 a{color:var(--ink);font-weight:700;text-decoration:none}
   .meta{font-size:12px;color:var(--muted);display:flex;gap:16px;
         flex-wrap:wrap;line-height:1.7}
   .meta b{color:var(--ink);font-weight:500}
@@ -817,7 +879,7 @@ _PAGE = r"""<!doctype html>
   @media (max-width:820px){.split{grid-template-columns:1fr;gap:0}}
 </style></head><body>
 <header>
-  <h1>Req Radar <span>&mdash; what you can actually get</span></h1>
+  <h1><a href="/">RoleTrail</a> <span>/ Workbench</span></h1>
   <div class="meta" id="status">loading&hellip;</div>
 </header>
 <nav>
@@ -898,6 +960,11 @@ _PAGE = r"""<!doctype html>
       check fails you still get the file, with the reason.</p>
     <div class="block form">
       <h2>The job description</h2>
+      <div id="tSelection" hidden>
+        <p class="note" id="tSelectedTitle"></p>
+        <button class="act" id="tClear" type="button">Use a pasted job description</button>
+      </div>
+      <div id="tPaste">
       <p class="note">Paste the responsibilities and requirements. Leaving out
         the about-us and benefits boilerplate costs you nothing and makes the
         run cheaper.</p>
@@ -907,6 +974,7 @@ _PAGE = r"""<!doctype html>
       </div>
       <label for="tJd">Responsibilities and requirements</label>
       <textarea id="tJd"></textarea>
+      </div>
       <div class="row" style="margin-top:14px">
         <button class="act primary" id="tailorBtn">Build my resume</button>
         <label class="ck"><input type="checkbox" id="tSkip">
@@ -997,14 +1065,29 @@ const post = async (u, d) => {
   return (await fetch(u, {method:'POST', body:b})).json();
 };
 
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('nav button').forEach(x =>
-    x.classList.toggle('on', x === b));
+const tabs = [...document.querySelectorAll('nav button')];
+function showTab(name) {
+  const tab = tabs.find(x => x.dataset.tab === name) || tabs[0];
+  tabs.forEach(x => {
+    x.classList.toggle('on', x === tab);
+    x.setAttribute('aria-pressed', String(x === tab));
+  });
   document.querySelectorAll('section').forEach(s =>
-    s.classList.toggle('on', s.id === b.dataset.tab));
+    s.classList.toggle('on', s.id === tab.dataset.tab));
+}
+tabs.forEach(button => button.onclick = () => {
+  history.replaceState(null, '', '#' + button.dataset.tab);
+  showTab(button.dataset.tab);
 });
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+showTab(location.hash.slice(1));
+const workbenchParams = new URLSearchParams(location.search);
+$('#jQ').value = workbenchParams.get('q') || '';
 
 const num = v => Number(v || 0).toLocaleString();
+const sourceCredit = source => source === 'himalayas'
+  ? '<a href="https://himalayas.app/" target="_blank" rel="noopener">Himalayas</a>'
+  : esc(source);
 
 async function status(){
   const s = await get('/api/status');
@@ -1041,6 +1124,7 @@ const BUCKETS = [['', 'Everything'], ['eligible', 'You match these'],
                  ['needs_eyeball', 'Need a look from you'],
                  ['rejected', 'Ruled out'], ['ungated', 'Not checked yet']];
 let jShown = 60;
+let boardRequest = 0;
 
 // The verdict column earns its place only when the verdict varies. Filter to
 // one bucket and it repeats the same word sixty times, which is the selector's
@@ -1067,12 +1151,14 @@ function verdictCell(j, bucket){
 }
 
 async function board(){
+  const request = ++boardRequest;
   const min = $('#minScore').value || 0, q = $('#jQ').value.trim();
   const bucket = $('#jBucket').value;
   const qs = `min_score=${encodeURIComponent(min)}&q=${encodeURIComponent(q)}`;
   const [rows, c] = await Promise.all([
     get(`/api/jobs?limit=${jShown}&bucket=${encodeURIComponent(bucket)}&${qs}`),
     get(`/api/jobs/counts?${qs}`)]);
+  if (request !== boardRequest) return;
 
   const matched = Object.assign({'': c.matched}, c.buckets);
   $('#jBucket').innerHTML = BUCKETS.map(([value, label]) =>
@@ -1088,7 +1174,7 @@ async function board(){
       <td>${esc(j.title)}</td>
       <td class="muted">${esc(j.location) || 'not stated'}</td>
       ${verdictCell(j, bucket)}
-      <td class="muted">${esc(j.source)}</td>
+      <td class="muted">${sourceCredit(j.source)}</td>
       <td class="acts-cell">${j.url ? `<a class="open" href="${esc(j.url)}"
         target="_blank" rel="noopener">Open</a> ` : ''}<button class="mini"
         data-open="${j.id}">Resume</button> <a class="open" href="/tracker?job_id=${j.id}#record">Track</a></td>
@@ -1101,16 +1187,14 @@ async function board(){
     // "Nothing matches" is the wrong first phrase for zero eligible: that is
     // the ordinary state of this market, not a filter that missed.
     : (bucket === 'eligible'
-       ? `Nothing has cleared the gate, out of <b>${num(c.total)}</b> fetched `
+       ? `No eligible matches, out of <b>${num(c.total)}</b> fetched `
          + `in total.`
        : `Nothing matches, out of <b>${num(c.total)}</b> fetched in total.`);
   if (!total)
     // Zero eligible is the ordinary morning, not a failure, and the tab has to
     // say which of the two it is.
     $('#jMore').innerHTML = '<span class="muted">' + (bucket === 'eligible'
-      ? 'Visa India had one opening at your level out of 45 engineering '
-      + 'roles. Zero here means the check ran and found nothing yet, not '
-      + 'that it broke.'
+      ? 'Change the filter to see openings that still need review.'
       : 'Try a lower fit score, an empty search box, or set "Show me" to '
       + 'everything.') + '</span>';
   else if (rows.length < total)
@@ -1137,7 +1221,13 @@ $('#jQ').oninput = () => {
 $('#findBtn').onclick = async () => {
   $('#findBtn').disabled = true;
   $('#findState').textContent = 'Reaching every configured board…';
-  await post('/api/find', {min_score: $('#minScore').value});
+  const result = await post('/api/find', {min_score: $('#minScore').value})
+    .catch(() => ({error: 'The scan could not start.'}));
+  if (result.error || result.detail) {
+    $('#findState').textContent = result.error || result.detail;
+    $('#findBtn').disabled = false;
+    return;
+  }
   poll('find', t => {
     if (t.state === 'running') return;
     $('#findBtn').disabled = false;
@@ -1157,19 +1247,57 @@ $('#findBtn').onclick = async () => {
 
 function poll(name, cb){
   const tick = async () => {
-    const t = await get('/api/task/' + name);
-    cb(t);
-    if (t.state === 'running') setTimeout(tick, 900);
+    try {
+      const task = await get('/api/task/' + name);
+      cb(task);
+      if (task.state === 'running') setTimeout(tick, 900);
+    } catch {
+      cb({state: 'error', error: 'The run status could not be loaded.'});
+    }
   };
   tick();
 }
 
 function tailorJob(id){
-  document.querySelector('nav button[data-tab="tailor"]').click();
-  runTailor({job_id: id});
+  location.href = '/workbench?job_id=' + encodeURIComponent(id) + '#tailor';
 }
 
-$('#tailorBtn').onclick = () => runTailor({
+let selectedJobId = null;
+async function preselectJob(id) {
+  if (!id || !/^[1-9]\d*$/.test(id)) return;
+  $('#tSelection').hidden = false;
+  $('#tPaste').hidden = true;
+  $('#tailorBtn').disabled = true;
+  $('#tSelectedTitle').textContent = 'Loading your selected opening…';
+  try {
+    const data = await get('/api/advisor/jobs/' + encodeURIComponent(id));
+    if (!data.job) throw new Error('No saved job');
+    if (workbenchParams.get('job_id') !== id) return;
+    selectedJobId = id;
+    $('#tSelectedTitle').textContent = data.job.title + ' · ' + data.job.company;
+    $('#tailorBtn').textContent = 'Build résumé from saved posting';
+    $('#tailorBtn').disabled = false;
+  } catch {
+    if (workbenchParams.get('job_id') === id) {
+      $('#tSelectedTitle').textContent = 'This saved opening could not be loaded.';
+    }
+  }
+}
+
+$('#tClear').onclick = () => {
+  selectedJobId = null;
+  workbenchParams.delete('job_id');
+  const query = workbenchParams.toString();
+  history.replaceState(null, '', '/workbench' + (query ? '?' + query : '') + '#tailor');
+  $('#tSelection').hidden = true;
+  $('#tPaste').hidden = false;
+  $('#tailorBtn').disabled = false;
+  $('#tailorBtn').textContent = 'Build my resume';
+  $('#tCompany').focus();
+};
+preselectJob(workbenchParams.get('job_id'));
+
+$('#tailorBtn').onclick = () => runTailor(selectedJobId ? {job_id: selectedJobId} : {
   company: $('#tCompany').value, role: $('#tRole').value,
   jd_text: $('#tJd').value});
 
@@ -1230,9 +1358,9 @@ async function runTailor(extra){
   $('#tailorState').textContent =
     'Reading the job, rewriting, checking, then building the PDF…';
   $('#tailorOut').style.display = 'none';
-  const r = await post('/api/tailor', body);
-  if (r.error) {
-    $('#tailorState').textContent = r.error;
+  const r = await post('/api/tailor', body).catch(() => ({error: 'The run could not start.'}));
+  if (r.error || r.detail) {
+    $('#tailorState').textContent = r.error || r.detail;
     $('#tailorBtn').disabled = false; return;
   }
   poll('tailor', t => {
@@ -1474,7 +1602,8 @@ function reqRow(r, showWhy){
     <div class="who">
       <div class="co">${esc(r.company)}</div>
       <div class="ti">${esc(r.title)}</div>
-      <div class="lo">${esc(r.location) || 'Location not given'}</div>
+      <div class="lo">${esc(r.location) || 'Location not given'}
+        ${r.source === 'himalayas' ? ' · ' + sourceCredit(r.source) : ''}</div>
       ${chips}
     </div>
     <div class="side">
@@ -1557,15 +1686,21 @@ $('#bSend').onclick = async () => {
 $('#bScan').onclick = async () => {
   const b = $('#bScan');
   b.disabled = true; b.textContent = 'Scanning…';
-  await post('/api/find', {min_score: 50});
-  const poll = setInterval(async () => {
-    const t = await get('/api/task/find');
-    if (t.state === 'done' || t.state === 'error'){
-      clearInterval(poll);
-      b.disabled = false; b.textContent = 'Scan for new postings';
-      gate(); board();
-    }
-  }, 1500);
+  const result = await post('/api/find', {min_score: 50})
+    .catch(() => ({error: 'The scan could not start.'}));
+  if (result.error || result.detail) {
+    b.disabled = false;
+    b.textContent = 'Scan for new postings';
+    $('#vUnder').textContent = result.error || result.detail;
+    return;
+  }
+  poll('find', t => {
+    if (t.state === 'running') return;
+    b.disabled = false;
+    b.textContent = 'Scan for new postings';
+    if (t.state === 'error') $('#vUnder').textContent = t.error;
+    else { gate(); board(); status(); }
+  });
 };
 
 status(); gate(); board(); pipeline(); market();

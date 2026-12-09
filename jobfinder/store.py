@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     location      TEXT,
     url           TEXT,
     description   TEXT,
+    description_is_summary INTEGER NOT NULL DEFAULT 0,
     posted_at     TEXT,
+    source_expires_at INTEGER,
     first_published TEXT,
     annual_base_min REAL,
     annual_base_currency TEXT,
@@ -97,6 +99,8 @@ ELIGIBILITY_BUCKETS = ("eligible", "needs_eyeball", "rejected")
 NEW_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
     "jobs": (
         ("identity_url", "TEXT"),
+        ("description_is_summary", "INTEGER NOT NULL DEFAULT 0"),
+        ("source_expires_at", "INTEGER"),
         ("first_published", "TEXT"),
         ("annual_base_min", "REAL"),
         ("annual_base_currency", "TEXT"),
@@ -122,6 +126,12 @@ _SENT = "(outcome != 'prepared' OR applied_at IS NOT NULL)"
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def active_job_sql(alias: str = "jobs") -> str:
+    """SQL condition for live listings. Callers supply a fixed table alias."""
+    expires = f"{alias}.source_expires_at"
+    return f"({expires} IS NULL OR {expires} > CAST(strftime('%s', 'now') AS INTEGER))"
 
 
 def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -189,7 +199,8 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
     fp = job.fingerprint
     alias = posting_url_alias(job.url)
     columns = ("id, fingerprint, source, url, posted_at, first_published, annual_base_min, "
-               "annual_base_currency, workplace_type")
+               "annual_base_currency, workplace_type, source_expires_at, description, "
+               "description_is_summary")
     existing = conn.execute(f"SELECT {columns} FROM jobs WHERE fingerprint=?", (fp,)).fetchone()
     # A title-only row from an old database might already carry a provable
     # employer URL. Never let an indistinguishable aggregator listing overwrite
@@ -221,6 +232,9 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
     base_min = getattr(job, "annual_base_min", None)
     currency = getattr(job, "annual_base_currency", "")
     workplace = getattr(job, "workplace_type", "")
+    expires = getattr(job, "source_expires_at", None)
+    description = job.description
+    summary = bool(getattr(job, "description_is_summary", False))
     if existing:
         # The active URL, source and source-derived dates/compensation travel
         # together. Fingerprints may join a career board and an aggregator.
@@ -233,21 +247,27 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
         url, source, stamp_source = job.url, job.source, job.posted_at
         if not url and existing["url"]:
             url, source, stamp_source = (existing["url"], existing["source"], existing["posted_at"])
-            published, base_min, currency, workplace = (existing[k] for k in (
-                "first_published", "annual_base_min", "annual_base_currency", "workplace_type"))
+            published, base_min, currency, workplace, expires = (existing[k] for k in (
+                "first_published", "annual_base_min", "annual_base_currency", "workplace_type",
+                "source_expires_at"))
         elif source == existing["source"] and url == existing["url"]:
             published = published or existing["first_published"]
+            expires = expires if expires is not None else existing["source_expires_at"]
+        if (not description or (summary and source == existing["source"]
+                                and existing["description"] and not existing["description_is_summary"])):
+            description = existing["description"]
+            summary = existing["description_is_summary"]
         conn.execute(
             """UPDATE jobs SET last_seen = ?, url = ?, identity_url = ?, source = ?, posted_at = ?,
                first_published = ?, annual_base_min = ?, annual_base_currency = ?, workplace_type = ?,
-               company = ?, title = ?, location = ?,
-               description = COALESCE(NULLIF(?, ''), description),
+               source_expires_at = ?, company = ?, title = ?, location = ?,
+               description = ?, description_is_summary = ?,
                fit_score = COALESCE(?, fit_score),
                fit_reasons = COALESCE(?, fit_reasons)
                WHERE id = ?""",
-            (stamp, url, posting_url_alias(url) or None, source, stamp_source, published, base_min, currency, workplace,
-             job.company, job.title, job.location,
-             job.description, job.fit_score,
+            (stamp, url, posting_url_alias(url) or None, source, stamp_source, published, base_min,
+             currency, workplace, expires, job.company, job.title, job.location,
+             description, summary, job.fit_score,
              json.dumps(job.fit_reasons) if job.fit_reasons else None,
              existing["id"]),
         )
@@ -255,12 +275,13 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
 
     cursor = conn.execute(
         """INSERT INTO jobs (fingerprint, identity_url, source, company, title, location, url,
-                             description, posted_at, fit_score, fit_reasons,
+                             description, description_is_summary, posted_at, source_expires_at,
+                             fit_score, fit_reasons,
                              first_seen, last_seen, first_published,
                              annual_base_min, annual_base_currency, workplace_type)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (fp, alias or None, job.source, job.company, job.title, job.location,
-         job.url, job.description, job.posted_at, job.fit_score,
+         job.url, description, summary, job.posted_at, expires, job.fit_score,
          json.dumps(job.fit_reasons) if job.fit_reasons else None,
          stamp, stamp, published, base_min, currency, workplace),
     )
@@ -273,7 +294,7 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> sqlite3.Row | None:
 
 def list_jobs(conn, status: str | None = None, limit: int = 50,
               min_score: float | None = None) -> list[sqlite3.Row]:
-    query = "SELECT * FROM jobs WHERE 1=1"
+    query = f"SELECT * FROM jobs WHERE {active_job_sql()}"
     params: list = []
     if status:
         query += " AND status = ?"
@@ -287,8 +308,12 @@ def list_jobs(conn, status: str | None = None, limit: int = 50,
 
 
 def set_job_status(conn, job_id: int, status: str) -> None:
-    conn.execute("UPDATE jobs SET status = ?, last_seen = ? WHERE id = ?",
-                 (status, now(), job_id))
+    conn.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+
+
+def set_job_details(conn, job_id: int, description: str, location: str, *, summary=False) -> None:
+    conn.execute("UPDATE jobs SET description = ?, location = ?, description_is_summary = ? WHERE id = ?",
+                 (description, location, summary, job_id))
 
 
 # ── Eligibility ──────────────────────────────────────────────────────────────
@@ -342,7 +367,7 @@ def refresh_reasons(conn, job_id: int, reasons: list[str]) -> None:
 
 def list_by_eligibility(conn, bucket: str, limit: int = 50) -> list:
     return conn.execute(
-        """SELECT * FROM jobs WHERE eligibility = ?
+        f"""SELECT * FROM jobs WHERE eligibility = ? AND {active_job_sql()}
            ORDER BY fit_score DESC NULLS LAST, last_seen DESC LIMIT ?""",
         (bucket, limit),
     ).fetchall()
@@ -355,8 +380,8 @@ def newly_eligible(conn, since: str) -> list:
     chronological.
     """
     return conn.execute(
-        """SELECT * FROM jobs
-           WHERE eligibility = 'eligible' AND assessed_at > ?
+        f"""SELECT * FROM jobs
+           WHERE eligibility = 'eligible' AND assessed_at > ? AND {active_job_sql()}
            ORDER BY assessed_at DESC, fit_score DESC NULLS LAST""",
         (since,),
     ).fetchall()

@@ -1,5 +1,7 @@
 # How the job search works
 
+See [the architecture and rollout](architecture.md) for the data model, [research decisions](research-decisions.md) for the sources behind the design and [the first session](../README.md#your-first-session) to start.
+
 The goal is a useful daily shortlist for someone in India pursuing software development or applied AI. The first decision each morning is which opening deserves a closer read. Company popularity alone cannot answer that question.
 
 | Step | What comes in | Decision | What you get |

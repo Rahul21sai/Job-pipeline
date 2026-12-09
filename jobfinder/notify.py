@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 
-from . import eligibility
+from . import eligibility, market
 
 API_ROOT = "https://api.telegram.org"
 
@@ -171,6 +171,8 @@ def _eligible_block(index: int, row) -> str:
     url = _text(row, "url")
     if url:
         lines.append(f"   {url}")
+    if _text(row, "source") == "himalayas":
+        lines.append(f"   Himalayas {market.HIMALAYAS_URL}")
     return "\n".join(lines)
 
 
@@ -179,6 +181,8 @@ def _eyeball_line(row) -> str:
     location = _text(row, "location")
     if location:
         parts.append(location)
+    if _text(row, "source") == "himalayas":
+        parts.append(f"Himalayas {market.HIMALAYAS_URL}")
     return "- " + " - ".join(parts)
 
 
@@ -214,13 +218,13 @@ def format_digest(eligible: list, needs_eyeball: list, *, when: str,
     Hard-capped at `limit` characters while *always* stating the true totals,
     so a truncated digest still tells the truth about how much was found.
     """
-    eligible = list(eligible or [])
-    eyeball = list(needs_eyeball or [])
+    eligible = [row for row in eligible or [] if not eligibility.is_qa_title(_text(row, "title"))]
+    eyeball = [row for row in needs_eyeball or [] if not eligibility.is_qa_title(_text(row, "title"))]
 
     # Plain language, matching the web UI: "eligible" and "to eyeball" are the
     # gate's internal bucket names, and this message is read on a phone at
     # 08:30 by someone who has not opened the code that day.
-    header = (f"Req Radar - {when}\n"
+    header = (f"RoleTrail - {when}\n"
               f"{len(eligible)} match you, {len(eyeball)} need your look")
 
     if not eligible and not eyeball:

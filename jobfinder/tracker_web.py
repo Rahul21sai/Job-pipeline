@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from html import escape
 from urllib.parse import urlencode, quote
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from . import store, tracker as t
 
@@ -29,26 +29,27 @@ OPTIONS = {
     "referral_request": "Referral request",
 }
 STYLE = """
-:root{font:16px/1.5 system-ui,sans-serif;color:#172b31;background:#f4f7f6}
+:root{font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;color:#18271f;background:#f6f7f2}
 *{box-sizing:border-box}body{max-width:1140px;margin:0 auto;padding:24px 18px 64px}
-a{color:#07594f}nav,.line,.stats,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-nav a:last-child{margin-left:auto}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;margin:24px 0 8px;letter-spacing:-.04em}
+a{color:#153e32}nav,.line,.stats,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+nav{padding-bottom:16px;border-bottom:1px solid #dce4dc}nav strong{margin-right:auto;font-size:1.1rem}nav strong a{text-decoration:none}
+h1,h2{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;margin:24px 0 8px;letter-spacing:-.04em}
 h2{font-size:1.2rem;margin:0}h3{font-size:1.04rem;margin:0 0 .5em}
 .tag{letter-spacing:.12em;text-transform:uppercase;font-size:.76rem;font-weight:700;color:#116151}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));margin:20px 0}
-.stats div,.panel{background:white;border:1px solid #cadad4;border-radius:12px;padding:14px}
-.stats strong{font-size:1.7rem;display:block}.stats span,small,.meta{color:#495b60}.meta{margin:4px 0}
+.stats div,.panel{background:white;border:1px solid #dce4dc;border-radius:12px;padding:14px}
+.stats strong{font-size:1.7rem;display:block}.stats span,small,.meta{color:#536559}.meta{margin:4px 0}
 .panel{margin:12px 0}details{margin-top:8px}summary{color:#124e45;cursor:pointer;font-weight:650}
 label{display:flex;flex-direction:column;font-weight:600;gap:4px;font-size:.9rem;max-width:100%}
 form{margin:12px 0;align-items:flex-end!important}
 input,select,button,.btn{font:inherit;padding:7px 10px;border-radius:7px;border:1px solid #a5bcb2;background:white;max-width:100%;color:inherit}
-button,.btn{cursor:pointer;background:#155449;color:white;border-color:#155449;font-weight:600;text-decoration:none}
-a:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #e48c18;outline-offset:2px}
+button,.btn{cursor:pointer;background:#153e32;color:white;border-color:#153e32;font-weight:600;text-decoration:none}
+a:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #497d5b;outline-offset:2px}
 .badge{display:inline-block;padding:2px 9px;border-radius:15px;background:#e7f1eb;color:#18543a;font-size:.83rem}
 .attn{background:#fff0da;color:#704116}.facts{overflow-wrap:anywhere}code{font-size:.85rem}
 #notice{color:#992b28;font-weight:650}.empty{padding:25px;text-align:center;color:#42535a}
 table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px;border-bottom:1px solid #dde4e0;vertical-align:top;overflow-wrap:anywhere}
-@media(max-width:580px){body{padding:12px}.stats{grid-template-columns:1fr 1fr}nav a:last-child{margin-left:0}form.line{align-items:stretch!important}label{width:100%}}
+@media(max-width:580px){body{padding:12px}.stats{grid-template-columns:1fr 1fr}nav strong{margin-right:0;width:100%}form.line{align-items:stretch!important}label{width:100%}}
 """
 
 
@@ -255,8 +256,8 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
             "Add to tracker",
         )
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Application tracker · Req Radar</title><style>{STYLE}</style><body>
-    <nav><a href="/">← Job dashboard</a><a href="/markets">Browse markets</a><a href="/leads">Research inbox</a><a href="/outreach">Outreach and referrals</a></nav>
+    <title>Application tracker · RoleTrail</title><style>{STYLE}</style><body>
+    <nav aria-label="RoleTrail"><strong><a href="/">RoleTrail</a></strong><a href="/markets">Browse markets</a><a href="/leads">Research inbox</a><a href="/outreach">Outreach and referrals</a></nav>
     <h1>Application tracker</h1><p>Keep a record of what you sent, the resume you used, and when to follow up.</p>
     <div class="stats">{stats}</div><div class="actions"><a class="btn" href="/api/tracker/export.xlsx">Download Excel</a>
     <a href="/api/tracker/export.csv">Download CSV</a><a href="/tracker?view=due">Follow-ups due</a>
@@ -283,7 +284,7 @@ document.addEventListener('submit', async function(event){
    for (const f of form.querySelectorAll('[type=datetime-local]')) {
      if(f.value) data.set(f.name,new Date(f.value).toISOString());
    }
-   const r=await fetch(form.dataset.path,{method:'POST',headers:{'X-Req-Radar':'tracker'},body:data});
+   const r=await fetch(form.dataset.path,{method:'POST',headers:{'X-RoleTrail':'tracker'},body:data});
    const result=await r.json();
    if(!r.ok) throw Error(typeof result.detail==='string'?result.detail:'Please check the form fields.');
    const next='/tracker?id='+encodeURIComponent(result.id)+'#record';
@@ -294,9 +295,12 @@ document.addEventListener('submit', async function(event){
 """
 
 
-def write(app, fn, header):
-    if header != "tracker":
+def require_tracker_form(request: Request):
+    if all(request.headers.get(name) != "tracker" for name in ("x-roletrail", "x-req-radar")):
         raise HTTPException(403, "Use the local tracker form.")
+
+
+def write(app, fn):
     try:
         with t.session(write=True) as conn:
             result = fn(conn)
@@ -307,22 +311,21 @@ def write(app, fn, header):
         raise HTTPException(400, str(exc)) from None
 
 
-@router.post("/api/tracker/from-job")
-def from_job(job_id: int = Form(...), x_req_radar: str = Header("")):
-    return write(None, lambda c: t.add_discovered(c, job_id), x_req_radar)
+@router.post("/api/tracker/from-job", dependencies=[Depends(require_tracker_form)])
+def from_job(job_id: int = Form(...)):
+    return write(None, lambda c: t.add_discovered(c, job_id))
 
 
-@router.post("/api/tracker/add")
+@router.post("/api/tracker/add", dependencies=[Depends(require_tracker_form)])
 def add(
     company: str = Form(...),
     role: str = Form(...),
     posting: str = Form(...),
-    x_req_radar: str = Header(""),
 ):
-    return write(None, lambda c: t.add_external(c, company, role, posting), x_req_radar)
+    return write(None, lambda c: t.add_external(c, company, role, posting))
 
 
-@router.post("/api/tracker/{app}/sent")
+@router.post("/api/tracker/{app}/sent", dependencies=[Depends(require_tracker_form)])
 def sent(
     app: int,
     at: str = Form(...),
@@ -331,7 +334,6 @@ def sent(
     source: str = Form("prepared"),
     posting: str = Form(""),
     pdf: UploadFile | None = File(None),
-    x_req_radar: str = Header(""),
 ):
     def apply(c):
         t.record_sent(
@@ -346,18 +348,17 @@ def sent(
             uploaded=pdf.file.read(t.MAX_PDF + 1) if pdf and source == "upload" else None,
         )
 
-    return write(app, apply, x_req_radar)
+    return write(app, apply)
 
 
-@router.post("/api/tracker/{app}/action")
+@router.post("/api/tracker/{app}/action", dependencies=[Depends(require_tracker_form)])
 def change(
     app: int,
     kind: str = Form(...),
     value: str = Form(""),
     at: str = Form(""),
-    x_req_radar: str = Header(""),
 ):
-    return write(app, lambda c: t.action(c, app, kind, value, at), x_req_radar)
+    return write(app, lambda c: t.action(c, app, kind, value, at))
 
 
 @router.get("/api/tracker/{app}/resume")

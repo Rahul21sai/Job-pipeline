@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""jf — Job Finder: discover jobs and produce tailored, ATS-ready resumes.
+"""jf — RoleTrail: discover jobs and produce tailored, ATS-ready resumes.
 
   jf doctor                        check the environment
   jf find                          search configured sources, score, gate, store
@@ -22,7 +22,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
@@ -37,9 +38,10 @@ for stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-from jobfinder import (compiler, config, eligibility, guards,  # noqa: E402
+from jobfinder import (compiler, config, eligibility, guards, market,  # noqa: E402
                        llm, notify, referrals, report, scoring, store, tailor)
 from jobfinder.discover import base as discover_base  # noqa: E402
+from jobfinder.discover.details import DetailFetcher, saved_description  # noqa: E402
 from jobfinder.discover import manual, run_sources  # noqa: E402
 from jobfinder.profile import load_profile  # noqa: E402
 
@@ -104,39 +106,50 @@ def _gate(postings, profile, *, classify=None, fetch_jds=True, verbose=True):
     """
     today = date.today().isoformat()
     out = {b: [] for b in eligibility.BUCKETS}
-    fetched = classified = 0
+    descriptions = DetailFetcher()
+    fetched = classified = detail_errors = 0
 
     for posting in postings:
-        verdict = eligibility.assess(posting, profile, config.ELIGIBILITY,
-                                     today=today)
+        summary = getattr(posting, "description_is_summary", False)
+        evidence = replace(posting, description="") if summary else posting
+        verdict = eligibility.assess(evidence, profile, config.ELIGIBILITY, today=today)
 
         # A needs_eyeball verdict on a posting with no description is the common
         # case, not the edge case: Greenhouse boards are fetched without
         # ?content=true on purpose, so most rows arrive title-only. Those are
         # exactly the rows worth spending a request on.
-        if (verdict.bucket == "needs_eyeball" and fetch_jds
-                and posting.url and not (posting.description or "").strip()):
+        if (fetch_jds and verdict.bucket == "needs_eyeball" and posting.url
+                and not (evidence.description or "").strip()):
             try:
-                posting.description = discover_base.html_to_text(
-                    discover_base.fetch(posting.url))
-                fetched += 1
+                description, location = descriptions.fetch(posting)
             except Exception:       # noqa: BLE001 - a dead link is not fatal
-                pass
-            verdict = eligibility.assess(posting, profile, config.ELIGIBILITY,
-                                         today=today)
+                detail_errors += 1
+            else:
+                if description:
+                    posting.description = description
+                    posting.description_is_summary = False
+                    fetched += 1
+                if location:
+                    posting.location = location
+                    evidence.location = location
+                if description:
+                    evidence = posting
+                if description or location:
+                    verdict = eligibility.assess(evidence, profile, config.ELIGIBILITY,
+                                                 today=today)
 
         # Only now, with a description in hand and the free checks passed, is a
         # token spend justified.
-        if verdict.bucket == "needs_eyeball" and classify is not None:
-            verdict = eligibility.assess(posting, profile, config.ELIGIBILITY,
+        if verdict.bucket == "needs_eyeball" and classify is not None and evidence.description:
+            verdict = eligibility.assess(evidence, profile, config.ELIGIBILITY,
                                          today=today, classify=classify)
             classified += 1
 
         out[verdict.bucket].append((posting, verdict))
 
-    if verbose and (fetched or classified):
+    if verbose and (fetched or classified or detail_errors):
         print(f"  gate: fetched {fetched} description(s), "
-              f"classified {classified}")
+              f"{detail_errors} detail request(s) failed, classified {classified}")
     return out
 
 
@@ -166,7 +179,7 @@ def _explain_gateway_error(text: str) -> str:
 def cmd_doctor(args) -> int:
     print()
     report.hr("=")
-    print("  JOB FINDER - ENVIRONMENT CHECK")
+    print("  ROLETRAIL - ENVIRONMENT CHECK")
     report.hr("=")
     problems: list[str] = []
 
@@ -400,6 +413,7 @@ class Sweep(NamedTuple):
     notes: list
     new_count: int
     buckets: dict
+    found_count: int = 0
 
 
 def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
@@ -436,6 +450,18 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
     new_count = 0
     with store.session() as conn:
         for posting in deduped:
+            if posting.description_is_summary or not posting.description:
+                cached = conn.execute(
+                    "SELECT description, location FROM jobs WHERE fingerprint = ? AND source = ? "
+                    "AND url = ? AND posted_at = ? AND description_is_summary = 0 "
+                    "AND length(trim(description)) > 0",
+                    (posting.fingerprint, posting.source, posting.url, posting.posted_at),
+                ).fetchone()
+                if cached:
+                    posting.description = cached["description"]
+                    posting.description_is_summary = False
+                    if not posting.location or eligibility._LOCATION_COUNT.fullmatch(posting.location.lower()):
+                        posting.location = cached["location"] or posting.location
             _, is_new = store.upsert_job(conn, posting)
             new_count += int(is_new)
     if verbose:
@@ -489,7 +515,7 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
               f"{len(buckets['needs_eyeball'])} needs-eyeball, "
               f"{len(buckets['rejected'])} rejected\n")
 
-    return Sweep(deduped, notes, new_count, buckets)
+    return Sweep(deduped, notes, new_count, buckets, len(postings))
 
 
 def cmd_regate(args) -> int:
@@ -512,7 +538,8 @@ def cmd_regate(args) -> int:
     with store.session() as conn:
         rows = conn.execute(
             "SELECT id, source, company, title, location, url, description, "
-            "posted_at, workplace_type, eligibility, assessed_at FROM jobs").fetchall()
+            "posted_at, workplace_type, description_is_summary, eligibility, assessed_at FROM jobs "
+            f"WHERE {store.active_job_sql()}").fetchall()
     if not rows:
         print("\n  nothing stored yet - run `jf find` first.\n")
         return 0
@@ -525,6 +552,7 @@ def cmd_regate(args) -> int:
             source=row["source"], company=row["company"], title=row["title"],
             location=row["location"] or "", url=row["url"] or "",
             description=row["description"] or "",
+            description_is_summary=bool(row["description_is_summary"]),
             posted_at=row["posted_at"] or "", workplace_type=row["workplace_type"] or "")
         posting.fit_score, posting.fit_reasons = scoring.fit_score(
             posting, profile)
@@ -548,9 +576,11 @@ def cmd_regate(args) -> int:
                 row = by_obj[id(posting)]
                 store.set_fit_score(conn, row["id"], posting.fit_score,
                                     posting.fit_reasons)
-                if (posting.description or "").strip() and not (
-                        row["description"] or "").strip():
-                    store.upsert_job(conn, posting)   # keep a fetched JD
+                if (posting.description != (row["description"] or "")
+                        or posting.location != (row["location"] or "")):
+                    # The stored row already carries its identity and timestamps.
+                    store.set_job_details(conn, row["id"], posting.description, posting.location,
+                                          summary=posting.description_is_summary)
                 if row["eligibility"] == bucket and row["assessed_at"]:
                     store.refresh_reasons(conn, row["id"], verdict.reasons)
                 else:
@@ -595,7 +625,8 @@ def cmd_find(args) -> int:
     if buckets["eligible"] or buckets["needs_eyeball"]:
         print("  next: python jf.py eligible     (or `jf digest`)\n")
 
-    shown = [p for p in deduped if (p.fit_score or 0) >= args.min_score]
+    shown = [p for p in deduped if (p.fit_score or 0) >= args.min_score
+             and not eligibility.is_qa_title(p.title)]
     shown = shown[: args.limit]
     if not shown:
         print(f"  nothing scored at or above {args.min_score}\n")
@@ -618,13 +649,16 @@ def cmd_find(args) -> int:
     report.table(rows, [("id", "ID", 5), ("score", "FIT", 4),
                         ("company", "COMPANY", 20), ("title", "TITLE", 0),
                         ("loc", "LOCATION", 16), ("src", "SOURCE", 10)])
+    if any(posting.source == "himalayas" for posting in shown):
+        print(f"  Himalayas {market.HIMALAYAS_URL}")
     print("  next: python jf.py apply <ID>\n")
     return 0
 
 
 # ── eligible / digest / referrals / respond ──────────────────────────────────
 def _bucket_rows(conn, bucket: str, limit: int):
-    return [dict(r) for r in store.list_by_eligibility(conn, bucket, limit)]
+    return [dict(r) for r in store.list_by_eligibility(conn, bucket, limit)
+            if bucket == "rejected" or not eligibility.is_qa_title(r["title"])]
 
 
 def cmd_eligible(args) -> int:
@@ -663,6 +697,8 @@ def cmd_eligible(args) -> int:
          for r in rows],
         [("id", "ID", 5), ("fit", "FIT", 4), ("company", "COMPANY", 18),
          ("title", "TITLE", 0), ("loc", "LOCATION", 18), ("why", "WHY", 60)])
+    if any(row["source"] == "himalayas" for row in rows):
+        print(f"  Himalayas {market.HIMALAYAS_URL}")
     print("  next: python jf.py apply <ID>     "
           "python jf.py referrals <ID>\n")
     return 0
@@ -918,18 +954,19 @@ def cmd_apply(args) -> int:
     if job is None:
         print(f"\n  No job with id {args.job_id}. Run `jf find` first.\n")
         return 1
+    if job["source_expires_at"] is not None and job["source_expires_at"] <= datetime.now(timezone.utc).timestamp():
+        print(f"\n  Job {args.job_id} has expired.\n")
+        return 1
 
-    jd = job["description"] or ""
-    if len(jd) < 400 and job["url"]:
-        print(f"  stored description is only {len(jd)} chars; re-fetching "
-              f"{job['url']}")
-        try:
-            jd = manual.jd_from_url(job["url"])
+    jd = "" if job["description_is_summary"] else job["description"] or ""
+    try:
+        description, location = saved_description(job)
+        if description and (description != jd or location != (job["location"] or "")):
             with store.session() as conn:
-                conn.execute("UPDATE jobs SET description = ? WHERE id = ?",
-                             (jd, args.job_id))
-        except Exception as exc:  # noqa: BLE001
-            print(f"  could not re-fetch: {exc}")
+                store.set_job_details(conn, args.job_id, description, location)
+        jd = description
+    except Exception as exc:  # noqa: BLE001
+        print(f"  could not re-fetch: {exc}")
     if len(jd) < 200:
         print(f"\n  Not enough job description text to tailor against "
               f"({len(jd)} chars). Open {job['url']} , copy the "
@@ -1099,7 +1136,7 @@ def cmd_serve(args) -> int:
 
     print()
     report.hr("=")
-    print(f"  JOB FINDER — http://{args.host}:{args.port}")
+    print(f"  ROLETRAIL — http://{args.host}:{args.port}")
     report.hr("=")
     print("  Every route calls the same functions as the CLI; the UI is a skin.")
     print("  Ctrl-C to stop.")

@@ -380,6 +380,8 @@ def _plain(reason: str) -> tuple[str, str, str] | None:
         term = raw.split(":", 1)[1].strip() if ":" in raw else ""
         suffix = f" ({term})" if term else ""
         return "fail", "seniority", f"On your avoid list{suffix}"
+    if low == "title describes a qa or testing role":
+        return "fail", "seniority", "QA or testing role"
 
     # -- location ------------------------------------------------------------
     if low.startswith("remote but restricted"):
@@ -547,6 +549,22 @@ def _tokens(title: str) -> str:
 def _has_token(haystack: str, token: str) -> bool:
     return re.search(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])",
                      haystack) is not None
+
+
+_QA_TITLE = re.compile(
+    r"\b(?:qa\d*|qae|qaengineer|qaautomation|q a|sqa|sqe|sdet\d*|s d e t|sde t|"
+    r"test|testing|testers?|quality|v v|verification and validation)\b"
+)
+_PRODUCT_DOMAIN = re.compile(
+    r"\b(?:a b testing|hypothesis testing|quality of (?:service|experience)|"
+    r"(?:data|search|air|water|code|image|video|audio) quality)\b"
+)
+
+
+def is_qa_title(title: str) -> bool:
+    """Recognize QA and testing role titles without looking at the job text."""
+    tokens = _PRODUCT_DOMAIN.sub(" ", _tokens(title))
+    return bool(_QA_TITLE.search(tokens)) or (title or "").strip() == "SET"
 
 
 def title_level(title: str) -> float | None:
@@ -725,9 +743,10 @@ def _avoided_term(title: str, profile) -> str:
     nudge, so it needs the exact phrase.
     """
     haystack = _tokens(_neutralise(title))
+    role_words = _PRODUCT_DOMAIN.sub(" ", haystack)
     for term in setting(profile, "avoid_titles", []) or []:
         needle = _tokens(term)
-        if needle and _has_token(haystack, needle):
+        if needle and _has_token(role_words if _QA_TITLE.search(needle) else haystack, needle):
             return term
     return ""
 
@@ -838,6 +857,8 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
     avoided = _avoided_term(title, profile)
     if avoided:
         rejections.append(f"title is on your avoid list: {avoided}")
+    elif setting(profile, "avoid_titles") is not None and is_qa_title(title):
+        rejections.append("title describes a QA or testing role")
 
     if level is None:
         unknowns.append("title level unreadable; needs a human read")

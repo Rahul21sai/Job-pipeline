@@ -8,15 +8,31 @@ from pydantic import BaseModel, Field
 from . import store
 
 router = APIRouter()
-CHANNELS = ("HR email", "LinkedIn connection", "Founder or CTO", "Follow-up")
 STATES = ("Drafted", "Sent by me", "Replied", "Closed")
 # Template arguments are explicitly supplied by the owner and remain in browser memory.
 TEMPLATES = {
-    "HR email": "Subject: {role} at {company}\n\nHi {name},\n\nI saw the {role} opening at {company}. {proof}\n\n{reason} Would this background be relevant to the team? The opening I’m referring to is {link}.\n\nThank you,\n{sender}",
-    "LinkedIn connection": "Hi {name}, I came across the {role} opening at {company}. {proof} I’d like to connect and learn more about the team.",
-    "Founder or CTO": "Hi {name},\n\n{reason} I’m interested in engineering work at {company}. {proof}\n\nAre you the right person to ask about {role}, or is there a hiring contact you recommend?\n\nThanks,\n{sender}",
-    "Follow-up": "Hi {name},\n\nFollowing up on my note about {role} at {company}. {proof} If the role is still open, I’d appreciate any guidance on the best next step.\n\nThank you,\n{sender}",
+    "HR email": (
+        "Subject: {role} at {company}\n\n{greeting}\n\n"
+        "I’m interested in the {role} opening at {company}.{reason}{posting}\n\n"
+        "{proof}\n\nWould you be open to a brief conversation about the role?{signature}"
+    ),
+    "LinkedIn connection": (
+        "{greeting} I’m interested in {role} at {company}. {proof} Would you be open to connecting?"
+    ),
+    "Founder or CTO": (
+        "{greeting}\n\nI’m interested in {role} at {company}.{reason}{posting}\n\n"
+        "{proof}\n\nWould you be open to a brief conversation about the team’s needs?{signature}"
+    ),
+    "Referral request": (
+        "{greeting}\n\nI’m considering the {role} opening at {company}.{reason}{posting}\n\n"
+        "{proof}\n\nWould you feel comfortable referring me for this role?{signature}"
+    ),
+    "Follow-up": (
+        "{greeting}\n\nI’m following up on my note about {role} at {company}.{posting}\n\n"
+        "{proof}\n\nIs the role still open?{signature}"
+    ),
 }
+CHANNELS = tuple(TEMPLATES)
 
 
 def prepare(conn):
@@ -91,7 +107,7 @@ def update(conn, i, state, due=None):
 
 
 def _local(request):
-    if request.headers.get("x-req-radar") != "local":
+    if all(request.headers.get(name) != "local" for name in ("x-roletrail", "x-req-radar")):
         raise HTTPException(403, "Use the local outreach page.")
 
 

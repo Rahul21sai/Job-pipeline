@@ -10,12 +10,17 @@ from html import escape
 import io
 from pathlib import Path
 import re
+import sqlite3
+from tempfile import TemporaryDirectory
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.etree import ElementTree as ET
+import zipfile
+import zlib
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from . import config, outreach, store
 from .source_catalog import discovery_sources
@@ -292,7 +297,7 @@ def research(q: str = "", offset: int = 0):
 
 async def local_action(request):
     # A custom header keeps unrelated sites from posting forms to this local tool.
-    if request.headers.get("x-req-radar") != "local":
+    if all(request.headers.get(name) != "local" for name in ("x-roletrail", "x-req-radar")):
         raise HTTPException(403, "Use the Research inbox on this device.")
 
 
@@ -309,6 +314,36 @@ async def upload(request: Request):
             return import_batch(conn, data)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/api/research/import-pack")
+async def upload_pack(request: Request, commit: bool = False):
+    from . import private_pack
+
+    await local_action(request)
+    try:
+        with TemporaryDirectory(prefix="roletrail-import-") as folder:
+            path = Path(folder) / "pack.zip"
+            size = 0
+            with path.open("wb") as handle:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > private_pack.MAX_ARCHIVE:
+                        raise HTTPException(413, "The ZIP exceeds 256 MiB.")
+                    handle.write(chunk)
+            return await run_in_threadpool(private_pack.import_pack, path, commit=commit)
+    except private_pack.PackError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (
+        OSError,
+        ValueError,
+        EOFError,
+        RuntimeError,
+        sqlite3.DatabaseError,
+        zipfile.BadZipFile,
+        zlib.error,
+    ) as exc:
+        raise HTTPException(422, "Could not read the ZIP or the local database.") from exc
 
 
 @router.post("/api/research/signals")
@@ -335,7 +370,7 @@ def main(argv=None):
     import json
 
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--db", type=Path, help="Local SQLite database (defaults to Job Finder)")
+    p.add_argument("--db", type=Path, help="Local SQLite database (defaults to RoleTrail)")
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser(
         "funding", help="Read the two publisher feeds for funding headlines from the last 7 days"

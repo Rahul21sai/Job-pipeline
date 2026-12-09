@@ -1,25 +1,74 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Research inbox · Job Finder</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Research inbox · RoleTrail</title>
 <style>
-:root{color-scheme:light;--ink:#182826;--quiet:#435954;--teal:#056353;--line:#cddbd6;--paper:#fff;--bg:#f4f7f4}*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}main{max-width:1100px;margin:auto;padding:26px 22px 64px}nav{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:35px}a{color:var(--teal);text-underline-offset:3px}header{margin-bottom:20px}h1{font-size:clamp(32px,5vw,49px);line-height:1.12;margin:8px 0}h2{font-size:23px;margin:0 0 8px}.k{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:750}p{margin:6px 0 14px;color:var(--quiet)}.grid{display:grid;gap:16px;grid-template-columns:3fr 2fr}section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}button,input,select{font:inherit;border:1px solid #79978e;border-radius:6px;padding:8px 11px;max-width:100%}button{color:white;background:var(--teal);cursor:pointer}button:disabled{background:#dee5e1;color:#485d56;cursor:default}input:not([type=file]),select{width:100%}label{display:block;font-size:14px;margin:8px 0}.item{border-top:1px solid var(--line);padding:11px 0;overflow-wrap:anywhere}.item small{display:block;color:var(--quiet)}.item button{font-size:13px;margin:5px 0}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.actions span{min-width:70px}strong{font-weight:650}#msg{color:var(--teal);margin:8px 0;min-height:1em}code{overflow-wrap:anywhere}@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:18px 12px}section{padding:16px}}
+:root{color-scheme:light;--ink:#18271f;--quiet:#536559;--teal:#153e32;--line:#dce4dc;--paper:#fff;--bg:#f6f7f2}*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}main{max-width:1100px;margin:auto;padding:26px 22px 64px}nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:24px}a{color:var(--teal);text-underline-offset:3px}nav strong{margin-right:auto;font-size:1.1rem}nav strong a{text-decoration:none}a:focus-visible,input:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #497d5b;outline-offset:2px}header{margin-bottom:20px}h1,h2{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(32px,5vw,49px);line-height:1.12;margin:8px 0}h2{font-size:23px;margin:0 0 8px}.k{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:750}p{margin:6px 0 14px;color:var(--quiet)}.grid{display:grid;gap:16px;grid-template-columns:3fr 2fr}section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}button,input,select{font:inherit;border:1px solid #79978e;border-radius:6px;padding:8px 11px;max-width:100%}button{color:white;background:var(--teal);cursor:pointer}button:disabled{background:#dee5e1;color:#485d56;cursor:default}input:not([type=file]),select{width:100%}label{display:block;font-size:14px;margin:8px 0}.item{border-top:1px solid var(--line);padding:11px 0;overflow-wrap:anywhere}.item small{display:block;color:var(--quiet)}.item button{font-size:13px;margin:5px 0}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.actions span{min-width:70px}strong{font-weight:650}#msg{color:var(--teal);margin:8px 0;min-height:1em}code{overflow-wrap:anywhere}@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:18px 12px}section{padding:16px}}
 .source-group{border-top:1px solid var(--line);padding:9px 0}.source-group summary{color:var(--teal);cursor:pointer;font-weight:650}.source-group ul{list-style:none;margin:6px 0 0;padding:0}.source-group .item:first-child{border-top:0}
-</style></head><body><main><nav aria-label="Job Finder"><a href="/">← Today</a><a href="/markets">Job markets</a><a href="/tracker">Application tracker</a><a href="/outreach">Outreach &amp; follow-ups</a></nav>
-<header><div class="k">Company research</div><h1>Research inbox</h1><p>Keep companies worth researching in one place. An employer’s career page is the next check before treating a tip as an opening.</p></header>
+</style></head><body><main><nav aria-label="RoleTrail"><strong><a href="/">RoleTrail</a></strong><a href="/markets">Job markets</a><a href="/tracker">Application tracker</a><a href="/outreach">Outreach &amp; follow-ups</a></nav>
+<header><h1>Research inbox</h1><p>Keep companies worth researching in one place. An employer’s career page is the next check before treating a tip as an opening.</p></header>
 <p id="run" class="k"></p><div id="msg" role="status"></div><div class="grid"><div><section><h2>Employer watchlist</h2><p>Search names, aliases and source categories. Imported links are leads and may be outdated.</p><label for="q">Find an employer</label><input id="q" type="search" placeholder="Company, startup, city or category"><p id="count"></p><div id="companies"></div><div class="actions"><button id="back">Previous</button><button id="more">Next</button></div></section></div>
-<div><section><h2>Import a batch</h2><p>Select a company CSV to add employers, or a scan CSV to import opening links for review. Re-importing a batch preserves existing entries.</p><details><summary>Import a private ZIP from your computer</summary><p>Preview it in your Job Finder terminal with <code>python -m jobfinder.private_pack &quot;path/to/pack.zip&quot;</code>. Add <code>--commit</code> to write the watchlist and opening records to this inbox. The command reads only its named CSVs and runs offline.</p></details><form id="upload"><input type="file" id="csv" accept=".csv,text/csv" required aria-label="Company CSV"><button>Import CSV</button></form></section>
+<div><section id="import-pack" aria-labelledby="import-pack-heading">
+<h2 id="import-pack-heading">Import a private ZIP</h2>
+<p>Preview the company watchlist and opening records before adding them to your research inbox.</p>
+<form id="pack-form">
+<label>Private research ZIP<input type="file" id="pack-file" accept=".zip,application/zip" required></label>
+<div class="actions"><button id="pack-preview" type="submit">Preview ZIP</button><button id="pack-commit" type="button" disabled>Import reviewed ZIP</button></div>
+</form>
+<div id="pack-result" role="status"></div>
+</section>
+<section><h2>Import a CSV</h2><p>Select a company watchlist or an opening scan. Re-importing a batch preserves existing entries.</p><form id="upload"><input type="file" id="csv" accept=".csv,text/csv" required aria-label="Research CSV"><button>Import CSV</button></form></section>
 <section aria-labelledby="discovery-heading"><h2 id="discovery-heading">Discovery sources</h2><p>Browse these sources manually. Paste a useful link in <a href="#save-lead">Save a lead</a>, then verify the opening on the employer’s careers page.</p><!-- discovery sources --></section>
 <section id="save-lead"><h2>Save a lead</h2><form id="signal"><label>What caught your eye?<input id="title" required maxlength="420" placeholder="E.g. founder mentioned hiring backend engineers"></label><label>Company (optional)<input id="company" maxlength="200"></label><label>Public source link<input id="url" type="url" required placeholder="https://"></label><label>Source type<select id="kind"><option value="social">Social post</option><option value="funding">Funding report</option><option value="agency">Recruitment agency</option><option value="company">Company site</option><option value="other">Other</option></select></label><button>Save lead</button></form></section>
-<section><h2>Openings, funding and saved links</h2><p>Check the announcement and careers page. Use a verified opening or specific team need when contacting someone.</p><div id="signals"></div></section></div></div></main>
+<section><h2>Openings, funding and saved links</h2><p>Check the announcement and careers page. Use a verified opening or specific team need when contacting someone.</p><p><a href="/api/tracker/export.xlsx">Download the Excel review queue</a></p><div id="signals"></div></section></div></div></main>
 <script>
 const el=s=>document.getElementById(s), node=(t,text)=>{const n=document.createElement(t);n.textContent=text;return n};let offset=0,seq=0;
 function link(url,text){const a=node('a',text);a.href=url;a.rel='noreferrer noopener';a.target='_blank';return a}
 async function call(url,init){const r=await fetch(url,init);const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
-function action(path,body,type){const headers={'x-req-radar':'local'};if(type)headers['Content-Type']=type;return call(path,{method:'POST',headers,body})}
+function action(path,body,type){const headers={'X-RoleTrail':'local'};if(type)headers['Content-Type']=type;return call(path,{method:'POST',headers,body})}
 function show(s){el('msg').textContent=s}
 async function refresh(){const id=++seq;try{const d=await call('/api/research?'+new URLSearchParams({q:el('q').value,offset}));if(id!==seq)return;const run=d.last_run;el('run').textContent=run?'Last morning scan '+new Date(run.started).toLocaleString()+' · '+run.scan_state+' · '+run.successful+' source checks succeeded, '+run.failures+' failed · email '+run.mail:'No morning scan recorded on this device.';el('count').textContent=d.count?(offset+1)+'–'+Math.min(offset+40,d.count)+' of '+d.count+' unverified leads':'No employers match. Import your company CSV to begin.';el('back').disabled=offset===0;el('more').disabled=offset+40>=d.count;
 el('companies').replaceChildren(...d.companies.map(x=>{const n=node('div','');n.className='item';n.append(node('strong',x.name),node('small',[x.categories.split('|').join(' · '),x.provenance].filter(Boolean).join(' / ')));if(x.link)n.append(link(x.link,'Check source ↗'));return n}));
 el('signals').replaceChildren(...d.signals.map(x=>{const n=node('div','');n.className='item';n.append(link(x.url,x.title),node('small',[x.company,x.source,x.published||'Publication date unknown',x.reviewed?'Reviewed':'To review'].filter(Boolean).join(' · ')));if(x.openings?.length){const details=node('details','');details.append(node('summary',x.openings.length+' saved opening record'+(x.openings.length===1?'':'s')));for(const o of x.openings){const item=node('div','');item.className='item';item.append(o.job_fragment?link(x.url+'#'+o.job_fragment,o.title):node('strong',o.title),node('small',[o.company,o.posting_id?'ID '+o.posting_id:'',o.location].filter(Boolean).join(' · ')),node('small','Observed '+o.source_seen_at+(o.employer_posted_at?' · Employer posted '+o.employer_posted_at:'')));if(o.requirements)item.append(node('p',o.requirements));if(o.eligibility_review)item.append(node('p',o.eligibility_review));details.append(item)}n.append(details)}if(!x.reviewed){const b=node('button','Mark reviewed');b.onclick=()=>go(async()=>{await action('/api/research/review/'+x.id);await refresh()});n.append(b)}return n}));if(!d.signals.length)el('signals').textContent='No research notes yet.'}catch(e){show(e.message)}}
 async function go(fn){try{await fn()}catch(e){show(e.message)}}
+let packWasPreviewed = false;
+const packFile = el('pack-file'), packPreview = el('pack-preview'), packCommit = el('pack-commit');
+packFile.onchange = () => {
+  packWasPreviewed = false;
+  packCommit.disabled = true;
+  el('pack-result').replaceChildren();
+};
+async function handlePack(commit) {
+  const file = packFile.files[0], result = el('pack-result');
+  if (!file || (commit && !packWasPreviewed)) return;
+  packFile.disabled = packPreview.disabled = packCommit.disabled = true;
+  result.textContent = commit ? 'Importing ZIP…' : 'Reading ZIP…';
+  try {
+    const report = await action('/api/research/import-pack?commit=' + commit, file, 'application/zip');
+    result.replaceChildren(node('p', commit ? 'Import complete.' : 'Preview ready. Review the counts before importing.'));
+    const counts = node('ul', '');
+    for (const [key, label] of [['companies', 'Companies'], ['opening_evidence', 'Opening records']]) {
+      const values = report[key];
+      if (!values) continue;
+      const summary = values.added + ' added, ' + values.existing + ' already known, ' + values.skipped + ' skipped';
+      const updated = values.updated ? ', ' + values.updated + ' updated' : '';
+      counts.append(node('li', label + ' · ' + summary + updated));
+    }
+    result.append(counts);
+    packWasPreviewed = !commit;
+    if (commit) {
+      packFile.value = '';
+      offset = 0;
+      await refresh();
+    }
+  } catch (error) {
+    result.textContent = error.message;
+    packWasPreviewed = false;
+  } finally {
+    packFile.disabled = packPreview.disabled = false;
+    packCommit.disabled = !packWasPreviewed;
+  }
+}
+el('pack-form').onsubmit = event => { event.preventDefault(); handlePack(false); };
+packCommit.onclick = () => handlePack(true);
 el('back').onclick=()=>{offset=Math.max(0,offset-40);refresh()};el('more').onclick=()=>{offset+=40;refresh()};el('q').oninput=()=>{offset=0;refresh()};
 el('upload').onsubmit=e=>{e.preventDefault();go(async()=>{const f=el('csv').files[0];if(f.size>4000000)throw new Error('Split large files into batches under 4 MB.');const x=await action('/api/research/import',f,'text/csv');show(x.added+' added, '+x.existing+' already known, '+x.skipped+' skipped.');offset=0;await refresh()})};
 el('signal').onsubmit=e=>{e.preventDefault();go(async()=>{const x=await action('/api/research/signals',JSON.stringify(Object.fromEntries(['title','company','url','kind'].map(i=>[i,el(i).value]))),'application/json');show(x.added?'Saved.':'Already saved.');el('signal').reset();await refresh()})};refresh();

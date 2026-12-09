@@ -1,6 +1,6 @@
-# Job Finder contributor map
+# RoleTrail contributor map
 
-- Start with [the private job hunt workflow](docs/workbench.md) and [README](README.md) for purpose and setup.
+- Start with [the architecture](docs/architecture.md), [the private job hunt workflow](docs/workbench.md) and [README](README.md) for purpose and setup.
 - See [CONTRIBUTING](CONTRIBUTING.md) for offline tests, deterministic eligibility and keeping the UI thin.
 - Public discovery, identity and ranking live under `jobfinder/discover`, `eligibility.py` and `market.py`.
 - The app and all its data are local by default. See [remote access](docs/remote-access.md) before changing the binding.

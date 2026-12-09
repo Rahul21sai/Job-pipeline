@@ -1,4 +1,4 @@
-# Job Finder - one-time setup.
+# RoleTrail - one-time setup.
 #   powershell -ExecutionPolicy Bypass -File setup.ps1
 #
 # Deliberately ASCII-only. PowerShell 5.1 reads a BOM-less .ps1 as ANSI, so
@@ -17,7 +17,7 @@ Set-Location -Path $PSScriptRoot
 function Line { Write-Host ("-" * 62) }
 
 Write-Host ""
-Write-Host "Job Finder setup" -ForegroundColor Cyan
+Write-Host "RoleTrail setup" -ForegroundColor Cyan
 Line
 
 # ---- python ----------------------------------------------------------------

@@ -6,9 +6,9 @@ A private, single-user workflow for SDE I, SDE II and applied AI roles. The comp
 
 Use a personal computer and personal accounts. Keep the checkout out of shared or employer-managed folders. Back up your existing data directory before switching versions. No database replacement is required.
 
-1. Run the project setup from the repository root. Use the main branch for a fresh installation.
+1. Run the project setup from the repository root. Choose the checkout containing the RoleTrail overview.
 2. Start the dashboard. Open the printed local address, normally `http://127.0.0.1:8765`.
-3. In **Research inbox**, import your private company CSV. If you have a shortlist CSV with company, title, official_url and source_seen_at, import that as a second batch. Confirm the employer link before preparing an application. Original screenshots, directory contacts and résumé PDFs stay out of Git.
+3. In **Research inbox**, preview the private ZIP and check its counts before importing. Alternatively, import a private company CSV. If you have a shortlist CSV with company, title, official_url and source_seen_at, import that as a second batch. Confirm the employer link before preparing an application. Original screenshots, directory contacts and résumé PDFs stay out of Git.
 4. Use **Job markets** for saved openings, **Make a resume** for a chosen job description, and **Application tracker** to log a real submission and the actual PDF. Tailoring needs a working personal provider and LaTeX engine. Discovery and tracking work without a model key.
 
 ```powershell
@@ -62,7 +62,7 @@ Open **Discovery sources** in Research inbox to browse startup job boards, inves
 
 Use startup maps, employer directories and agency portals to discover companies. Entrackr and Inc42 feeds supply dated funding headlines; a funding event is a reason to research a team. Check the round with the company, find the founder/CTO through the company's own pages or normal LinkedIn search, and write during the same week if there is a genuine reason. The two feeds can miss deals or publish articles after the close. The app tracks reviewed source links and does not infer that a deal is a vacancy.
 
-Save useful Instagram, LinkedIn, GitHub and X links via Research inbox. Use LinkedIn and Naukri native alerts; a user-exported alert can enter locally without sharing mailbox access. Apollo People Search and agencies are optional company-specific research channels. This version has no live Apollo connector. There is no Notion write integration; the XLSX and CSV exports provide the external tracker. Automatic LinkedIn scraping, connection bots, bulk contact enrichment and employer submissions are not enabled. [LinkedIn's automation guidance](https://www.linkedin.com/help/linkedin/answer/a1341543), the [Greenhouse job-board API](https://developers.greenhouse.io/job-board.html), [Lever's postings API](https://github.com/lever/postings-api) and [Ashby's public postings API](https://developers.ashbyhq.com/docs/public-job-posting-api) document the relevant interfaces.
+Save useful Instagram, LinkedIn, GitHub and X links via Research inbox. Use LinkedIn and Naukri native alerts. Import an exported alert locally or check one [Gmail label](inbox.md) on demand. Apollo People Search and agencies are optional company-specific research channels. This version has no live Apollo connector. Use [Connections](connections.md) for opt-in, one-way Notion updates. Excel and CSV exports are independent snapshots. Automatic LinkedIn scraping, connection bots, bulk contact enrichment and employer submissions are not enabled. [LinkedIn's automation guidance](https://www.linkedin.com/help/linkedin/answer/a1341543), the [Greenhouse job-board API](https://developers.greenhouse.io/job-board.html), [Lever's postings API](https://github.com/lever/postings-api) and [Ashby's public postings API](https://developers.ashbyhq.com/docs/public-job-posting-api) document the relevant interfaces.
 
 ## How to measure progress
 

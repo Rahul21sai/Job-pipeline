@@ -53,7 +53,8 @@ _OFFICIAL = frozenset(
     )
 )
 _POSTED = _OFFICIAL - {"greenhouse", "lever", "workday"}
-_DISCOVERY = frozenset(("rss", "adzuna", "careerjet", "unstop"))
+_DISCOVERY = frozenset(("rss", "adzuna", "careerjet", "unstop", "himalayas"))
+HIMALAYAS_URL = "https://himalayas.app/"
 
 _IN = re.compile(
     r"\b(india|bengaluru|bangalore|hyderabad|gurugram|gurgaon|"
@@ -337,7 +338,7 @@ def segment(job, *, evidence=None):
             "published"
             if src in _POSTED
             else "updated"
-            if src == "greenhouse"
+            if src in {"greenhouse", "himalayas"}
             else "posting estimate"
             if src == "workday"
             else "source date"
@@ -349,7 +350,8 @@ def segment(job, *, evidence=None):
         "market": key,
         "market_label": MARKETS[key],
         "source_kind": kind,
-        "source_label": SOURCE_KINDS[kind],
+        "source_label": "Himalayas" if src == "himalayas" else SOURCE_KINDS[kind],
+        "source_url": HIMALAYAS_URL if src == "himalayas" else "",
         "company_tag_keys": tags,
         "company_tags": [TAG_LABELS[t] for t in tags],
         "proofs": proofs,

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <title>Job review · RoleTrail</title>
+  <style>/* SHARED_STYLE */</style>
+  <style>
+    .review-nav { display: flex; align-items: center; gap: 18px; font-size: 13px; }
+    .review-nav a { color: var(--forest); font-weight: 650; }
+    .review-nav .brand { margin: 0; font-size: 24px; text-decoration: none; }
+    .advisor-main { max-width: 1140px; padding: 29px 28px 48px; }
+    .advisor-intro { margin-bottom: 21px; }
+    .advisor-grid { display: grid; grid-template-columns: minmax(210px, .78fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+    .advisor-stack { display: grid; gap: 16px; min-width: 0; }
+    .advisor-card { padding: 20px; }
+    .advisor-card h2 { margin: 0 0 8px; color: var(--ink); font-size: 19px; line-height: 1.25; }
+    .advisor-card h3 { margin: 0 0 5px; font-size: 14px; }
+    .advisor-muted { color: var(--muted); font-size: 13px; }
+    .advisor-search { display: flex; gap: 6px; margin-top: 12px; }
+    .advisor-search input { min-width: 0; width: 100%; }
+    .advisor-search input, .advisor-textarea { border: 1px solid #b9c8bb; border-radius: 8px; padding: 8px 10px; font: inherit; background: #fff; color: var(--ink); }
+    .advisor-textarea:focus-visible { outline: 2px solid #497d5b; outline-offset: 3px; }
+    .job-results { margin: 10px 0 0; padding: 0; list-style: none; }
+    .job-results li { border-top: 1px solid var(--rule); }
+    .job-result { display: block; padding: 10px 0; text-decoration: none; }
+    .job-result strong { display: block; overflow-wrap: anywhere; }
+    .job-result:hover strong, .job-result[aria-current] strong { text-decoration: underline; color: var(--forest); }
+    .advisor-hero { margin-bottom: 16px; padding: 24px; border-radius: var(--radius); background: var(--forest); color: #f4f9f1; }
+    .advisor-hero h2 { margin: 7px 0 5px; color: inherit; font: 400 clamp(26px, 4vw, 40px)/1.1 Georgia, serif; letter-spacing: -.043em; overflow-wrap: anywhere; }
+    .advisor-hero p { color: #e2eee3; }
+    .advisor-hero a { color: #eefbe9; }
+    .review-badge { display: inline-flex; width: fit-content; padding: 3px 9px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+    .review-badge[data-state="pass"], .review-badge[data-state="apply"] { background: #e2f0db; color: #245038; }
+    .review-badge[data-state="review"], .review-badge[data-state="verify"] { background: #fbefce; color: #624b13; }
+    .review-badge[data-state="fail"], .review-badge[data-state="skip"] { background: #f6e2df; color: #7a342e; }
+    .review-badge[data-state="info"] { background: #edf2ef; color: #40554a; }
+    .advisor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 15px; margin-top: 15px; }
+    .advisor-actions .button-light { color: #18372c; text-decoration: none; }
+    .advisor-actions a:not(.button) { font-size: 13px; font-weight: 650; }
+    .advisor-facts, .review-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
+    .advisor-facts { margin: 0 0 12px; padding: 0; }
+    .advisor-facts div { padding: 5px 0; }
+    .advisor-facts dt { color: var(--muted); font-size: 12px; }
+    .advisor-facts dd { margin: 1px 0 0; font-weight: 650; }
+    .review-checks { margin: 0; padding: 0; list-style: none; }
+    .review-checks li { display: grid; grid-template-columns: minmax(85px, 115px) minmax(0, 1fr); gap: 3px 12px; border-top: 1px solid var(--rule); padding: 10px 0; }
+    .review-checks p { color: var(--muted); font-size: 13px; }
+    .review-checks strong { display: block; margin-bottom: 3px; font-size: 13px; }
+    .review-checks .review-badge { align-self: start; }
+    .review-prompts { margin: 15px 0 0; border-top: 1px solid var(--rule); padding-top: 12px; }
+    .review-prompts ul { margin: 0; padding-left: 20px; }
+    .review-prompts li + li { margin-top: 5px; }
+    .review-versions label, .advisor-keywords { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
+    .advisor-textarea { width: 100%; min-height: 7rem; resize: vertical; }
+    .advisor-keywords { margin-top: 10px; }
+    .advisor-keywords .advisor-textarea { min-height: 3rem; }
+    .advisor-submit { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
+    .coverage-results { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 12px; overflow-wrap: anywhere; }
+    .coverage-results p + p { margin-top: 5px; }
+    .advisor-error { margin-bottom: 10px; color: #7a342e; font-weight: 650; }
+    @media (max-width: 760px) {
+      .advisor-grid { grid-template-columns: 1fr; }
+      .advisor-main { padding: 22px 16px 32px; }
+      .advisor-header .topbar { padding: 0 16px; }
+      .review-nav { gap: 12px; flex-wrap: wrap; }
+    }
+    @media (max-width: 400px) {
+      .advisor-card, .advisor-hero { padding: 15px; }
+      .review-versions { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="advisor-header">
+    <nav class="topbar review-nav" aria-label="Workspace">
+      <a class="brand" href="/" aria-label="RoleTrail home"><span>Role<span class="brand-trail">Trail</span></span></a>
+      <a href="/">Overview</a>
+      <a href="/workbench#jobs">Jobs</a>
+      <a href="/workbench#tailor">Résumé workbench</a>
+    </nav>
+  </header>
+  <main class="advisor-main" id="content">
+    <header class="advisor-intro">
+      <h1>Job review</h1>
+    </header>
+    <noscript><p class="advisor-error">Enable JavaScript to review a saved job.</p></noscript>
+    <div class="advisor-grid">
+      <section class="card advisor-card" aria-labelledby="find-heading">
+        <h2 id="find-heading">Find a saved job</h2>
+        <form class="advisor-search" id="job-search">
+          <input id="job-query" type="search" maxlength="180" aria-label="Search by role or company" placeholder="Role or company">
+          <button type="submit" class="button button-dark">Search</button>
+        </form>
+        <p id="job-list-status" class="advisor-muted" role="status"></p>
+        <ul id="job-results" class="job-results"></ul>
+      </section>
+      <div class="advisor-stack">
+        <p class="advisor-error" id="review-error" role="alert" hidden></p>
+        <p class="card advisor-card advisor-muted" id="review-placeholder">Select a job to see which requirements you meet and what to verify.</p>
+        <div id="review-content" hidden>
+          <header class="advisor-hero">
+            <span class="review-badge" id="decision"></span>
+            <h2 id="job-title" tabindex="-1"></h2>
+            <p id="job-detail"></p>
+            <p id="source-credit" class="advisor-muted" hidden><a id="source-link" target="_blank" rel="noopener noreferrer"></a></p>
+            <div class="advisor-actions">
+              <a id="workbench-link" class="button button-light">Open in résumé workbench</a>
+              <a id="posting-link" target="_blank" rel="noopener noreferrer">Open posting ↗</a>
+            </div>
+          </header>
+          <section class="card advisor-card" aria-labelledby="screening-heading">
+            <h2 id="screening-heading">Recruiter screening</h2>
+            <dl class="advisor-facts" id="job-facts"></dl>
+            <ul class="review-checks" id="review-checks"></ul>
+          </section>
+        </div>
+        <section id="resume-section" class="card advisor-card" aria-labelledby="resume-heading" hidden>
+          <h2 id="resume-heading">Résumé keyword coverage</h2>
+          <p class="advisor-muted">Paste plain text to see which terms appear. Pasted text is used for this local comparison.</p>
+          <form id="resume-compare">
+            <div class="review-versions">
+              <label>Before<textarea class="advisor-textarea" id="resume-before" maxlength="100000" autocomplete="off"></textarea></label>
+              <label>After<textarea class="advisor-textarea" id="resume-after" maxlength="100000" autocomplete="off"></textarea></label>
+            </div>
+            <label class="advisor-keywords">Keywords, optional<textarea class="advisor-textarea" id="resume-keywords" maxlength="3100" placeholder="Separate terms with commas or new lines" autocomplete="off"></textarea></label>
+            <div class="advisor-submit">
+              <button type="submit" class="button button-dark" id="compare-button">Compare coverage</button>
+              <p class="advisor-muted" id="compare-status" role="status"></p>
+            </div>
+          </form>
+          <div id="comparison-results" class="coverage-results" hidden></div>
+          <div class="review-prompts" id="evidence-prompts" hidden>
+            <h3>Evidence to prepare</h3>
+            <ul id="gap-prompts"></ul>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script>/* ADVISOR_SCRIPT */</script>
+</body>
+</html>

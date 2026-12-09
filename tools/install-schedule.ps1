@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Registers the daily Req Radar brief as a per-user Windows scheduled task.
+    Registers the daily RoleTrail brief as a per-user Windows scheduled task.
     Prints what it registered and the one command that undoes it.
 
 .DESCRIPTION
@@ -109,7 +109,7 @@ $settings = New-ScheduledTaskSettingsSet `
 $principal = New-ScheduledTaskPrincipal -UserId $user `
     -LogonType Interactive -RunLevel Limited
 $description = @(
-    'Req Radar daily brief: sweep every job source, run the eligibility gate,'
+    'RoleTrail daily brief: sweep every job source, run the eligibility gate,'
     'persist the buckets, then push only the newly-eligible requisitions to'
     'Telegram. Exit 0 = the morning completed, 1 = something in it did not (and'
     'the watermark did not advance, so nothing is lost). Summary in'
@@ -119,7 +119,7 @@ $description = @(
 $undo = "Unregister-ScheduledTask -TaskName '$TaskName' -Confirm:`$false"
 
 Write-Host ''
-Write-Host '  JobFinder - daily brief scheduled task'
+Write-Host '  RoleTrail - daily brief scheduled task'
 Write-Host '  ------------------------------------------------------------------'
 Write-Host "  name        $TaskName"
 Write-Host "  runs as     $user  (Interactive, no admin, not elevated)"

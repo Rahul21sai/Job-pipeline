@@ -5,12 +5,15 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import json
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
+from textwrap import wrap
 from urllib.parse import urlsplit
 
 from . import config, store
+from .eligibility import is_qa_title
 
 CHANNELS = (
     "careers_page",
@@ -81,6 +84,23 @@ FIELDS = (
     "resume_sha256",
     "follow_up",
 )
+
+REVIEW_COLUMNS = (
+    ("role", "Role", 32),
+    ("company", "Company", 23),
+    ("location", "Location", 26),
+    ("role_group", "Role group", 24),
+    ("posting_id", "Posting ID", 20),
+    ("source_url", "Source URL", 40),
+    ("last_checked", "Last checked", 30),
+    ("requirements", "Requirements", 58),
+    ("cautions", "Cautions", 56),
+    ("priority", "Priority", 18),
+    ("stage", "Stage", 18),
+    ("next_action", "Next action", 36),
+    ("next_date", "Next action date", 20),
+)
+REVIEW_STAGES = ("To review", "Reviewing", "Ready to apply", "Applied", "Follow up", "Passed")
 
 
 def prepare(conn):
@@ -363,6 +383,39 @@ def csv_cell(v):
     return v
 
 
+def _review_queue(conn):
+    records = conn.execute(
+        """SELECT e.company,e.title,e.location,e.posting_id,e.last_observed,e.evidence,s.url
+           FROM private_opening_evidence e JOIN research_signals s ON s.id=e.signal_id
+           ORDER BY e.last_observed DESC, e.company COLLATE NOCASE, e.title COLLATE NOCASE,
+                    e.signal_id,e.role_key"""
+    )
+    rows = []
+    for row in records:
+        if is_qa_title(row["title"]):
+            continue
+        evidence = json.loads(row["evidence"])
+        fragment = evidence.get("job_fragment")
+        rows.append(
+            {
+                "role": row["title"],
+                "company": row["company"],
+                "location": row["location"],
+                "role_group": evidence.get("role_group"),
+                "posting_id": row["posting_id"],
+                "source_url": row["url"] + ("#" + fragment if fragment else ""),
+                "last_checked": row["last_observed"],
+                "requirements": evidence.get("requirements"),
+                "cautions": evidence.get("eligibility_review"),
+                "priority": evidence.get("review_priority"),
+                "stage": "To review",
+                "next_action": None,
+                "next_date": None,
+            }
+        )
+    return rows
+
+
 def export(conn, fmt):
     snapshot = dashboard(conn)
     if fmt == "csv":
@@ -374,9 +427,10 @@ def export(conn, fmt):
     if fmt != "xlsx":
         raise ValueError("Unknown export format.")
     from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill
+    from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    from openpyxl.worksheet.datavalidation import DataValidation
 
     out = io.BytesIO()
     wb = Workbook()
@@ -399,9 +453,14 @@ def export(conn, fmt):
                 dict(r) for r in conn.execute(f"SELECT {','.join(fields)} FROM {table} ORDER BY id")
             ]
             sheets.append((title, fields, rows))
+    review_rows = _review_queue(conn) if "private_opening_evidence" in available else []
+    if review_rows:
+        sheets.append(("Review queue", tuple(field for field, _, _ in REVIEW_COLUMNS), review_rows))
     for title, fields, rows in sheets:
         ws = wb.create_sheet(title)
-        ws.append(fields)
+        is_review = title == "Review queue"
+        ws.append(tuple(label for _, label, _ in REVIEW_COLUMNS) if is_review else fields)
+        review_alignment = Alignment(vertical="top", wrap_text=True)
         for cell in ws[1]:
             cell.font = Font(bold=True, color="FFFFFF")
             cell.fill = PatternFill("solid", fgColor="164E4B")
@@ -411,7 +470,7 @@ def export(conn, fmt):
                 if isinstance(value, str):
                     value = ILLEGAL_CHARACTERS_RE.sub("", value)
                 cell = ws.cell(n, i, value)
-                if f == "job_url" and value:
+                if f in {"job_url", "source_url"} and value:
                     try:
                         cell.hyperlink = url(value)
                         cell.style = "Hyperlink"
@@ -419,8 +478,40 @@ def export(conn, fmt):
                         pass
                 if isinstance(value, str):
                     cell.data_type = "s"  # untrusted job titles/receipts must be literal text
+                if is_review:
+                    cell.alignment = review_alignment
+                    if f == "next_date":
+                        cell.number_format = "yyyy-mm-dd"
+            if is_review:
+                lines = max(
+                    sum(
+                        max(1, len(wrap(line, width - 4)))
+                        for line in str(r[field] or "").split("\n")
+                    )
+                    for field, _, width in REVIEW_COLUMNS
+                )
+                ws.row_dimensions[n].height = min(409, 15 * lines + 7)
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
+        if is_review:
+            ws.freeze_panes = "C2"
+            if not snapshot["rows"]:
+                wb.active = ws
+            ws.row_dimensions[1].height = 26
+            stages = DataValidation(
+                type="list",
+                formula1='"' + ",".join(REVIEW_STAGES) + '"',
+                allow_blank=True,
+                showErrorMessage=True,
+                errorTitle="Choose a stage",
+                error="Select a stage from the list.",
+            )
+            ws.add_data_validation(stages)
+            stage_column = get_column_letter(fields.index("stage") + 1)
+            stages.add(f"{stage_column}2:{stage_column}{ws.max_row}")
+            for i, (_, _, width) in enumerate(REVIEW_COLUMNS, 1):
+                ws.column_dimensions[get_column_letter(i)].width = width
+            continue
         for i, f in enumerate(fields, 1):
             ws.column_dimensions[get_column_letter(i)].width = min(
                 65,

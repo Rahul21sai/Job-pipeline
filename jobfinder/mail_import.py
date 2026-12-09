@@ -15,7 +15,7 @@ from email.parser import BytesParser
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from . import config, leads, store, tracker
 
@@ -64,6 +64,11 @@ def posting_url(raw):
         r"/job-listings-(?:[A-Za-z0-9-]{1,400}-)?[0-9]{8,20}", path
     ):
         return "Naukri", "https://www.naukri.com" + path
+    if h in {"indeed.com", "www.indeed.com", "in.indeed.com", "uk.indeed.com", "ca.indeed.com"}:
+        if path == "/viewjob":
+            keys = [value for key, value in parse_qsl(p.query, keep_blank_values=True) if key == "jk"]
+            if len(keys) == 1 and re.fullmatch(r"[a-fA-F0-9]{16}", keys[0]):
+                return "Indeed", f"https://www.indeed.com/viewjob?jk={keys[0].lower()}"
     if h in {
         "boards.greenhouse.io",
         "job-boards.greenhouse.io",

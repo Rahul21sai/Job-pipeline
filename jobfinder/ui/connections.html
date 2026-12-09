@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connections · RoleTrail</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182826;
+      --quiet: #435954;
+      --teal: #056353;
+      --line: #cddbd6;
+      --paper: #fff;
+      --bg: #f4f7f4;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--bg); font: 16px/1.55 system-ui, sans-serif; }
+    main { max-width: 1070px; margin: 0 auto; padding: 30px 24px 70px; }
+    nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 34px; }
+    nav a:first-child { font-weight: 750; }
+    a { color: var(--teal); text-underline-offset: 4px; }
+    a:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+    header { background: #143b34; color: #f6fff9; padding: clamp(25px, 5vw, 49px); border-radius: 18px; margin-bottom: 24px; }
+    h1 { font-size: clamp(36px, 6vw, 62px); letter-spacing: -.055em; line-height: 1; margin: 0 0 14px; }
+    h2 { font-size: 24px; letter-spacing: -.025em; line-height: 1.2; margin: 0; }
+    p { margin: 0 0 13px; }
+    header p { max-width: 57ch; color: #d6e9dd; margin: 0; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    section { display: flex; flex-direction: column; gap: 11px; background: var(--paper); border: 1px solid var(--line); border-radius: 13px; padding: 21px; min-width: 0; }
+    section p { color: var(--quiet); margin: 0; }
+    .card-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .badge { border-radius: 40px; padding: 4px 10px; background: #edf0ed; color: #354941; font-size: 13px; font-weight: 650; }
+    .ready, .configured { background: #dceddf; color: #174c32; }
+    .needs_setup { background: #f9eed6; color: #634310; }
+    .history { font-size: 13px; }
+    details { color: var(--quiet); font-size: 14px; }
+    details summary { color: var(--teal); cursor: pointer; font-weight: 650; }
+    details p { margin-top: 6px; }
+    .command { color: var(--ink); background: #f0f5f1; border-radius: 7px; padding: 9px 11px; overflow-wrap: anywhere; }
+    .label { display: block; font: 650 13px/1.4 system-ui, sans-serif; color: var(--quiet); margin-bottom: 4px; }
+    .actions { margin-top: auto; }
+    footer { margin-top: 19px; color: var(--quiet); font-size: 14px; max-width: 75ch; }
+    @media (max-width: 660px) {
+      main { padding: 21px 15px 45px; }
+      nav { margin-bottom: 23px; }
+      .grid { grid-template-columns: 1fr; }
+      section { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="RoleTrail">
+    <a href="/">← Today</a>
+    <a href="/tracker">Application tracker</a>
+    <a href="/markets">Job markets</a>
+    <a href="/outreach">Outreach &amp; follow-ups</a>
+  </nav>
+  <header>
+    <h1>Connections</h1>
+    <p>Mirror your tracker to a private Notion workspace and choose where to receive your own job-search updates. Credentials stay in the host’s private <code>.env</code> file.</p>
+  </header>
+  <div class="grid">
+    <section aria-labelledby="notion">
+      <div class="card-title">
+        <h2 id="notion">Notion</h2><span class="badge {notion_class}">{notion_state}</span>
+      </div>
+      <p>Mirror role, company, stage, posting link, and application and follow-up dates in one direction from your local tracker.</p>
+      <p class="history">{notion_history}</p>
+      <div class="actions command"><span class="label">Preview in your terminal</span><code>python -m jobfinder.connections --preview-notion</code></div>
+      <div class="command"><span class="label">Sync after enabling Notion</span><code>python -m jobfinder.connections --sync-notion</code></div>
+      <details><summary>Set up Notion</summary>
+        <p>Create an internal connection for your private data source. Set <code>JF_NOTION_TOKEN</code>, <code>JF_NOTION_DATA_SOURCE_ID</code> and <code>JF_NOTION_ENABLED=true</code> in your private environment. Use <code>python -m jobfinder.connections --check-notion</code> to verify access and the schema.</p>
+        <p><a href="https://developers.notion.com/guides/notion-api/quick-start">Notion connection setup</a></p>
+      </details>
+    </section>
+    <section aria-labelledby="whatsapp">
+      <div class="card-title">
+        <h2 id="whatsapp">WhatsApp</h2><span class="badge {whatsapp_class}">{whatsapp_state}</span>
+      </div>
+      <p>Send a daily summary of new saved matches, jobs to review and due follow-ups to your own WhatsApp number.</p>
+      <p class="history">{whatsapp_history}</p>
+      <div class="actions command"><span class="label">Preview in your terminal</span><code>python -m jobfinder.connections --preview-whatsapp</code></div>
+      <div class="command"><span class="label">Send after enabling WhatsApp</span><code>python -m jobfinder.connections --send-whatsapp</code></div>
+      <details><summary>Set up WhatsApp</summary>
+        <p>Use your own number and a Meta-approved template with four positional body parameters. Set <code>JF_WHATSAPP_TOKEN</code>, <code>JF_WHATSAPP_PHONE_NUMBER_ID</code>, <code>JF_WHATSAPP_OWNER_NUMBER</code> and <code>JF_WHATSAPP_ENABLED=true</code> in your private environment.</p>
+        <p><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/overview">WhatsApp Business Platform setup</a></p>
+      </details>
+    </section>
+    <section aria-labelledby="email">
+      <div class="card-title">
+        <h2 id="email">Email</h2><span class="badge {email_class}">{email_state}</span>
+      </div>
+      <p>Get the daily results and follow-up reminders in your personal mailbox.</p>
+      <p class="history">{email_history}</p>
+      <div class="actions command"><span class="label">Preview in your terminal</span><code>python -m jobfinder.mail_digest --dry-run</code></div>
+    </section>
+    <section aria-labelledby="telegram">
+      <div class="card-title">
+        <h2 id="telegram">Telegram</h2><span class="badge {telegram_class}">{telegram_state}</span>
+      </div>
+      <p>Receive the existing daily digest and eligible-opening alerts in your configured private chat.</p>
+      <div class="actions command"><span class="label">Preview the current digest in your terminal</span><code>python jf.py digest</code></div>
+    </section>
+  </div>
+  <footer>Readiness comes from local settings. Notion and WhatsApp remain off until you enable them and run their terminal commands.</footer>
+</main>
+</body>
+</html>

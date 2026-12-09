@@ -1,13 +1,301 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Outreach · Job Finder</title><style>
-*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;color:#172b27;background:#f5f7f5;margin:0}main{max-width:980px;margin:auto;padding:24px}nav{display:flex;flex-wrap:wrap;gap:16px}a{color:#075e4e}h1{font-size:clamp(30px,5vw,46px);line-height:1.16;margin-bottom:12px}h2{font-size:24px}section{background:white;border:1px solid #cad9d2;border-radius:12px;padding:20px;margin:18px 0}label{display:block;font-weight:550;font-size:14px}input,select,textarea,button{font:inherit;color:inherit;border-radius:6px;border:1px solid #8fa79f;padding:8px}input,textarea{width:100%}textarea{min-height:10rem}button{background:#075e4e;color:white;cursor:pointer}p{color:#42574e}.fields{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.row{border-top:1px solid #ccd8d1;padding:12px 0;overflow-wrap:anywhere}.row select,.row input,.row button{margin:3px;width:auto}#msg{min-height:1.6em;color:#075b4a}.sub{font-size:14px}
-</style></head><body><main><nav><a href="/">← Today</a><a href="/leads">Research inbox</a><a href="/tracker">Application tracker</a></nav><h1>Outreach and follow-ups</h1><p>Write to one person about one role. The template and contact name stay in this tab. Only the company, role, channel, stage and follow-up date are recorded locally.</p>
-<section><h2>Prepare a message</h2><div class="fields"><label>Channel<select id="channel"></select></label><label>Company<input id="company"></label><label>Target role<input id="role"></label><label>Contact’s given name<input id="name" autocomplete="off"></label><label>Your name<input id="sender"></label><label>Employer’s job link<input id="link" type="url"></label><label>One relevant thing you built<input id="proof" placeholder="A specific, defensible example"></label><label>Why this team or funding news matters<input id="reason" placeholder="Use a detail you have checked"></label></div><p><button id="build">Use this template</button></p><label for="draft">Edit before sending in your own mail or LinkedIn</label><textarea id="draft"></textarea><p class="sub">Replace any remaining brackets. A connection note may need shortening. No contact lookup, submission or message delivery takes place here.</p>
-<label>Existing job ID (optional, used for the tracker entry)<input id="jobid" type="number" min="1"></label><button id="record">Log draft in tracker</button><div id="msg" role="status"></div></section>
-<section><h2>Outreach tracker</h2><p>Earliest follow-ups appear first. Choose “Sent by me” only after sending the message. Replied or closed entries clear the follow-up date.</p><div id="rows"></div></section></main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outreach · RoleTrail</title>
+<style>
+:root{font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;color:#18271f;background:#f6f7f2;--ink:#18271f;--muted:#536559;--accent:#153e32;--line:#dce4dc;--paper:#fff;--focus:#497d5b}
+*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:24px}nav,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}nav{padding-bottom:16px;border-bottom:1px solid var(--line)}nav strong{margin-right:auto;font-size:1.1rem}nav strong a{text-decoration:none}a{color:var(--accent);text-underline-offset:3px}h1,h2{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.12;letter-spacing:-.04em;margin:24px 0 8px}h2{font-size:1.35rem;margin:0 0 8px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;margin:18px 0}label{display:grid;gap:4px;font-weight:600;font-size:.9rem}input,select,textarea,button{font:inherit;color:inherit;border-radius:7px;border:1px solid var(--line);padding:8px;min-width:0}input:not([type=checkbox]),textarea,select{width:100%}textarea{min-height:9rem;resize:vertical}button{background:var(--accent);border-color:var(--accent);color:white;cursor:pointer;font-weight:600}button:disabled{background:#e5ebe8;border-color:var(--line);color:var(--muted);cursor:default}a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}p,.sub{color:var(--muted)}.sub{font-size:.875rem;margin:4px 0}.fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.actions,.row{margin-top:12px}.actions input[type=number]{max-width:13rem}.actions label.review{display:flex;align-items:center;gap:8px}.row{border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}.row select,.row input{width:auto}output{color:var(--accent)}output:not(:empty){display:block;margin-top:8px}.tracker-fields{padding-top:16px;margin-top:20px;border-top:1px solid var(--line)}@media(max-width:580px){main{padding:12px}section{padding:14px}nav strong{margin-right:0;width:100%}}
+</style>
+</head>
+<body><main>
+<nav aria-label="RoleTrail"><strong><a href="/">RoleTrail</a></strong><a href="/leads">Research inbox</a><a href="/tracker">Application tracker</a></nav>
+<h1>Outreach and follow-ups</h1>
+<p>Draft a personal note about one role, or update your LinkedIn profile. Drafts and contact names stay in this tab.</p>
+
+<section aria-labelledby="message-heading">
+<h2 id="message-heading">Recruiter messages and referrals</h2>
+<form id="message-form" autocomplete="off">
+<div class="fields">
+  <label>Template<select id="channel" required></select></label>
+  <label>Company<input id="company" required maxlength="150"></label>
+  <label>Target role<input id="role" required maxlength="200"></label>
+  <label>Contact’s given name (optional)<input id="name" maxlength="100"></label>
+  <label>Your name (optional)<input id="sender" maxlength="120"></label>
+  <label>Employer’s posting URL (optional)<input id="link" type="url" placeholder="https://"></label>
+  <label>Relevant work you can describe<input id="proof" required maxlength="500" placeholder="I built a service that cut build times by 30%"></label>
+  <label>GitHub or project proof URL (optional)<input id="proof-url" type="url" placeholder="https://github.com/…"></label>
+  <label>Why this team or role (optional)<input id="reason" maxlength="500" placeholder="A detail you have checked"></label>
+</div>
+<p class="sub">Choose one example and share a link the recipient has permission to open.</p>
+<p><button id="build" disabled>Build message draft</button></p>
+</form>
+<label for="draft">Edit message draft</label>
+<textarea id="draft" autocomplete="off"></textarea>
+<p class="sub" id="message-length" hidden></p>
+<div class="actions">
+  <label class="review"><input id="message-reviewed" type="checkbox" disabled>I checked the details, link and ask.</label>
+  <button id="copy-message" type="button" disabled>Copy message</button>
+</div>
+<output id="message-status" role="status"></output>
+<div class="tracker-fields">
+  <p class="sub">The optional log saves the company, role, template and follow-up stage.</p>
+  <div class="actions">
+    <label>Saved job ID for this role (optional)<input id="jobid" type="number" min="1" step="1"></label>
+    <button id="record" type="button" disabled>Log reviewed draft</button>
+  </div>
+</div>
+</section>
+
+<section aria-labelledby="profile-heading">
+<h2 id="profile-heading">LinkedIn headline and About</h2>
+<form id="profile-form" autocomplete="off">
+<div class="fields">
+  <label>Role you’re targeting<input id="profile-role" maxlength="150" required></label>
+  <label>City (optional)<input id="profile-city" maxlength="100"></label>
+  <label>Skills you can discuss (optional)<input id="profile-skills" maxlength="220" placeholder="Python, Django, PostgreSQL"></label>
+  <label>GitHub or project URL (optional)<input id="profile-url" type="url" placeholder="https://"></label>
+</div>
+<label>Work you’re comfortable sharing, one fact per line
+  <textarea id="profile-facts" maxlength="1500" required placeholder="I built…&#10;I shipped…"></textarea>
+</label>
+<p class="sub">Use facts you can back up and include numbers where you have evidence.</p>
+<p><button>Build profile drafts</button></p>
+</form>
+<label for="headline">Edit headline</label>
+<input id="headline" autocomplete="off">
+<label for="about">Edit About</label>
+<textarea id="about" autocomplete="off"></textarea>
+<div class="actions">
+  <label class="review"><input id="profile-reviewed" type="checkbox" disabled>I checked both drafts for accuracy.</label>
+  <button id="copy-headline" type="button" disabled>Copy headline</button>
+  <button id="copy-about" type="button" disabled>Copy About</button>
+</div>
+<output id="profile-status" role="status"></output>
+</section>
+
+<section aria-labelledby="tracker-heading">
+<h2 id="tracker-heading">Outreach tracker</h2>
+<p>Earliest follow-ups appear first. Mark a message “Sent by me” after sending it. Replied and closed entries clear the follow-up date.</p>
+<output id="tracker-status" role="status"></output>
+<div id="rows"></div>
+</section>
+</main>
 <script>
-const el=k=>document.getElementById(k),n=(t,s)=>{const a=document.createElement(t);a.textContent=s;return a};let templates={};
-async function post(url,obj){const r=await fetch(url,{method:'POST',headers:{'x-req-radar':'local','Content-Type':'application/json'},body:JSON.stringify(obj)});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Check the entry.');return d}
-async function act(f){try{await f()}catch(e){el('msg').textContent=e.message}}
-async function load(){const r=await fetch('/api/outreach');if(!r.ok)throw Error('Could not load outreach.');const d=await r.json();templates=d.templates;if(!el('channel').options.length)Object.keys(templates).forEach(k=>el('channel').append(new Option(k,k)));el('rows').replaceChildren();if(!d.rows.length)el('rows').textContent='No outreach logged yet.';for(const x of d.rows){const item=n('div','');item.className='row';item.append(n('strong',x.company+' · '+x.role),n('div',x.channel+' · '+x.state+(x.due?' · Follow up '+x.due:'')));const states={'Drafted':['Drafted','Sent by me','Closed'],'Sent by me':['Sent by me','Replied','Closed'],'Replied':['Replied','Closed'],'Closed':['Closed']};if(x.state!=='Closed'){const sel=n('select','');sel.ariaLabel='Stage';states[x.state].forEach(k=>sel.append(new Option(k,k)));const due=n('input','');due.type='date';due.ariaLabel='Follow-up date';due.value=x.due||'';const save=n('button','Update');save.onclick=()=>act(async()=>{await post('/api/outreach/'+x.id,{state:sel.value,due:due.value||null});await load()});item.append(sel,due,save)}el('rows').append(item)}}
-el('build').onclick=()=>{el('draft').value=(templates[el('channel').value]||'').replace(/\{(\w+)\}/g,(_,key)=>el(key).value.trim()||'['+key+']')};el('record').onclick=()=>act(async()=>{const i=el('jobid').value;if(!el('draft').value.trim())throw Error('Prepare a draft first.');await post('/api/outreach',{job_id:i?Number(i):null,company:el('company').value,role:el('role').value,channel:el('channel').value});el('msg').textContent='Draft logged. Nothing was sent.';await load()});act(load);
-</script></body></html>
+const el = id => document.getElementById(id);
+const value = id => el(id).value.trim();
+const node = (tag, text) => {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+};
+const sentence = text => /[.!?]$/.test(text) ? text : text + '.';
+const status = (id, text) => { el(id).textContent = text; };
+let templates = {}, messageDraft = null, profileDraftCurrent = false;
+const stages = {
+  'Drafted': ['Drafted', 'Sent by me', 'Closed'],
+  'Sent by me': ['Sent by me', 'Replied', 'Closed'],
+  'Replied': ['Replied', 'Closed']
+};
+
+function webLink(text, label) {
+  if (!text) return '';
+  let url;
+  try { url = new URL(text); } catch {}
+  if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+    throw Error(label + ' needs an http or https URL without credentials.');
+  }
+  return url.href;
+}
+
+function composeMessage() {
+  const company = value('company'), role = value('role'), channel = value('channel');
+  const name = value('name'), sender = value('sender'), reason = value('reason');
+  const proof = value('proof');
+  if (!company || !role || !proof) throw Error('Enter a company, role and relevant example.');
+  const posting = webLink(value('link'), 'The posting link');
+  const project = webLink(value('proof-url'), 'The proof link');
+  const fields = {
+    company, role,
+    greeting: name ? 'Hi ' + name + ',' : 'Hi,',
+    reason: reason ? ' ' + sentence(reason) : '',
+    posting: posting ? '\nPosting ' + posting : '',
+    proof: sentence(proof) + (project ? (channel === 'LinkedIn connection' ? ' ' : '\nProject ') + project : ''),
+    signature: sender ? '\n\nThanks,\n' + sender : '',
+  };
+  const draft = templates[channel].replace(/\{(\w+)\}/g, (_, key) => fields[key]);
+  return {company, role, channel, draft};
+}
+
+function composeProfile() {
+  const role = value('profile-role'), city = value('profile-city'), skills = value('profile-skills');
+  const facts = value('profile-facts').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!role || !facts.length) throw Error('Enter a target role and at least one fact you’ve checked.');
+  const project = webLink(value('profile-url'), 'The project link');
+  const introduction = 'I’m exploring ' + role + ' opportunities' + (city ? ' and am based in ' + city : '') + '.';
+  const headline = [role, skills, city].filter(Boolean).join(' · ');
+  const work = ['Relevant work', ...facts.map(fact => '• ' + sentence(fact))].join('\n');
+  const about = [introduction, skills && sentence('My skills include ' + skills), work, project && 'Project ' + project]
+    .filter(Boolean).join('\n\n');
+  return {headline, about};
+}
+
+function messageReview() {
+  const draft = value('draft');
+  const review = el('message-reviewed');
+  review.disabled = !messageDraft || !draft;
+  const ready = !review.disabled && review.checked;
+  el('copy-message').disabled = !ready;
+  el('record').disabled = !ready;
+  const count = el('message-length');
+  count.hidden = messageDraft?.channel !== 'LinkedIn connection' || !draft;
+  count.textContent = draft.length + ' characters. Check the limit in LinkedIn before sending.';
+}
+
+function profileReview() {
+  const review = el('profile-reviewed');
+  review.disabled = !profileDraftCurrent || (!value('headline') && !value('about'));
+  const ready = !review.disabled && review.checked;
+  el('copy-headline').disabled = !ready || !value('headline');
+  el('copy-about').disabled = !ready || !value('about');
+}
+
+async function copy(id, statusId, label) {
+  try {
+    await navigator.clipboard.writeText(value(id));
+    status(statusId, label + ' copied.');
+  } catch {
+    el(id).focus();
+    el(id).select();
+    status(statusId, 'Text selected. Use your device’s copy command.');
+  }
+}
+
+async function post(url, payload) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {'X-RoleTrail': 'local', 'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(typeof result.detail === 'string' ? result.detail : 'Check the entry.');
+  return result;
+}
+
+async function act(statusId, action) {
+  try { await action(); }
+  catch (error) { status(statusId, error.message); }
+}
+
+async function load() {
+  const response = await fetch('/api/outreach');
+  if (!response.ok) throw Error('Could not load outreach.');
+  const result = await response.json();
+  templates = result.templates;
+  if (!el('channel').options.length) {
+    Object.keys(templates).forEach(channel => el('channel').append(new Option(channel, channel)));
+    el('build').disabled = false;
+  }
+  el('rows').replaceChildren();
+  if (!result.rows.length) el('rows').textContent = 'No outreach logged yet.';
+  for (const row of result.rows) {
+    const item = node('div', '');
+    item.className = 'row';
+    item.append(node('strong', row.company + ' · ' + row.role),
+      node('div', [row.channel, row.state, row.due && 'Follow up ' + row.due].filter(Boolean).join(' · ')));
+    if (stages[row.state]) {
+      const controls = node('div', '');
+      controls.className = 'actions';
+      const stage = node('select', '');
+      stage.setAttribute('aria-label', 'Stage for ' + row.company + ' ' + row.role);
+      stages[row.state].forEach(state => stage.append(new Option(state, state)));
+      const due = node('input', '');
+      due.type = 'date';
+      due.setAttribute('aria-label', 'Follow-up date for ' + row.company + ' ' + row.role);
+      due.value = row.due || '';
+      const save = node('button', 'Update');
+      save.onclick = () => act('tracker-status', async () => {
+        await post('/api/outreach/' + row.id, {state: stage.value, due: due.value || null});
+        await load();
+        status('tracker-status', 'Outreach updated.');
+      });
+      controls.append(stage, due, save);
+      item.append(controls);
+    }
+    el('rows').append(item);
+  }
+}
+
+el('message-form').onsubmit = event => {
+  event.preventDefault();
+  act('message-status', () => {
+    messageDraft = composeMessage();
+    el('draft').value = messageDraft.draft;
+    el('message-reviewed').checked = false;
+    messageReview();
+    status('message-status', 'Draft ready to review.');
+  });
+};
+el('message-form').oninput = () => {
+  if (messageDraft) status('message-status', 'Build a new draft to use the updated details.');
+  messageDraft = null;
+  el('message-reviewed').checked = false;
+  messageReview();
+};
+el('draft').oninput = () => {
+  // A draft edited in the text area can be reviewed and copied again.
+  el('message-reviewed').checked = false;
+  messageReview();
+};
+el('message-reviewed').onchange = messageReview;
+el('copy-message').onclick = () => copy('draft', 'message-status', 'Message');
+el('record').onclick = () => act('message-status', async () => {
+  const job = el('jobid');
+  if (!job.checkValidity()) {
+    job.reportValidity();
+    return;
+  }
+  const {company, role, channel} = messageDraft;
+  el('record').disabled = true;
+  try {
+    await post('/api/outreach', {job_id: job.value ? Number(job.value) : null, company, role, channel});
+    status('message-status', 'Reviewed draft logged.');
+    await load();
+  } finally { messageReview(); }
+});
+
+el('profile-form').onsubmit = event => {
+  event.preventDefault();
+  act('profile-status', () => {
+    const {headline, about} = composeProfile();
+    el('headline').value = headline;
+    el('about').value = about;
+    profileDraftCurrent = true;
+    el('profile-reviewed').checked = false;
+    profileReview();
+    status('profile-status', 'Headline and About drafts ready to review.');
+  });
+};
+el('profile-form').oninput = () => {
+  if (profileDraftCurrent) {
+    status('profile-status', 'Build new drafts to use the updated details.');
+  }
+  profileDraftCurrent = false;
+  el('profile-reviewed').checked = false;
+  profileReview();
+};
+for (const id of ['headline', 'about']) {
+  el(id).oninput = () => {
+    el('profile-reviewed').checked = false;
+    profileReview();
+  };
+}
+el('profile-reviewed').onchange = profileReview;
+el('copy-headline').onclick = () => copy('headline', 'profile-status', 'Headline');
+el('copy-about').onclick = () => copy('about', 'profile-status', 'About');
+act('tracker-status', load);
+</script>
+</body>
+</html>

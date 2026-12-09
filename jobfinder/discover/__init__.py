@@ -13,19 +13,20 @@ permitted in that host's robots.txt:
               anthropic-ai and Claude-Web
   AMD         robots.txt Allow: / with crawl-delay 5, which is honoured
   Careerjet   a sanctioned affiliate API
+  Himalayas   public keyless search API for opt-in India and worldwide discovery
 
 REFUSED_SOURCES below records what is deliberately NOT here and why, so each
 gap stays an explicit decision rather than something that looks unfinished.
 """
 from __future__ import annotations
 
-from . import (adzuna, ats_boards, board_registry, careerjet, goldman,
+from . import (adzuna, ats_boards, board_registry, careerjet, goldman, himalayas,
                internal_boards, manual, oracle_hcm, rss, unstop, workday)
 from .base import JobPosting, dedupe, fetch, html_to_text
 
 __all__ = ["JobPosting", "dedupe", "fetch", "html_to_text", "manual",
            "adzuna", "ats_boards", "rss", "workday", "oracle_hcm",
-           "internal_boards", "careerjet", "unstop", "goldman",
+           "internal_boards", "careerjet", "unstop", "goldman", "himalayas",
            "board_registry", "run_sources", "REFUSED_SOURCES"]
 
 
@@ -49,9 +50,9 @@ REFUSED_SOURCES = {
         "403 'Missing csrf token.' A CSRF gate is a real access control, not "
         "an inconvenience.",
     "remote_first_boards":
-        "RemoteOK, Remotive, Himalayas, Arbeitnow, Jobicy, WeWorkRemotely. "
+        "RemoteOK, Remotive, Arbeitnow, Jobicy, We Work Remotely. "
         "Measured India coverage is effectively zero (RemoteOK 1 of 99, "
-        "Remotive 18 jobs total with filters ignored, Himalayas 0 of 20, "
+        "Remotive 18 jobs total with filters ignored, "
         "Arbeitnow 0 of 286, Jobicy absent from all 55 geo slugs) and "
         "Jobspresso's feed has been dead since Oct 2020. Integration effort "
         "with no return.",
@@ -193,6 +194,11 @@ def run_sources(profile, config_module,
     for query in queries:
         tasks.append((f"unstop:{query}", lambda q=query: unstop.search(q)))
 
+    # The earlier 0-of-20 Himalayas sample was from the general feed. The
+    # public filtered API deliberately targets country=IN including worldwide.
+    if getattr(config_module, "HIMALAYAS_ENABLED", False):
+        tasks.append(("himalayas", himalayas.search))
+
     if config_module.RSS_FEEDS:
         for url in config_module.RSS_FEEDS:
             tasks.append((f"rss {url}", lambda u=url: rss.fetch_feed(u)))
@@ -211,6 +217,9 @@ def run_sources(profile, config_module,
                     found = future.result()
                     postings += found
                     notes.append(f"{label}: {len(found)} posting(s)")
+                except himalayas.SearchError as exc:
+                    postings += exc.postings
+                    notes.append(f"{label} failed: {exc}; preserved {len(exc.postings)} posting(s)")
                 except Exception as exc:  # noqa: BLE001 - surfaced as a note
                     notes.append(f"{label} failed: {exc}")
 
