@@ -20,6 +20,8 @@ def test_overview_links_and_role_sections_are_available_without_profile_request(
     page = overview_html
     navigation = page.split('<nav id="site-nav"')[1].split("</nav>")[0]
     assert 'href="/profile"' in navigation
+    assert 'href="/jobs"' in navigation
+    assert 'href="/jobs?view=all"' in navigation
     assert 'id="roles"' in page
     assert 'id="imported-openings"' in page
     assert 'data-filter="checked"' not in page
@@ -103,6 +105,11 @@ async function verify() {
   await find(() => !selector('#scan-button').disabled, 'dashboard initialization');
   checkMobileWidth();
   check('search preferences in navigation', selector('#site-nav [href="/profile"]'));
+  for (const url of ['/jobs', '/jobs?view=all']) {
+    check(`visible shortcut to ${url}`, selector(`.mobile-discovery [href="${url}"]`).getBoundingClientRect().height > 0);
+  }
+  check('personalized jobs in the brief', selector('.brief-actions [href="/jobs"]'));
+  check('all jobs in the priority section', selector('#roles [href="/jobs?view=all"]'));
   check('no private settings in dashboard', !document.body.innerText.includes('Fictional private name'));
   const title = content('#brief-title');
   if (scenario === 'new') {
@@ -130,6 +137,11 @@ async function verify() {
     selector('#eligible-metric').click();
     check('eligible metric applies its filter', selector('[data-filter="apply"]').getAttribute('aria-pressed') === 'true');
     check('filter only affects discovered roles', !content('#role-list').includes('Systems Engineer') && content('#import-list').includes('Imported Platform Engineer'));
+    const search = selector('#role-search');
+    search.value = 'Missing & not found';
+    search.dispatchEvent(new Event('input'));
+    check('search fallback opens the matching catalog query',
+      selector('.empty-roles a').getAttribute('href') === '/jobs?view=all&q=missing%20%26%20not%20found');
   } else {
     check('missing profile fallback', title === 'Run your first source scan' && !selector('#brief-action').hidden);
     check('optional profile does not block dashboard', selector('#dashboard-error').hidden);

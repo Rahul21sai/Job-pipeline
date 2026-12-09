@@ -12,10 +12,11 @@ import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from itertools import islice
 from pathlib import Path
 
 from . import config
-from .discover.base import employer_identity, from_employer, posting_url_alias
+from .discover.base import dedupe, employer_identity, from_employer, posting_url_alias
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -43,6 +44,33 @@ CREATE TABLE IF NOT EXISTS jobs (
     eligibility        TEXT,
     eligibility_reasons TEXT,
     assessed_at        TEXT
+);
+
+CREATE TABLE IF NOT EXISTS market_catalog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fingerprint TEXT UNIQUE NOT NULL,
+    source TEXT NOT NULL,
+    company TEXT NOT NULL,
+    title TEXT NOT NULL,
+    location TEXT,
+    url TEXT,
+    description TEXT,
+    description_is_summary INTEGER NOT NULL DEFAULT 0,
+    posted_at TEXT,
+    first_published TEXT,
+    source_expires_at INTEGER,
+    req_id TEXT,
+    employment_type TEXT,
+    workplace_type TEXT,
+    annual_base_min REAL,
+    annual_base_currency TEXT,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS catalog_bookmarks (
+    catalog_id TEXT PRIMARY KEY,
+    saved_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS applications (
@@ -202,6 +230,35 @@ def session(db_path: str | Path | None = None):
         conn.commit()
     finally:
         conn.close()
+
+
+def save_market_catalog(conn, postings, *, personal_fingerprints) -> None:
+    """Retain board results for browsing using only information from the scan."""
+    stamp = now()
+    conn.executemany(
+        """INSERT INTO market_catalog (
+            fingerprint, source, company, title, location, url, description,
+            description_is_summary, posted_at, first_published, source_expires_at,
+            req_id, employment_type, workplace_type, annual_base_min,
+            annual_base_currency, first_seen, last_seen
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(fingerprint) DO UPDATE SET
+            source = excluded.source, company = excluded.company,
+            title = excluded.title, location = excluded.location, url = excluded.url,
+            description = excluded.description,
+            description_is_summary = excluded.description_is_summary,
+            posted_at = excluded.posted_at, first_published = excluded.first_published,
+            source_expires_at = excluded.source_expires_at, req_id = excluded.req_id,
+            employment_type = excluded.employment_type, workplace_type = excluded.workplace_type,
+            annual_base_min = excluded.annual_base_min,
+            annual_base_currency = excluded.annual_base_currency,
+            last_seen = excluded.last_seen""",
+        ((p.fingerprint, p.source, p.company, p.title, p.location, p.url,
+          "" if p.fingerprint in personal_fingerprints else p.description,
+          p.description_is_summary, p.posted_at, p.first_published, p.source_expires_at,
+          p.req_id, p.employment_type, p.workplace_type, p.annual_base_min,
+          p.annual_base_currency, stamp, stamp) for p in dedupe(postings)),
+    )
 
 
 # ── Jobs ─────────────────────────────────────────────────────────────────────
@@ -403,13 +460,17 @@ def refresh_reasons(conn, job_id: int, reasons: list[str]) -> None:
                  (json.dumps(list(reasons or [])), job_id))
 
 
-def list_by_eligibility(conn, bucket: str, limit: int = 50) -> list:
-    return conn.execute(
+def list_by_eligibility(conn, bucket: str, limit: int = 50, *, title_filter=None) -> list:
+    rows = conn.execute(
         f"""SELECT * FROM jobs WHERE eligibility = ? AND {active_job_sql()}
            AND {verified_eligibility_sql()}
            ORDER BY fit_score DESC NULLS LAST, last_seen DESC LIMIT ?""",
-        (bucket, limit),
-    ).fetchall()
+        (bucket, limit if title_filter is None else -1),
+    )
+    if title_filter is None:
+        return rows.fetchall()
+    matches = (row for row in rows if title_filter(row["title"]))
+    return list(islice(matches, limit if limit >= 0 else None))
 
 
 def newly_eligible(conn, since: str) -> list:

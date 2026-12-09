@@ -4,6 +4,12 @@
 
 A private dashboard for finding software engineering and AI jobs, deciding which ones deserve time and tracking what happens after applying. It separates employer openings from research leads and flags unknown experience, location and pay. QA, SDET and testing roles are excluded from recommendations.
 
+## Browse jobs
+
+[See the product map and backend architecture](docs/job-catalog.md). After starting the app, open [For you](http://127.0.0.1:8765/jobs) for software, backend, AI and agentic engineering matches, or [All jobs](http://127.0.0.1:8765/jobs?view=all) for the complete locally collected inventory across disciplines. Search, filter, inspect source links and save a role without changing application status. A previous search profile stays in effect until you update it.
+
+Use [Import from Jobs in BLR](http://127.0.0.1:8765/jobs/import) for a saved public results page or copied job detail. Review the preview before importing. A board listing still needs an employer check. Automatic scans are bounded by the configured sources and their upstream filters.
+
 ## Choose an installation
 
 Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/wp2-roletrail) and let them set up their own data. A running instance has a single owner and no login. Keep personal archives, profiles, credentials, exports and generated résumés private.

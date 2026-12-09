@@ -62,7 +62,10 @@ def test_ranked_records_respect_source_dates_location_and_qa(profile):
         previous_day = save_job(conn, "old", first=YESTERDAY_IST)
         stale = save_job(conn, "stale", first="2026-11-12", last="2026-11-19")
         syndicated = save_job(conn, "rss", source="rss:acme", posted_at="2026-12-09")
-        save_job(conn, "sdet", title="Software Engineer I, SDET", first_published="2026-12-09")
+        qa = save_job(conn, "sdet", title="Software Engineer I, SDET", first_published="2026-12-09")
+        outside = save_job(conn, "civil", title="Civil Engineer I", first_published="2026-12-09")
+        for job_id in (qa, outside):
+            store.set_eligibility(conn, job_id, "eligible", ["No minimum experience"])
         save_job(conn, "country", location="Remote - United States")
         submitted = save_job(conn, "submitted")
         store.record_application(
@@ -73,6 +76,7 @@ def test_ranked_records_respect_source_dates_location_and_qa(profile):
 
     ids = [job["id"] for job in payload["priorities"]]
     assert ids[:2] == [employer_date, local_only]
+    assert qa not in ids and outside not in ids
     assert previous_day not in ids
     assert submitted not in ids
     assert sum(job["recommendation"] == "apply" for job in payload["priorities"]) == 12

@@ -43,7 +43,7 @@ from jobfinder import (compiler, config, eligibility, guards, market,  # noqa: E
 from jobfinder.discover import base as discover_base  # noqa: E402
 from jobfinder.discover.details import DetailFetcher, saved_description  # noqa: E402
 from jobfinder.discover import manual, run_sources  # noqa: E402
-from jobfinder.profile import load_profile  # noqa: E402
+from jobfinder.profile import load_profile, search_preferences_path, search_settings  # noqa: E402
 
 
 # ── the eligibility gate ─────────────────────────────────────────────────────
@@ -436,7 +436,8 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
         for note in notes:
             print(f"  {note}")
 
-    postings = [p for p in postings if p.title and p.company]
+    catalog_postings = [p for p in postings if p.title and p.company]
+    postings = [p for p in catalog_postings if not p.catalog_only]
     for posting in postings:
         posting.fit_score, posting.fit_reasons = scoring.fit_score(
             posting, profile)
@@ -452,10 +453,12 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
     gate_inputs = {}
     job_ids = {}
     gate_postings = []
+    personal_fingerprints = set()
     with store.session() as conn:
         conn.execute("BEGIN IMMEDIATE")
         for posting in deduped:
             saved, prior = store.save_discovered_job(conn, posting)
+            personal_fingerprints.add(saved["fingerprint"])
             new_count += int(prior is None)
             job_ids[id(posting)] = saved["id"]
             if posting.source != saved["source"]:
@@ -467,6 +470,8 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
                                location=saved["location"] or "", url=saved["url"] or "")
             gate_postings.append(evidence)
             gate_inputs[id(evidence)] = saved, prior
+        store.save_market_catalog(conn, catalog_postings,
+                                  personal_fingerprints=personal_fingerprints)
     if verbose:
         print(f"  {new_count} new, {len(deduped) - new_count} already known")
 
@@ -661,7 +666,7 @@ def cmd_find(args) -> int:
         print("  next: python jf.py eligible     (or `jf digest`)\n")
 
     shown = [p for p in deduped if (p.fit_score or 0) >= args.min_score
-             and not eligibility.is_qa_title(p.title)]
+             and eligibility.matches_target_title(p.title, profile)]
     shown = shown[: args.limit]
     if not shown:
         print(f"  nothing scored at or above {args.min_score}\n")
@@ -690,8 +695,14 @@ def cmd_find(args) -> int:
 
 # ── eligible / digest / referrals / respond ──────────────────────────────────
 def _bucket_rows(conn, bucket: str, limit: int):
-    return [dict(r) for r in store.list_by_eligibility(conn, bucket, limit)
-            if bucket == "rejected" or not eligibility.is_qa_title(r["title"])]
+    if bucket == "rejected":
+        return [dict(row) for row in store.list_by_eligibility(conn, bucket, limit)]
+    preferences, _ = search_settings(search_preferences_path())
+    rows = store.list_by_eligibility(
+        conn, bucket, limit,
+        title_filter=lambda title: eligibility.matches_target_title(title, preferences),
+    )
+    return [dict(row) for row in rows]
 
 
 def cmd_eligible(args) -> int:
@@ -880,8 +891,7 @@ def cmd_daily(args) -> int:
     try:
         with store.session() as conn:
             eligible = [dict(row) for row in store.newly_eligible(conn, since)]
-            eyeball = [dict(row) for row in store.list_by_eligibility(
-                conn, "needs_eyeball", EYEBALL_LIMIT)]
+            eyeball = _bucket_rows(conn, "needs_eyeball", EYEBALL_LIMIT)
         # Read *after* the rows, so nothing assessed by this run's own gate is
         # excluded from this morning's brief and then never shown again.
         cursor = store.now()

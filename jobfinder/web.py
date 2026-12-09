@@ -23,15 +23,19 @@ from . import (compiler, config, eligibility, llm, market, notify, referrals,
                store, tailor, workbench)
 from .advisor import router as advisor_router
 from .advisor_review import ZONE, freshness, inactive
+from .blr_import import router as blr_import_router
+from .catalog import router as catalog_router
 from .discover import details
 from .leads import router as leads_router
 from .market_web import router as market_router
 from .onboarding import build_profile_router
-from .profile import load_profile
+from .profile import load_profile, search_preferences_path, search_settings
 from .tracker_web import router as tracker_router
 
 app = FastAPI(title="RoleTrail")
 app.include_router(advisor_router)
+app.include_router(blr_import_router)
+app.include_router(catalog_router)
 app.include_router(leads_router)
 app.include_router(market_router)
 app.include_router(build_profile_router())
@@ -145,9 +149,14 @@ def api_gate(limit: int = 60):
     single statement about the morning, and assembling it from three in-flight
     responses would make it flicker between wrong answers.
     """
+    preferences, _ = search_settings(search_preferences_path())
+
+    def matches_title(title):
+        return eligibility.matches_target_title(title, preferences)
+
     def rows(bucket):
         out = []
-        for row in store.list_by_eligibility(conn, bucket, limit):
+        for row in store.list_by_eligibility(conn, bucket, limit, title_filter=matches_title):
             try:
                 why = json.loads(row["eligibility_reasons"] or "[]")
             except (json.JSONDecodeError, TypeError):
@@ -172,13 +181,17 @@ def api_gate(limit: int = 60):
         return out
 
     with store.session() as conn:
-        counts = {
-            b: conn.execute(
-                "SELECT COUNT(*) FROM jobs WHERE eligibility = ? AND " + store.active_job_sql()
-                + " AND " + store.verified_eligibility_sql(),
-                (b,),
-            ).fetchone()[0] for b in eligibility.BUCKETS
-        }
+        counts = dict.fromkeys(eligibility.BUCKETS, 0)
+        for bucket, title, count in conn.execute(
+            f"""SELECT eligibility,
+                       CASE WHEN eligibility <> 'rejected' THEN title END AS role_title,
+                       COUNT(*) FROM jobs
+                WHERE eligibility IN ('eligible', 'needs_eyeball', 'rejected')
+                AND {store.active_job_sql()} AND {store.verified_eligibility_sql()}
+                GROUP BY eligibility, role_title"""
+        ):
+            if bucket == "rejected" or matches_title(title):
+                counts[bucket] += count
         counts["ungated"] = conn.execute(
             "SELECT COUNT(*) FROM jobs WHERE " + _BUCKET_SQL["ungated"] + " AND "
             + store.active_job_sql()

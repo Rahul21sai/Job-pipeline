@@ -174,7 +174,7 @@ def run_sources(profile, config_module,
         tasks.append((f"amd:{query}",
                       lambda q=query: internal_boards.amd(q)))
     # Atlassian takes no query - one call returns every open job.
-    tasks.append(("atlassian", internal_boards.atlassian))
+    tasks.append(("atlassian", lambda: internal_boards.atlassian(True)))
 
     # Careerjet is the widest free India net found (5,721 SDE Bengaluru hits),
     # but it needs a free affiliate key.

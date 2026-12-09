@@ -44,6 +44,23 @@ def test_title_level(title, level):
     assert title_level(title) == level
 
 
+def test_saved_search_keeps_explicit_targets_without_promoting_qa(tmp_path, monkeypatch):
+    from jobfinder.profile import load_profile
+
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    path = tmp_path / "my-search.json"
+    saved = '{"target_titles": ["Data Scientist", "QA Analyst"]}'
+    path.write_text(saved, encoding="utf-8")
+    profile = load_profile(str(tmp_path / "missing.tex"), preferences_path=path)
+    assert profile.target_titles == ["Data Scientist", "QA Analyst"]
+    assert path.read_text(encoding="utf-8") == saved
+    for title, expected in [
+        ("Junior Data Scientist", "eligible"), ("QA Analyst", "rejected"),
+        ("Software Engineer", "rejected"),
+    ]:
+        assert assess(Job(title, "0-2 years"), profile, CFG, today=TODAY).bucket == expected
+
+
 # ---- Step 1: YOE extraction -------------------------------------------------
 @pytest.mark.parametrize("block,years,degree_sub", [
     ("3+ years of experience", 3.0, False),
@@ -509,10 +526,19 @@ class TestTheGateAssumesNothingInYourFavour:
         assert any("not an engineering title" in r for r in got.reasons)
 
     @pytest.mark.parametrize("title", [
-        "Data Scientist", "AI Researcher", "Backend Developer", "SDE-1",
+        "Machine Learning Scientist", "AI Researcher", "Backend Developer", "SDE-1",
+        "Back-End Engineer I", "SWEII", "LLM Research Engineer", "AI Agent Engineer",
+        "Software Engineer - Backend", "AI/ML Scientist", "Agentic AI Developer",
     ])
     def test_engineering_family_titles_still_pass(self, title):
         assert self._verdict(title).bucket == "eligible"
+
+    @pytest.mark.parametrize("title", [
+        "Data Scientist", "Civil Engineer II", "Android Developer", "QA Automation Engineer",
+        "Software Development Engineer in Test", "Customer Success Specialist",
+    ])
+    def test_outside_role_directions_never_pass(self, title):
+        assert self._verdict(title).bucket == "rejected"
 
     # -- 3. No location is an unknown, not a pass ---------------------------
     def test_a_missing_location_goes_to_a_human(self):

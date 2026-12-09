@@ -122,10 +122,7 @@ def inactive(row, now):
 
 
 def role_alignment(job, profile):
-    if eligibility.is_qa_title(job.title):
-        return False
-    title = scoring._normalise(job.title)
-    return any(scoring._contains_phrase(title, target) for target in profile.target_titles)
+    return eligibility.matches_target_title(job.title, profile)
 
 
 def _terms(items):

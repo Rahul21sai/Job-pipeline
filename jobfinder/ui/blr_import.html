@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Import Jobs in BLR listings | RoleTrail</title>
+  <style>
+    :root { color-scheme: light; background: #f4f6f2; color: #16271d; font: 1rem/1.55 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    main { max-width: 48rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    a { color: #185136; text-underline-offset: .2em; }
+    h1 { line-height: 1.15; letter-spacing: -.035em; }
+    h2 { font-size: 1.2rem; }
+    section, fieldset { margin: 1.5rem 0; padding: 1rem 1.25rem; background: white; border: 1px solid #cbd6ce; border-radius: .65rem; }
+    legend, label { font-weight: 650; }
+    label { display: block; margin-top: .75rem; }
+    input, textarea { width: 100%; margin: .25rem 0 .5rem; color: inherit; font: inherit; }
+    input[type=url], textarea { padding: .55rem; border: 1px solid #7b8c80; border-radius: .25rem; }
+    button { padding: .55rem .9rem; border: 1px solid transparent; border-radius: .3rem; font: inherit; font-weight: 650; color: #fff; background: #185136; cursor: pointer; }
+    :focus-visible { outline: 3px solid #237858; outline-offset: 3px; }
+    ul { padding-left: 1.2rem; }
+    li + li { margin-top: .65rem; }
+    [role=alert], [role=status] { border-left: 4px solid; padding-left: 1rem; }
+    [role=alert] { color: #9d2525; }
+  </style>
+</head>
+<body><main>
+  <a href="/jobs">← Job catalog</a>
+  <h1>Import Jobs in BLR listings</h1>
+  <p>Review listings from a saved public page before adding them to the catalog. RoleTrail reads what you provide locally.</p>
+  {{RESULT}}
+  <form method="post" action="/jobs/import/preview" enctype="multipart/form-data">
+    <fieldset>
+      <legend>Saved HTML</legend>
+      <label for="html">Choose a saved public results or detail page</label>
+      <input id="html" name="html" type="file" accept=".htm,.html,text/html" aria-describedby="html-help">
+      <p id="html-help">Save the page as HTML in your browser. The upload and form together can be up to 2 MiB.</p>
+    </fieldset>
+    <fieldset>
+      <legend>One detail page</legend>
+      <label for="url">Jobs in BLR job address</label>
+      <input id="url" name="url" type="url" placeholder="https://jobsinblr.in/job/123/example-role" maxlength="512">
+      <label for="text">Visible page text</label>
+      <textarea id="text" name="text" rows="7" aria-describedby="detail-help"></textarea>
+      <p id="detail-help">For one detail page, provide its address with either visible text or a saved HTML file.</p>
+    </fieldset>
+    <button>Preview listings</button>
+  </form>
+</main></body>
+</html>

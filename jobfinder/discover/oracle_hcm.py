@@ -236,6 +236,7 @@ def jobs(host: str, site_number: str, company: str, keyword: str = "",
             company=company,
             title=_text(req.get("Title")).strip(),
             location=_location(req),
+            workplace_type=_text(req.get("WorkplaceType")).strip(),
             url=(JOB_URL.format(host=host, site=site_number, req=req_id)
                  if req_id else ""),
             description=_description(req),

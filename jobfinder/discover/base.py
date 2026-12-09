@@ -59,6 +59,8 @@ class JobPosting:
     board_posting_id: str = ""
     source_expires_at: int | None = None
     description_is_summary: bool = False
+    employment_type: str = ""
+    catalog_only: bool = False
 
     @property
     def legacy_fingerprint(self) -> str:

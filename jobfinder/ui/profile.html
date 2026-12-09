@@ -3,24 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f6f7f2">
+  <meta name="theme-color" content="#edf2ec">
   <title>Search preferences · RoleTrail</title>
   <style>
-    :root { color: #182b21; background: #f6f7f2; font: 16px/1.5 system-ui, sans-serif; color-scheme: light; }
+    :root { color: #182b21; background: #edf2ec; font: 16px/1.5 system-ui, sans-serif; color-scheme: light; }
     * { box-sizing: border-box; }
-    body { margin: 0; }
+    body { min-height: 100vh; margin: 0; background: linear-gradient(150deg, #e1ebec 0, #edf2ec 395px); }
     header { border-bottom: 1px solid #dce4d9; background: #fcfdf9; }
     header nav, main { max-width: 940px; margin: 0 auto; padding: 0 24px; }
     header nav { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .brand { text-decoration: none; font-size: 1.25rem; font-weight: 750; letter-spacing: -.04em; }
     .brand span { color: #367151; }
+    .nav-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 16px; font-size: .88rem; font-weight: 650; }
     a { color: #285a40; text-underline-offset: 3px; }
     main { padding-top: 44px; padding-bottom: 56px; }
-    h1 { margin: 0 0 6px; font-size: clamp(2rem, 5vw, 3.05rem); line-height: 1.1; letter-spacing: -.055em; }
-    h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.02em; }
+    h1 { margin: 0 0 6px; color: #1d392e; font: 400 clamp(2rem, 5vw, 3.25rem)/1.1 Georgia, serif; letter-spacing: -.055em; }
+    h2 { margin: 0; color: #1d392e; font: 400 1.35rem/1.2 Georgia, serif; letter-spacing: -.02em; }
     p { color: #485b4e; margin: 0; }
     .intro { margin-bottom: 25px; }
-    .card { background: #fcfdf9; border: 1px solid #dce4d9; border-radius: 16px; }
+    .card { background: #fcfdf9; border: 1px solid #dce4d9; border-radius: 18px; }
     fieldset { min-inline-size: 0; border: 0; padding: 24px; margin: 0; }
     fieldset:disabled { opacity: .75; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
@@ -32,7 +33,7 @@
     input { min-width: 150px; max-width: 100%; }
     :focus-visible { outline: 2px solid #367151; outline-offset: 3px; }
     .actions { display: flex; align-items: center; gap: 16px; margin-top: 25px; }
-    button { font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; padding: 9px 14px; border: 1px solid #254f38; border-radius: 8px; background: #254f38; color: white; white-space: nowrap; }
+    button { font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; padding: 9px 14px; border: 1px solid #254f38; border-radius: 999px; background: #254f38; color: white; white-space: nowrap; }
     button:disabled { opacity: .7; cursor: default; }
     .recheck { margin-top: 17px; padding: 19px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .recheck button { color: #254f38; background: #f2f7ef; border-color: #9eb3a3; }
@@ -52,7 +53,11 @@
   <header>
     <nav aria-label="Workspace">
       <a class="brand" href="/">Role<span>Trail</span></a>
-      <a href="/">Back to overview</a>
+      <div class="nav-links">
+        <a href="/">Overview</a>
+        <a href="/jobs">For you</a>
+        <a href="/jobs?view=all">All jobs</a>
+      </div>
     </nav>
   </header>
   <main>

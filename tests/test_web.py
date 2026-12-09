@@ -95,7 +95,41 @@ def wait_for(client, name):
     raise AssertionError(f"{name} task never finished")
 
 
+def test_gate_filters_saved_verdicts_before_limit(client, monkeypatch):
+    monkeypatch.setattr(config, "ROOT", client["tmp"])
+    preferences = client["tmp"] / "private" / "search-profile.json"
+    preferences.parent.mkdir()
+    preferences.write_text('{"target_titles": ["Data Analyst"]}', encoding="utf-8")
+    jobs = [
+        ("Software Engineer in Test", "eligible", 100),
+        ("Software Engineer", "eligible", 95),
+        ("Civil Engineer", "needs_eyeball", 90),
+        ("Data Analyst II", "eligible", 85),
+        ("Data Analyst I", "eligible", 80),
+        ("Junior Data Analyst", "needs_eyeball", 75),
+        ("QA Engineer", "rejected", 70),
+        ("Civil Engineer II", None, 65),
+    ]
+    for index, (title, bucket, score) in enumerate(jobs):
+        job_id = seed_job(title=title, fit_score=score, url=f"https://example.com/jobs/{index}")
+        if bucket is not None:
+            with store.session(config.DB_PATH) as conn:
+                store.set_eligibility(conn, job_id, bucket, ["No minimum experience"])
+
+    response = client["http"].get("/api/gate?limit=1")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["counts"] == {"eligible": 2, "needs_eyeball": 1, "rejected": 1, "ungated": 1}
+    assert [row["title"] for row in result["eligible"]] == ["Data Analyst II"]
+    assert [row["title"] for row in result["needs_eyeball"]] == ["Junior Data Analyst"]
+
+
 class TestPage:
+    def test_market_import_page_is_registered(self, client):
+        response = client["http"].get("/jobs/import")
+        assert response.status_code == 200
+        assert "/jobs/import/preview" in response.text
+
     def test_index_is_self_contained_html(self, client):
         response = client["http"].get("/")
         assert response.status_code == 200

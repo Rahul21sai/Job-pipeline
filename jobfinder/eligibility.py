@@ -555,6 +555,25 @@ def is_qa_title(title: str) -> bool:
     return bool(_QA_TITLE.search(tokens)) or (title or "").strip() == "SET"
 
 
+def _role_tokens(title: str) -> str:
+    tokens = _tokens(title)
+    tokens = re.sub(r"\b(sde|swe)([1-5]|i{1,3}|iv|v)\b", r"\1 \2", tokens)
+    tokens = re.sub(r"\bback end\b", "backend", tokens)
+    tokens = re.sub(r"\bfull stack\b", "fullstack", tokens)
+    tokens = re.sub(r"\bgen ai\b", "genai", tokens)
+    return tokens
+
+
+def matches_target_title(title: str, profile) -> bool:
+    """Recognize a configured role in the title, with a QA exclusion."""
+    if is_qa_title(title):
+        return False
+    words = _role_tokens(title)
+    return any(_has_token(words, needle)
+               for target in setting(profile, "target_titles", [])
+               if (needle := _role_tokens(target)))
+
+
 def title_level(title: str) -> float | None:
     """The requisition's level on the 1-5 scale, or None if unreadable.
 
@@ -562,7 +581,7 @@ def title_level(title: str) -> float | None:
     to `eligible` — an unreadable title is an unanswered question, and answering
     it favourably is how a tool starts recommending Principal roles.
     """
-    tokens = _tokens(_neutralise(_strip_durations(title)))
+    tokens = _role_tokens(_neutralise(_strip_durations(title)))
     if not tokens:
         return None
     for level, needles in _LEVEL_TOKENS:
@@ -864,20 +883,20 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
     # Matched against the NEUTRALISED title, or "staff" on the avoid list would
     # re-reject every "Member of Technical Staff".
     avoided = _avoided_term(title, profile)
+    title_tokens = _tokens(_neutralise(title))
+    targets = setting(profile, "target_titles", [])
     if avoided:
         rejections.append(f"title is on your avoid list: {avoided}")
     elif setting(profile, "avoid_titles") is not None and is_qa_title(title):
         rejections.append("title describes a QA or testing role")
-
-    custom_search = setting(profile, "custom_search", False)
-    title_tokens = _tokens(_neutralise(title))
-    if custom_search and title_tokens and not any(
-            (needle := _tokens(_neutralise(target))) and _has_token(title_tokens, needle)
-            for target in setting(profile, "target_titles", [])):
-        rejections.append("title is outside your target roles")
+    elif targets and title_tokens and not matches_target_title(title, profile):
+        if level is not None and not any(_has_token(title_tokens, noun) for noun in _ROLE_NOUNS):
+            rejections.append(f"not an engineering title: {title}")
+        else:
+            rejections.append("title is outside your target roles")
     if level is None:
         unknowns.append("title level unreadable; needs a human read")
-    elif not custom_search and not any(_has_token(title_tokens, noun) for noun in _ROLE_NOUNS):
+    elif not targets and not any(_has_token(title_tokens, noun) for noun in _ROLE_NOUNS):
         # Readable level, but not an engineering role. See _ROLE_NOUNS.
         rejections.append(f"not an engineering title: {title}")
     elif gap > max_gap:

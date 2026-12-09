@@ -272,6 +272,20 @@ def test_atlassian_filters_to_india(monkeypatch):
     assert [j.location for j in out] == ["Bengaluru, India"]
 
 
+def test_atlassian_catalog_keeps_full_response_in_one_request(monkeypatch):
+    requested = []
+
+    def fetch(url, **options):
+        requested.append(url)
+        return json.dumps(ATLASSIAN)
+
+    monkeypatch.setattr(ib, "fetch", fetch)
+    listings = ib.atlassian(include_catalog=True)
+    assert requested == [ib.ATLASSIAN_URL]
+    assert [(j.location, j.catalog_only) for j in listings] == [
+        ("Bengaluru, India", False), ("Sydney, Australia", True)]
+
+
 def test_amd_unwraps_nested_data_key(monkeypatch):
     monkeypatch.setattr(ib, "fetch", lambda url, **kw: json.dumps(AMD))
     monkeypatch.setattr(ib.time, "sleep", lambda s: None)

@@ -126,6 +126,8 @@ def lever(token: str, company: str | None = None) -> list[JobPosting]:
             company=company or config.company_name(token),
             title=job.get("text", ""),
             location=categories.get("location", ""),
+            employment_type=categories.get("commitment") or "",
+            workplace_type=job.get("workplaceType") or "",
             url=job.get("hostedUrl", ""),
             description=_clean(job.get("descriptionPlain")
                                or job.get("description")),
@@ -148,6 +150,7 @@ def ashby(token: str, company: str | None = None) -> list[JobPosting]:
             company=company or config.company_name(token),
             title=job.get("title", ""),
             location=loc,
+            employment_type=job.get("employmentType") or "",
             workplace_type=workplace if workplace in ("Remote", "Hybrid", "OnSite") else "",
             annual_base_min=low, annual_base_currency=currency,
             url=job.get("jobUrl", ""),

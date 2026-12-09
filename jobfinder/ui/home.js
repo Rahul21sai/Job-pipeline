@@ -130,7 +130,7 @@ function paintBrief(data) {
     title = 'No roles in your shortlist';
     description = 'Browse the saved postings to review other openings.';
     label = 'Browse saved jobs';
-    url = '/workbench#jobs';
+    url = '/jobs?view=all';
   }
   setText('#brief-label', gettingStarted ? 'Getting started' : 'Today’s brief');
   setText('#brief-title', title);
@@ -286,7 +286,7 @@ function paintRoles() {
   const list = $('#role-list');
   if (!roles.length) {
     const scanned = snapshot.scans.latest;
-    const searchUrl = query ? `/workbench?q=${encodeURIComponent(query)}#jobs` : '/workbench#jobs';
+    const searchUrl = query ? `/jobs?view=all&q=${encodeURIComponent(query)}` : '/jobs?view=all';
     list.innerHTML = `<div class="empty-roles">
       <span class="metric-icon sage">${arrows('compass')}</span>
       <strong>${query ? 'No openings match this search' : !scanned && !options.length ? 'Your shortlist is empty' : activeFilter === 'apply'

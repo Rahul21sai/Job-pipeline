@@ -174,7 +174,7 @@ def _scan_health(conn, tables, now):
     }
 
 
-def _imported_research(conn, tables, today):
+def _imported_research(conn, tables, today, profile):
     leads = []
     lead_count = 0
     if "research_employers" in tables:
@@ -199,7 +199,7 @@ def _imported_research(conn, tables, today):
                JOIN research_signals s ON s.id=e.signal_id
                ORDER BY s.reviewed, e.last_observed DESC, e.signal_id DESC, e.role_key"""
         ):
-            if eligibility.is_qa_title(row["title"]):
+            if not eligibility.matches_target_title(row["title"], profile):
                 continue
             details = json.loads(row["evidence"])
             priority = re.match(r"\s*(?:P\s*)?([1-6])\b", details.get("review_priority", ""), re.I)
@@ -245,7 +245,7 @@ def build_brief(conn, profile, now):
     tables = private_pack.tables(conn)
     priorities, summary = _job_priorities(conn, profile, market.load_evidence(), now)
     followups, pipeline = _followups(conn, tables, today)
-    imported = _imported_research(conn, tables, today)
+    imported = _imported_research(conn, tables, today, profile)
     return {
         "date": today.isoformat(), "timezone": ZONE_NAME,
         "summary": {
@@ -293,6 +293,7 @@ def _review(job_id, response, comparison=None):
 def api_saved_jobs(response: Response, q: str = Query(default="", max_length=180)):
     response.headers["Cache-Control"] = "no-store"
     terms = f"%{q.strip()}%"
+    profile = load_profile()
     found = []
     with store.session() as conn:
         for row in conn.execute(
@@ -302,7 +303,8 @@ def api_saved_jobs(response: Response, q: str = Query(default="", max_length=180
                 ORDER BY fit_score DESC NULLS LAST, last_seen DESC, id DESC""",
             (terms, terms, terms),
         ):
-            if row["status"] in INACTIVE or eligibility.is_qa_title(row["title"]):
+            if (row["status"] in INACTIVE
+                    or not eligibility.matches_target_title(row["title"], profile)):
                 continue
             found.append({key: row[key] for key in ("id", "company", "title", "location")})
             if len(found) == SHORTLIST_SIZE:

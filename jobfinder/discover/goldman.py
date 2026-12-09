@@ -231,6 +231,7 @@ def jobs(host: str, site_number: str, company: str, keyword: str = "",
             # not normalisable by substring match, so canonicalising here would
             # lose information the scorer needs.
             location=_text(req.get("PrimaryLocation")).strip(),
+            workplace_type=_text(req.get("WorkplaceType")).strip(),
             url=ROLE_URL.format(req=req_id) if req_id else "",
             # Intentionally empty — see docstring #3. `description()` fetches
             # the real JD for the handful of rows worth one.

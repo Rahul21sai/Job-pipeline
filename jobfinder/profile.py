@@ -45,10 +45,17 @@ class Profile:
 
 
 DEFAULT_TARGET_TITLES = [
-    "Software Engineer", "Software Development Engineer", "SDE",
-    "Backend Engineer", "Full Stack Engineer", "Full-Stack Developer",
-    "AI Engineer", "Machine Learning Engineer", "ML Engineer",
-    "Platform Engineer", "Developer", "Applied Scientist",
+    "Software Engineer", "Software Development Engineer", "Software Developer",
+    "SDE", "SWE", "Member of Technical Staff",
+    "Backend Engineer", "Backend Developer", "Full Stack Engineer",
+    "Full Stack Developer",
+    "AI Engineer", "AI Developer", "AI Research Engineer", "AI Researcher",
+    "Machine Learning Engineer", "Machine Learning Scientist",
+    "Machine Learning Researcher", "ML Engineer", "ML Scientist", "MLOps Engineer",
+    "Deep Learning Engineer", "Agentic AI Engineer", "Agentic AI Developer",
+    "AI Agent Engineer", "AI Agent Developer",
+    "LLM Engineer", "LLM Developer", "LLM Research Engineer",
+    "Generative AI Engineer", "GenAI Engineer", "Applied Scientist",
 ]
 
 # Lives in config.py, which is the documented home for anything tunable, and is

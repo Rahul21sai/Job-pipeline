@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 
 from . import eligibility, market
+from .profile import search_preferences_path, search_settings
 
 API_ROOT = "https://api.telegram.org"
 
@@ -218,8 +219,11 @@ def format_digest(eligible: list, needs_eyeball: list, *, when: str,
     Hard-capped at `limit` characters while *always* stating the true totals,
     so a truncated digest still tells the truth about how much was found.
     """
-    eligible = [row for row in eligible or [] if not eligibility.is_qa_title(_text(row, "title"))]
-    eyeball = [row for row in needs_eyeball or [] if not eligibility.is_qa_title(_text(row, "title"))]
+    preferences, _ = search_settings(search_preferences_path())
+    eligible = [row for row in eligible or []
+                if eligibility.matches_target_title(_text(row, "title"), preferences)]
+    eyeball = [row for row in needs_eyeball or []
+               if eligibility.matches_target_title(_text(row, "title"), preferences)]
 
     # Plain language, matching the web UI: "eligible" and "to eyeball" are the
     # gate's internal bucket names, and this message is read on a phone at

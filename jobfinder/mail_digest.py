@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import config, eligibility, market, store
+from .profile import search_preferences_path, search_settings
 
 
 class MailError(Exception):
@@ -244,7 +245,9 @@ def _snapshot(conn, now, has_ledger):
         ORDER BY assessed_at DESC, fit_score DESC, id""",
         (floor, _stamp(now)),
     ).fetchall()
-    return floor, [dict(r) for r in rows if not eligibility.is_qa_title(r["title"])]
+    preferences, _ = search_settings(search_preferences_path())
+    return floor, [dict(row) for row in rows
+                   if eligibility.matches_target_title(row["title"], preferences)]
 
 
 def run(path, *, send=False, now=None, zone="Asia/Kolkata", deliver=_smtp, coverage=""):
