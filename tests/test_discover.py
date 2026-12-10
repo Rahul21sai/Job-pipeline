@@ -217,6 +217,20 @@ class TestRss:
         assert rss.parse("<not xml", "rss:test") == []
 
 
+@pytest.mark.parametrize("board", [ats_boards.greenhouse, ats_boards.lever, ats_boards.ashby])
+def test_board_error_payload_is_not_an_empty_board(board, monkeypatch):
+    monkeypatch.setattr(ats_boards, "_json", lambda _: {"error": "temporarily unavailable"})
+    with pytest.raises(ats_boards.BoardError):
+        board("acme")
+
+
+@pytest.mark.parametrize("response", ["<not xml", "<html>Temporarily unavailable</html>"])
+def test_fetch_feed_reports_invalid_response(response, monkeypatch):
+    monkeypatch.setattr(rss, "fetch", lambda _: response)
+    with pytest.raises(ValueError, match="Feed did not return"):
+        rss.fetch_feed("https://example.com/feed")
+
+
 class TestHtmlToText:
     def test_drops_script_style_and_nav(self):
         html = ("<html><head><style>p{color:red}</style>"

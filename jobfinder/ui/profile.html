@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Search preferences · RoleTrail</title>
+  <script>
+    try {
+      if (localStorage.getItem("roletrail-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch {}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #fafafa;
+      --surface: #fff;
+      --ink: #16181d;
+      --muted: #60646c;
+      --rule: #e6e7eb;
+      --control: #d4d7dd;
+      --accent: #06785e;
+      --primary: #101828;
+      --on-primary: #fff;
+      --soft: #f4f5f6;
+      --good-bg: #e8f6f0;
+      --good-text: #07644e;
+      --warn-bg: #fdf3df;
+      --warn-text: #785012;
+      --error-bg: #fdf0ee;
+      --error-text: #9b3024;
+      --radius: 8px;
+      --shadow: none;
+      font: 15px/1.5 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #15181e;
+      --surface: #1d2129;
+      --ink: #edf0f5;
+      --muted: #acb4c1;
+      --rule: #333946;
+      --control: #4b5263;
+      --accent: #82d9ba;
+      --primary: #e9efff;
+      --on-primary: #101828;
+      --soft: #262b35;
+      --good-bg: #153d33;
+      --good-text: #93e0c5;
+      --warn-bg: #392d18;
+      --warn-text: #f7cd79;
+      --error-bg: #442721;
+      --error-text: #ffb2a7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .workspace-header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+    .workspace-nav { min-height: 58px; max-width: 1120px; padding: 8px 24px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 25px; }
+    .workspace-nav .brand { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; color: var(--ink); font-size: 17px; font-weight: 750; letter-spacing: -.04em; text-decoration: none; }
+    .workspace-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 7px; background: var(--primary); color: var(--on-primary); }
+    .workspace-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+    .workspace-links { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+    .workspace-links a { display: block; padding: 6px 9px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .workspace-links a:hover, .workspace-links a[aria-current] { color: var(--ink); background: var(--soft); }
+    main { max-width: 1120px; margin: 0 auto; padding: 34px 24px 60px; }
+    h1 { margin: 0 0 6px; color: var(--ink); font: 700 clamp(27px, 5vw, 37px)/1.13 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.042em; }
+    h2 { margin: 0 0 6px; color: var(--ink); font: 680 17px/1.3 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
+    p { color: var(--muted); }
+    input, textarea, select, button { font: inherit; }
+    input:not([type="checkbox"]), textarea, select { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--control); border-radius: 6px; color: var(--ink); background: var(--surface); }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; }
+    button, .button.button-dark { min-height: 36px; padding: 7px 12px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
+    button:not(:disabled):hover, .button.button-dark:hover { opacity: .84; }
+    button:disabled { opacity: .6; cursor: default; }
+    .secondary-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 20px; font-size: 13px; font-weight: 600; }
+    @media (max-width: 600px) {
+      .workspace-nav { padding-inline: 15px; gap: 5px 12px; }
+      .workspace-links a { padding-inline: 6px; }
+      main { padding: 26px 15px 44px; }
+    }
+    main { max-width: 960px; }
+    p { margin: 0; }
+    .intro { margin-bottom: 22px; }
+    .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+    fieldset { min-inline-size: 0; border: 0; padding: 22px; margin: 0; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    label { display: block; font-weight: 650; }
+    label span { color: var(--muted); font-size: 12px; font-weight: 450; margin-left: 4px; }
+    .hint { font-size: 13px; margin: 4px 0 9px; }
+    textarea { display: block; width: 100%; min-height: 112px; }
+    .actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule); }
+    .recheck { margin-top: 14px; padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .recheck button { flex: none; color: var(--ink); background: var(--surface); border-color: var(--control); }
+    .recheck p { font-size: 13px; }
+    .notice { margin-bottom: 14px; border-radius: 6px; background: var(--good-bg); padding: 9px 12px; color: var(--good-text); }
+    .notice.alert { background: var(--error-bg); color: var(--error-text); }
+    @media (max-width: 600px) {
+      fieldset, .recheck { padding: 16px; }
+      .grid { grid-template-columns: 1fr; gap: 16px; }
+      .recheck { align-items: start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <!-- WORKSPACE -->
+  <main>
+    <h1>Search preferences</h1>
+    <p class="intro">Choose the titles and locations RoleTrail should look for on your next scan.</p>
+    $message
+    <form class="card" action="/profile" method="post">
+      <fieldset $disabled aria-label="Search preferences">
+        <div class="grid">
+          <div>
+            <label for="titles">Target roles</label>
+            <p id="titles-hint" class="hint">One job title per line. Include alternate titles you would consider.</p>
+            <textarea id="titles" name="target_titles" required maxlength="5000" aria-describedby="titles-hint">$target_titles</textarea>
+          </div>
+          <div>
+            <label for="locations">Locations</label>
+            <p id="locations-hint" class="hint">One place per line. <strong>Bengaluru</strong> and <strong>Remote</strong> include local roles and remote work explicitly open in India. In this combination India is a remote country. For nationwide roles use India and Remote without a city. Find worldwide listings in All jobs.</p>
+            <textarea id="locations" name="locations" required maxlength="5000" aria-describedby="locations-hint">$locations</textarea>
+          </div>
+          <div>
+            <label for="skills">Skills <span>optional</span></label>
+            <p id="skills-hint" class="hint">One skill per line. These supplement skills read from your master résumé.</p>
+            <textarea id="skills" name="skills" maxlength="5000" aria-describedby="skills-hint">$skills</textarea>
+          </div>
+          <div>
+            <label for="experience">Professional start date <span>optional</span></label>
+            <p id="experience-hint" class="hint">$date_note</p>
+            <input type="date" id="experience" name="years_experience_start" value="$years_experience_start" max="$today" $date_disabled aria-describedby="experience-hint">
+          </div>
+        </div>
+        <div class="actions"><button type="submit">Save preferences</button></div>
+      </fieldset>
+    </form>
+    <form class="card recheck" action="/profile/recheck" method="post">
+      <div>
+        <h2>Saved jobs</h2>
+        <p>Recheck saved jobs offline using your latest saved preferences.</p>
+      </div>
+      <button type="submit" $disabled>Recheck saved jobs</button>
+    </form>
+  </main>
+</body>
+</html>

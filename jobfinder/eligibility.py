@@ -48,7 +48,7 @@ from datetime import date, datetime
 # "Remote - United States" as restricted and bare "Remote" as unrestricted, and
 # two copies of that filler-word list would eventually disagree about the same
 # location string.
-from .market import market_area, work_location
+from .market import market_area, remote_from_bengaluru, work_location
 from .scoring import _remote_region
 
 BANDS = ("NEW_GRAD", "ZERO_TO_TWO", "TWO_TO_FOUR", "FOUR_PLUS", "SENIOR",
@@ -92,129 +92,114 @@ def _normalise(text: str) -> str:
 
 
 # ── Step 1: deterministic YOE extraction ─────────────────────────────────────
-# Checked FIRST, before any plain year pattern. "Bachelor's degree, OR 3+ years
-# of relevant work experience" contains the string "3+ years", so a naive
-# `(\d+)\+ years` regex reads it as a three-year requirement and rejects it.
-# The degree satisfies it. This is the exact wording on Visa REF088653W (posted
-# 24 Sep 2026), the best-matched live requisition found in research, so reading
-# it wrong loses the single best opening in the market.
-#
-# Two rules, and each exists because the previous pattern broke on real data.
-#
-# 1. The "or" must connect DIRECTLY to the number. Amazon's JDs list the degree
-#    and the experience as two separate, both-mandatory bullets:
-#
-#        - Bachelor's degree in computer science or equivalent
-#        - 5+ years of non-internship professional software development
-#
-#    _normalise collapses "\n- " into a space, erasing the bullet boundary, and
-#    the old `[^.]` gaps crossed it freely because bullet lists carry no
-#    periods. So "or equivalent" + "5+ years" read as "a degree satisfies the
-#    5-year alternative", and every Amazon SDE-II demanding 3-5 years landed at
-#    the top of the eligible list - five of the top eight rows. "or equivalent"
-#    now can never be the alternative, because a word sits between "or" and the
-#    digits.
-#
-# 2. No year count between the degree and the "or" (`[^.\d]`). Otherwise
-#    "Bachelor's degree - 5+ years of Java or 3 years of Kotlin" reads the
-#    second clause as a degree substitute.
-#
-# The Visa wording this was built for still matches, as do "OR at least 3
-# years" and "or 3-5 years".
+# Tie the degree directly to its experience alternative within one clause.
+# This keeps "degree or equivalent" separate from another years requirement.
 _DEGREE_OR_YEARS = re.compile(
     r"(?:bachelor|bachelors|bachelor's|master|masters|degree)"
     r"[^.\d]{0,40}?\bor\b[\s,:;–—-]*"
     r"(?:at\s+least\s+|a\s+minimum\s+of\s+|minimum\s+of\s+|min\.?\s+of\s+)?"
-    r"(\d+)\s*(?:\+|(?:-|–|to)\s*\d+)?\s*\+?\s*(?:years?|yrs?)\b",
+    r"(\d+(?:\.\d+)?)\s*(?:\+|(?:-|–|to)\s*\d+(?:\.\d+)?)?\s*\+?\s*(?:years?|yrs?)\b",
     re.IGNORECASE,
 )
 
-_PLUS_YEARS = re.compile(r"(\d+)\s*\+\s*(?:years?|yrs?)\b", re.IGNORECASE)
-_RANGE_YEARS = re.compile(
-    r"(\d+)\s*(?:to|-|–|—)\s*(\d+)\s*(?:years?|yrs?)\b", re.IGNORECASE)
-_MINIMUM_YEARS = re.compile(
-    r"minimum\s+(?:of\s+)?(\d+)\s*\+?\s*(?:years?|yrs?)?\b", re.IGNORECASE)
-# "at least N years" and its siblings. Added deliberately rather than left to
-# the classifier: it is probably the second-most-common phrasing after "N+
-# years", and the architecture principle is that Python answers whatever Python
-# can answer. Every requisition that matches here is one that does not spend a
-# token, and - more importantly - one whose verdict is reproducible.
-_AT_LEAST_YEARS = re.compile(
-    r"\b(?:at\s+least|no\s+fewer\s+than|not\s+less\s+than|"
-    r"(?:a\s+)?min(?:\.|imum)?\s+of)\s+(\d+)\s*\+?\s*(?:years?|yrs?)\b",
-    re.IGNORECASE)
-
-# A bare "2 years of experience", with no "+", no range and no "at least".
-# Checked LAST of the numeric patterns, so "3-5 years" still yields its lower
-# bound and "5+ years" still yields 5.
-#
-# Found when the live classifier was first switched on: Linq Global's JD says
-# "an AI Engineer with 2 years of hands-on experience in Generative AI" and it
-# still reached the model, because every pattern above needs a decoration this
-# phrasing does not have. It is probably the second-commonest wording after
-# "N+ years", and the principle is that Python answers whatever Python can -
-# a regex verdict is free and reproducible; a model verdict is neither.
-#
-# "of/in/with" or the word "experience" must follow, so a stray "2 years" in
-# "grew the team 2 years running" is not read as a requirement.
-_BARE_YEARS = re.compile(
-    r"\b(\d{1,2})\s*(?:years?|yrs?)\b"
-    r"(?:\s+(?:of|in|with)\b|\s+experience\b)",
-    re.IGNORECASE)
-
-# Phrases that state the requisition is open to someone with no professional
-# track record. Checked after the numeric patterns: an explicit number is
-# stronger evidence than a recruiting adjective.
+_YEARS = re.compile(
+    r"\b(?P<qualifier>(?:at\s+least|no\s+fewer\s+than|not\s+less\s+than|"
+    r"min\.?\s+of|minimum(?:\s+of)?)\s+)?"
+    r"(?P<years>\d+(?:\.\d+)?)\s*"
+    r"(?P<range>\+|(?:to|-|–|—)\s*\d+(?:\.\d+)?)?\s*(?:years?|yrs?)\b",
+    re.IGNORECASE,
+)
+_EXPERIENCE_CONTEXT = re.compile(r"\s+(?:of|in|with|experience)\b", re.IGNORECASE)
+_CLAUSE_BREAK = re.compile(r"(?<!\bmin)\.(?=\s|$)|[\n;!?]+(?!\s*(?:[-•]\s*)?or\b)", re.I)
+_OPTIONAL_SECTION = re.compile(
+    r"(?:preferred(?:\s+(?:qualifications?|requirements?|skills?|experience))?|"
+    r"nice[- ]to[- ]haves?|bonus(?: qualifications?)?|optional(?: qualifications?)?|"
+    r"about (?:us|the company)|company overview|who we are|benefits)\s*(?::|$)", re.I,
+)
+_REQUIRED_SECTION = re.compile(
+    r"(?:(?:required|minimum|basic|essential|mandatory)(?:\s+(?:qualifications?|"
+    r"requirements?|skills?|experience))?|requirements|qualifications|what you(?:'ll| will) need|"
+    r"about the role|responsibilities)\s*(?::|$)", re.I,
+)
+_PREFERENCE = re.compile(
+    r"\b(?:prefer(?:red|ably)?|optional|desirable|nice[- ]to[- ]have|a plus|a bonus|"
+    r"an advantage|not required)\b", re.I,
+)
+_EMPLOYER_CLAIM = re.compile(
+    r"\b(?:we|(?:our|the)\s+(?:company|business|team|firm|organisation|organization|founders?))"
+    r"\s+(?:have|has|bring|brings|boast|boasts|celebrate|celebrates)\b"
+    r"(?:\s+(?:a|combined|over|more|than|nearly|almost|approximately|around|total|of))*\s*$", re.I,
+)
+_OR = re.compile(r"\bor\s*(?:[-•,]\s*)?(?:with\s+)?$", re.I)
+_OR_CREDENTIAL = re.compile(
+    r"\bor\s+(?:(?:an?|the)\s+)?(?:equivalent\b|(?:bachelor|master|doctoral|ph\.?d)\b)", re.I,
+)
 _EARLY_CAREER = (
-    "new grad", "new graduate", "recent graduate", "entry level",
-    "entry-level", "fresher", "freshers", "0-2", "0 - 2",
-    "university graduate", "campus hire",
+    "new grad", "new graduate", "recent graduate", "entry level", "entry-level",
+    "fresher", "freshers", "university graduate", "campus hire",
 )
 
 
+def _experience_requirements(block: str) -> tuple[float | None, float | None, str | None]:
+    """Return the mandatory floor, a degree alternative, and unresolved wording."""
+    thresholds, alternatives = [], []
+    optional_section = excluded = ambiguous = early_career = False
+    for raw_clause in _CLAUSE_BREAK.split(unicodedata.normalize("NFKC", block or "")):
+        clause = _normalise(raw_clause).lstrip("#•*- ")
+        optional_heading = _OPTIONAL_SECTION.match(clause)
+        heading = optional_heading or _REQUIRED_SECTION.match(clause)
+        if heading:
+            optional_section = bool(optional_heading)
+            clause = clause[heading.end():].strip()
+        degree = _DEGREE_OR_YEARS.search(clause)
+        bare_requirement = _YEARS.fullmatch(clause)
+        hits = [m for m in _YEARS.finditer(clause)
+                if m["qualifier"] or m["range"] or heading or bare_requirement
+                or (degree and degree.start() <= m.start() < degree.end())
+                or _EXPERIENCE_CONTEXT.match(clause, m.end())]
+        if optional_section:
+            excluded |= bool(hits)
+            continue
+
+        early_career |= any(phrase in clause.lower() for phrase in _EARLY_CAREER)
+        for idx, hit in enumerate(hits):
+            previous = hits[idx - 1] if idx else None
+            following = hits[idx + 1] if idx + 1 < len(hits) else None
+            before = clause[previous.end() if previous else 0:hit.start()]
+            after = clause[hit.end():following.start() if following else len(clause)]
+            prefix = before.rsplit(",", 1)[-1]
+            suffix = after.split(",", 1)[0]
+            if (_EMPLOYER_CLAIM.search(before) or _PREFERENCE.search(prefix)
+                    or _PREFERENCE.search(suffix)):
+                excluded = True
+                continue
+            if degree and degree.start() <= hit.start() < degree.end():
+                alternatives.append(float(degree[1]))
+            elif ((previous and _OR.search(before)) or (following and _OR.search(after))
+                  or _OR_CREDENTIAL.search(prefix) or _OR_CREDENTIAL.search(suffix)):
+                ambiguous = True
+            else:
+                thresholds.append(float(hit["years"]))
+
+    required = max(thresholds, default=None)
+    alternative = max(alternatives, default=None)
+    review = None
+    if ambiguous:
+        review = "Confirm which experience requirement applies to the alternative qualification paths."
+    elif required is None and alternative is None:
+        if early_career:
+            required = 0.0
+        elif excluded:
+            review = "The experience figures are preferences or employer background. Confirm the minimum."
+    return required, alternative, review
+
+
 def extract_min_years(block: str) -> tuple[float | None, bool]:
-    """(minimum years the requisition demands, degree satisfies it instead).
-
-    `(None, False)` means the block says nothing about years. That is a real
-    answer, not a failure — it is what routes the requisition to Step 2, and if
-    Step 2 is also silent, to human review. It must never read as zero.
-    """
-    text = _normalise(block)
-    if not text:
-        return None, False
-
-    match = _DEGREE_OR_YEARS.search(text)
-    if match:
-        # The number is still reported: a caller may want to know the alternative
-        # bar even though the degree clears it.
-        return float(match.group(1)), True
-
-    match = _PLUS_YEARS.search(text)
-    if match:
-        return float(match.group(1)), False
-
-    match = _RANGE_YEARS.search(text)
-    if match:
-        # The lower bound is the bar. The upper bound is a preference.
-        return float(match.group(1)), False
-
-    match = _MINIMUM_YEARS.search(text)
-    if match:
-        return float(match.group(1)), False
-
-    match = _AT_LEAST_YEARS.search(text)
-    if match:
-        return float(match.group(1)), False
-
-    match = _BARE_YEARS.search(text)
-    if match:
-        return float(match.group(1)), False
-
-    lowered = text.lower()
-    if any(phrase in lowered for phrase in _EARLY_CAREER):
-        return 0.0, False
-
-    return None, False
+    """The stated experience floor and whether a degree can substitute for it."""
+    independent, alternative, _ = _experience_requirements(block)
+    if alternative is not None and (independent is None or alternative > independent):
+        return alternative, True
+    return independent, False
 
 
 # Words that mean the text is at least TALKING about a track record. Without one
@@ -326,12 +311,13 @@ def _plain(reason: str) -> tuple[str, str, str] | None:
     # -- years ---------------------------------------------------------------
     if low.startswith("degree-substitutable"):
         got = grab(r"(\d+(?:\.\d+)?)-year")
-        return "pass", "years", (
-            f"Your degree counts instead of {got[0] if got else 'the stated'} "
-            f"years")
+        return "unsure", "years", (
+            f"Confirm whether your degree meets the alternative to {got[0] if got else 'the stated'} years")
 
     if low == "no minimum experience":
         return "pass", "years", raw
+    if low.startswith(("confirm which experience requirement", "the experience figures are")):
+        return "unsure", "years", raw
 
     if low.startswith("requires"):
         got = grab(r"requires\s+(\d+(?:\.\d+)?)y,\s*has\s+(\d+(?:\.\d+)?)y")
@@ -376,10 +362,14 @@ def _plain(reason: str) -> tuple[str, str, str] | None:
         return "unsure", "seniority", "Cannot tell the seniority from the title"
     if low.startswith("not an engineering title"):
         return "fail", "seniority", "Not an engineering role"
+    if low == "title is outside your target roles":
+        return "fail", "seniority", "Outside your target roles"
     if low.startswith("title is on your avoid list"):
         term = raw.split(":", 1)[1].strip() if ":" in raw else ""
         suffix = f" ({term})" if term else ""
         return "fail", "seniority", f"On your avoid list{suffix}"
+    if low == "title describes a qa or testing role":
+        return "fail", "seniority", "QA or testing role"
 
     # -- location ------------------------------------------------------------
     if low.startswith("remote but restricted"):
@@ -387,6 +377,10 @@ def _plain(reason: str) -> tuple[str, str, str] | None:
         return "fail", "location", f"Remote, but only from {where}"
     if low.startswith("remote country unclear"):
         return "unsure", "location", "Check which countries can work remotely"
+    if low.startswith("worldwide remote"):
+        return "unsure", "location", "Worldwide listing. Confirm that the employer hires in India"
+    if low.startswith("remote city unclear"):
+        return "unsure", "location", "Confirm that remote work is possible from Bengaluru"
     if low.startswith("remote location includes india"):
         return "pass", "location", "Remote location includes India"
     if low.startswith("remote, region"):
@@ -549,6 +543,41 @@ def _has_token(haystack: str, token: str) -> bool:
                      haystack) is not None
 
 
+_QA_TITLE = re.compile(
+    r"\b(?:qa\d*|qae|qaengineer|qaautomation|q a|sqa|sqe|sdet\d*|s d e t|sde t|"
+    r"test|testing|testers?|quality|v v|verification and validation)\b"
+)
+_PRODUCT_DOMAIN = re.compile(
+    r"\b(?:a b testing|hypothesis testing|quality of (?:service|experience)|"
+    r"(?:data|search|air|water|code|image|video|audio) quality)\b"
+)
+
+
+def is_qa_title(title: str) -> bool:
+    """Recognize QA and testing role titles without looking at the job text."""
+    tokens = _PRODUCT_DOMAIN.sub(" ", _tokens(title))
+    return bool(_QA_TITLE.search(tokens)) or (title or "").strip() == "SET"
+
+
+def _role_tokens(title: str) -> str:
+    tokens = _tokens(title)
+    tokens = re.sub(r"\b(sde|swe)([1-5]|i{1,3}|iv|v)\b", r"\1 \2", tokens)
+    tokens = re.sub(r"\bback end\b", "backend", tokens)
+    tokens = re.sub(r"\bfull stack\b", "fullstack", tokens)
+    tokens = re.sub(r"\bgen ai\b", "genai", tokens)
+    return tokens
+
+
+def matches_target_title(title: str, profile) -> bool:
+    """Recognize a configured role in the title, with a QA exclusion."""
+    if is_qa_title(title):
+        return False
+    words = _role_tokens(title)
+    return any(_has_token(words, needle)
+               for target in setting(profile, "target_titles", [])
+               if (needle := _role_tokens(target)))
+
+
 def title_level(title: str) -> float | None:
     """The requisition's level on the 1-5 scale, or None if unreadable.
 
@@ -556,7 +585,7 @@ def title_level(title: str) -> float | None:
     to `eligible` — an unreadable title is an unanswered question, and answering
     it favourably is how a tool starts recommending Principal roles.
     """
-    tokens = _tokens(_neutralise(_strip_durations(title)))
+    tokens = _role_tokens(_neutralise(_strip_durations(title)))
     if not tokens:
         return None
     for level, needles in _LEVEL_TOKENS:
@@ -628,6 +657,16 @@ def _candidate_yoe(cfg, today=None) -> float | None:
     except ValueError:  # Feb 29 in a non-leap year
         anniversary = date(year, 3, 1)
     return years + (end - anniversary).days / _DAYS_PER_YEAR
+
+
+def candidate_experience_start(profile, cfg):
+    """A value set in the environment takes precedence over the search profile."""
+    return setting(cfg, "years_experience_start") or setting(profile, "years_experience_start")
+
+
+def candidate_yoe(profile, cfg, today=None) -> float | None:
+    return _candidate_yoe({"years_experience_start": candidate_experience_start(profile, cfg)},
+                          today)
 
 
 # ── Step 2: the bounded LLM classification ───────────────────────────────────
@@ -725,15 +764,29 @@ def _avoided_term(title: str, profile) -> str:
     nudge, so it needs the exact phrase.
     """
     haystack = _tokens(_neutralise(title))
+    role_words = _PRODUCT_DOMAIN.sub(" ", haystack)
     for term in setting(profile, "avoid_titles", []) or []:
         needle = _tokens(term)
-        if needle and _has_token(haystack, needle):
+        if needle and _has_token(role_words if _QA_TITLE.search(needle) else haystack, needle):
             return term
     return ""
 
 
+_BENGALURU = frozenset(("bengaluru", "bangalore"))
+
+
+def bengaluru_remote(profile) -> bool:
+    """The city + remote preset, including older saved searches with an India line.
+
+    Keep countrywide searches and explicit multi-market profiles independent.
+    Both city spellings represent the same target.
+    """
+    names = {_tokens(place) for place in setting(profile, "locations", []) or []}
+    return bool(names & _BENGALURU) and names - _BENGALURU in ({"remote"}, {"remote", "india"})
+
+
 def _location_ok(job, profile) -> tuple[str, str]:
-    """(verdict, reason). India, or remote with no region restriction.
+    """Return a location verdict and the evidence behind it.
 
     Three verdicts, not two. A missing location used to return a PASS, which
     contradicted this module's own precedence rule - eligible only on
@@ -743,8 +796,13 @@ def _location_ok(job, profile) -> tuple[str, str]:
     human, exactly like an unreadable title.
     """
     location = _normalise(work_location(job)).lower()
-    places = [p for p in setting(profile, "locations", []) or []
-              if (p or "").strip().lower() != "remote"]
+    preferences = setting(profile, "locations", []) or []
+    local_remote = bengaluru_remote(profile)
+    places = {_tokens(p) for p in preferences} - {"", "remote"}
+    if places & _BENGALURU:
+        places.update(_BENGALURU)
+    if local_remote:
+        places.discard("india")
     if not location:
         return _UNSURE, "location not stated; needs a human read"
     if _LOCATION_COUNT.fullmatch(location):
@@ -759,15 +817,30 @@ def _location_ok(job, profile) -> tuple[str, str]:
     # A remote job can name no country at all, a region with uncertain payroll
     # coverage, or an explicit work-from-anywhere policy. Preserve this
     # distinction in the gate as well as the market explorer.
-    area = market_area(location, getattr(job, "description", ""))
+    custom_search = setting(profile, "custom_search", False)
+    description = getattr(job, "description", "")
+    area = market_area(location, description, distinguish_worldwide=True)
+    if (custom_search and area.startswith("remote_")
+            and not any(_tokens(place) == "remote" for place in preferences)):
+        return _FAIL, "location outside targets: remote work"
     if area == "remote_unknown":
         return _UNSURE, "remote country unclear; check allowed work locations"
-    if area == "remote_india" and any(_tokens(p) == "india" for p in places):
-        return _OK, "remote location includes India"
+    if area == "remote_india":
+        if local_remote:
+            if not remote_from_bengaluru(location, description):
+                return _UNSURE, "remote city unclear; check that hiring includes Bengaluru"
+            return _OK, "remote location includes India"
+        if "india" in places:
+            return _OK, "remote location includes India"
+        if custom_search:
+            return _FAIL, "remote but restricted to India"
+    if area == "remote_worldwide":
+        if local_remote:
+            return _UNSURE, "worldwide remote; India eligibility not stated"
+        return _OK, "remote, region unspecified"
     if area in ("remote_us", "remote_other") and not _remote_region(location):
         return _UNSURE, "remote country unclear; check residence requirements in the description"
-    if any(_has_token(_tokens(location), _tokens(place)) for place in places
-           if _tokens(place)):
+    if any(_has_token(_tokens(location), place) for place in places):
         return _OK, f"location matches: {getattr(job, 'location', '')}"
     if area.startswith("remote_"):
         region = _remote_region(location)
@@ -836,13 +909,20 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
     # Matched against the NEUTRALISED title, or "staff" on the avoid list would
     # re-reject every "Member of Technical Staff".
     avoided = _avoided_term(title, profile)
+    title_tokens = _tokens(_neutralise(title))
+    targets = setting(profile, "target_titles", [])
     if avoided:
         rejections.append(f"title is on your avoid list: {avoided}")
-
+    elif setting(profile, "avoid_titles") is not None and is_qa_title(title):
+        rejections.append("title describes a QA or testing role")
+    elif targets and title_tokens and not matches_target_title(title, profile):
+        if level is not None and not any(_has_token(title_tokens, noun) for noun in _ROLE_NOUNS):
+            rejections.append(f"not an engineering title: {title}")
+        else:
+            rejections.append("title is outside your target roles")
     if level is None:
         unknowns.append("title level unreadable; needs a human read")
-    elif not any(_has_token(_tokens(_neutralise(title)), noun)
-                 for noun in _ROLE_NOUNS):
+    elif not targets and not any(_has_token(title_tokens, noun) for noun in _ROLE_NOUNS):
         # Readable level, but not an engineering role. See _ROLE_NOUNS.
         rejections.append(f"not an engineering title: {title}")
     elif gap > max_gap:
@@ -853,26 +933,35 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
         reasons.append(f"title proximity: level {level:g}, gap {gap:g}")
 
     # -- Step 1, then Step 3.5: how many years, and does he have them? --------
-    required, degree_substitutable = extract_min_years(description)
-    candidate_yoe = _candidate_yoe(cfg, today)
+    required, alternative, experience_review = _experience_requirements(description)
+    if experience_review:
+        unknowns.append(experience_review)
+    candidate_years = candidate_yoe(profile, cfg, today)
+    definite_shortfall = (required is not None and candidate_years is not None
+                          and candidate_years < required)
+    degree_substitutable = (alternative is not None and not definite_shortfall
+                            and (required is None or alternative > required))
     band: str | None = None
 
     if degree_substitutable:
-        # The degree clears the bar regardless of the number beside it.
-        yoe_verdict = _SATISFIED
-        reasons.append(
-            f"degree-substitutable: a degree satisfies the {required:g}-year "
-            f"alternative")
+        required = alternative
+    if degree_substitutable and (
+            required > 0 and (candidate_years is None or candidate_years < required)):
+        unknowns.append(
+            f"degree-substitutable: confirm the qualifying degree for the {required:g}-year alternative")
     elif required == 0:
         reasons.append("No minimum experience")
-    elif required is not None and candidate_yoe is None:
+    elif required is not None and candidate_years is None:
         unknowns.append(f"Requires {required:g}y of experience. Employment start date unknown.")
     elif required is not None:
-        yoe_verdict = _SATISFIED if required <= candidate_yoe else _FAILED
-        displayed_yoe = int(candidate_yoe * 10) / 10
+        yoe_verdict = _SATISFIED if required <= candidate_years else _FAILED
+        displayed_yoe = int(candidate_years * 10) / 10
         note = (f"requires {required:g}y, has {displayed_yoe:.1f}y "
                 "from employment start")
         (reasons if yoe_verdict == _SATISFIED else rejections).append(note)
+    elif experience_review:
+        # The wording needs a human decision before it can be a hard gate.
+        pass
     elif classify is None:
         # Step 2 is skipped entirely. Silence is not a zero.
         yoe_verdict = _UNKNOWN
@@ -887,15 +976,15 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
     else:
         # -- Step 2: the only model call, and it decides nothing on its own --
         band = _classify_band(classify, description)
-        yoe_verdict = _band_verdict(band, candidate_yoe)
-        if band == "TWO_TO_FOUR" and candidate_yoe is None:
+        yoe_verdict = _band_verdict(band, candidate_years)
+        if band == "TWO_TO_FOUR" and candidate_years is None:
             unknowns.append("Employment start date unknown for experience check")
         elif yoe_verdict == _UNKNOWN:
             unknowns.append(f"classifier returned {band}")
         else:
             note = f"classifier band {band}"
-            if candidate_yoe is not None:
-                note += f" against {candidate_yoe:.1f}y from employment start"
+            if candidate_years is not None:
+                note += f" against {candidate_years:.1f}y from employment start"
             (reasons if yoe_verdict == _SATISFIED else rejections).append(note)
 
     # -- the verdict ----------------------------------------------------------

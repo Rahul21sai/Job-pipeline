@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import json
 
-from . import eligibility
+from . import config, connector_vault, eligibility, market
+from .profile import search_preferences_path, search_settings
 
 API_ROOT = "https://api.telegram.org"
 
@@ -171,6 +172,8 @@ def _eligible_block(index: int, row) -> str:
     url = _text(row, "url")
     if url:
         lines.append(f"   {url}")
+    if _text(row, "source") == "himalayas":
+        lines.append(f"   Himalayas {market.HIMALAYAS_URL}")
     return "\n".join(lines)
 
 
@@ -179,6 +182,8 @@ def _eyeball_line(row) -> str:
     location = _text(row, "location")
     if location:
         parts.append(location)
+    if _text(row, "source") == "himalayas":
+        parts.append(f"Himalayas {market.HIMALAYAS_URL}")
     return "- " + " - ".join(parts)
 
 
@@ -214,13 +219,16 @@ def format_digest(eligible: list, needs_eyeball: list, *, when: str,
     Hard-capped at `limit` characters while *always* stating the true totals,
     so a truncated digest still tells the truth about how much was found.
     """
-    eligible = list(eligible or [])
-    eyeball = list(needs_eyeball or [])
+    preferences, _ = search_settings(search_preferences_path())
+    eligible = [row for row in eligible or []
+                if eligibility.matches_target_title(_text(row, "title"), preferences)]
+    eyeball = [row for row in needs_eyeball or []
+               if eligibility.matches_target_title(_text(row, "title"), preferences)]
 
     # Plain language, matching the web UI: "eligible" and "to eyeball" are the
     # gate's internal bucket names, and this message is read on a phone at
     # 08:30 by someone who has not opened the code that day.
-    header = (f"Req Radar - {when}\n"
+    header = (f"RoleTrail - {when}\n"
               f"{len(eligible)} match you, {len(eyeball)} need your look")
 
     if not eligible and not eyeball:
@@ -265,6 +273,8 @@ def format_digest(eligible: list, needs_eyeball: list, *, when: str,
 def _setting(cfg, name: str) -> str:
     """Telegram keys are absent from config.py until they are wired in, so a
     missing attribute must read as unconfigured rather than raising."""
+    if cfg is config and (managed := connector_vault.setting(name)) is not None:
+        return managed
     return str(getattr(cfg, name, "") or "").strip()
 
 
@@ -299,11 +309,13 @@ def send(text: str, cfg) -> bool:
     retries; nothing is lost.
     """
     try:
-        if not configured(cfg):
+        with connector_vault.snapshot("telegram_alerts"):
+            token = _setting(cfg, "TELEGRAM_BOT_TOKEN")
+            chat = _setting(cfg, "TELEGRAM_CHAT_ID")
+        if not token or not chat:
             return False
-        token = _setting(cfg, "TELEGRAM_BOT_TOKEN")
         payload = {
-            "chat_id": _setting(cfg, "TELEGRAM_CHAT_ID"),
+            "chat_id": chat,
             "text": (text or "")[:TELEGRAM_LIMIT],
             "disable_web_page_preview": True,
         }

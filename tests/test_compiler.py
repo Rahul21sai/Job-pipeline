@@ -3,6 +3,7 @@
 Both bugs pinned here were found by running the real thing, not by reading it.
 """
 from pathlib import Path
+from subprocess import CompletedProcess
 
 import pytest
 
@@ -51,6 +52,34 @@ class TestCommandConstruction:
         contains a space."""
         argv = compiler._command(self.pdflatex(), "resume.tex")
         assert all(isinstance(arg, str) for arg in argv)
+
+
+def test_compile_excludes_application_secrets_and_rejects_partial_pdf(
+        monkeypatch, tmp_path):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "example")
+    monkeypatch.setenv("TEXINPUTS", "unexpected")
+    calls = []
+
+    def fake_run(argv, *, cwd, env, **kwargs):
+        calls.append(argv)
+        assert "ANTHROPIC_API_KEY" not in env
+        assert "TEXINPUTS" not in env
+        assert env["openout_any"] == "p"
+        assert "-no-shell-escape" in argv
+        (Path(cwd) / "resume.pdf").write_bytes(b"partial")
+        return CompletedProcess(argv, 1, stdout="", stderr="compile error")
+
+    monkeypatch.setattr(compiler.subprocess, "run", fake_run)
+    with pytest.raises(compiler.CompileError):
+        compiler.compile_tex("source", tmp_path, "target",
+                             compiler.Engine("pdflatex", "pdflatex", False))
+    assert len(calls) == 1
+    assert not (tmp_path / "target.pdf").exists()
+
+
+def test_tectonic_disables_insecure_features():
+    engine = compiler.Engine("tectonic", "tectonic", False)
+    assert "--untrusted" in compiler._command(engine, "resume.tex")
 
 
 class TestEngineDiscovery:

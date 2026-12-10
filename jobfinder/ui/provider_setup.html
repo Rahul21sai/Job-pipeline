@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account connections · RoleTrail</title>
+  <script>try { if (localStorage.getItem('roletrail-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}</script>
+  <style>/* SETUP_STYLE */</style>
+</head>
+<body>
+<a class="setup-skip" href="#main">Skip to account connections</a>
+<!-- WORKSPACE -->
+<main id="main" class="setup-page">
+  <a class="setup-back" href="/connections">← Sources</a>
+  <header><h1>Account connections</h1><p>Manage the accounts RoleTrail uses on this computer.</p></header>
+  <noscript>Enable JavaScript to manage accounts. You can still <a href="/connections">browse sources</a>.</noscript>
+  <div id="setup-status" role="status">Reading local settings…</div>
+  <button id="retry" type="button" hidden>Retry local settings</button>
+  <div id="setup-layout" class="setup-layout" hidden>
+    <div class="setup-list">
+      <nav id="provider-list" aria-label="Account connections"></nav>
+    </div>
+    <section id="provider" aria-labelledby="provider-title">
+      <div class="title-row"><h2 id="provider-title" tabindex="-1"></h2><span id="provider-state"></span></div>
+      <p id="purpose"></p>
+      <dl class="account-facts">
+        <div><dt>Settings</dt><dd id="account-location"></dd></div>
+        <div><dt>Last access check</dt><dd id="last-check"></dd></div>
+      </dl>
+      <div id="check-section" hidden>
+        <h3>Check access</h3>
+        <p id="check-description"></p>
+        <div class="form-actions"><button type="button" id="verify" aria-describedby="check-description">Run read-only check</button>
+          <a id="use-connection" href="/connections">Open Sources</a></div>
+      </div>
+      <section class="credentials" aria-labelledby="credentials-title">
+        <div class="title-row"><h3 id="credentials-title">Account setup</h3><button id="edit" type="button" hidden></button></div>
+        <form id="credentials-form" method="post" autocomplete="off" spellcheck="false">
+          <p id="setup-guide"></p>
+          <p id="google-local" hidden>Google Desktop authorization requires a numeric loopback address. <a id="google-local-link" href="#">Open the local authorization page</a>.</p>
+          <div id="fields"></div>
+          <p id="consent-note"></p>
+          <div class="form-actions"><button type="submit" id="save" class="primary" aria-describedby="consent-note"></button>
+            <button type="button" id="cancel" hidden>Cancel</button></div>
+        </form>
+      </section>
+      <div id="remove-section" hidden>
+        <button id="forget" type="button">Forget saved settings</button>
+        <div id="confirm-remove" hidden>
+          <p>Remove the credentials saved by RoleTrail for this account? Settings you supplied separately may still be available. You can revoke access at the provider.</p>
+          <div class="form-actions"><button id="confirm-forget" type="button">Forget on this computer</button>
+            <button id="cancel-forget" type="button">Keep settings</button></div>
+        </div>
+      </div>
+      <p id="action-result" role="status" tabindex="-1" hidden></p>
+    </section>
+  </div>
+</main>
+<script>/* SETUP_SCRIPT */</script>
+</body></html>

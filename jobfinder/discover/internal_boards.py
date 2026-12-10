@@ -315,8 +315,8 @@ def _apple_location(locations) -> str:
 
 
 # ── Atlassian ────────────────────────────────────────────────────────────────
-def atlassian() -> list[JobPosting]:
-    """Atlassian's full listing dump, filtered to India client-side.
+def atlassian(include_catalog: bool = False) -> list[JobPosting]:
+    """Read Atlassian's full listing dump, with an option to keep non-India rows.
 
     The endpoint takes no parameters and returns a bare top-level JSON array of
     every open job (~1.9 MB, no pagination), so an empty array can never be a
@@ -337,7 +337,8 @@ def atlassian() -> list[JobPosting]:
         if location is None:
             location = job.get("location")
         location = _atlassian_location(location)
-        if not _is_india(location):
+        catalog_only = not _is_india(location)
+        if catalog_only and not include_catalog:
             continue
         out.append(JobPosting(
             source="atlassian",
@@ -345,6 +346,7 @@ def atlassian() -> list[JobPosting]:
             company="Atlassian",
             title=job.get("title", ""),
             location=location,
+            catalog_only=catalog_only,
             url=job.get("apply_url", ""),
             description=_text(job.get("description")),
             posted_at=_iso_date(job.get("posted_date")

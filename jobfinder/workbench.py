@@ -21,6 +21,52 @@ def prepare(conn):
     )
 
 
+def scan_active(conn, now=None):
+    """Check whether an unfinished scan still owns the shared reservation."""
+    now = now or datetime.now(timezone.utc)
+    return conn.execute(
+        """SELECT 1 FROM workbench_runs WHERE finished IS NULL AND started>?
+           LIMIT 1""",
+        ((now - timedelta(hours=2)).isoformat(timespec="seconds"),),
+    ).fetchone() is not None
+
+
+def reserve_scan(now=None):
+    """Claim the shared scan slot before starting network requests."""
+    now = now or datetime.now(timezone.utc)
+    with store.session() as conn:
+        prepare(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        if scan_active(conn, now):
+            return None
+        return conn.execute(
+            "INSERT INTO workbench_runs(started,scan_state) VALUES(?,'running')",
+            (now.isoformat(timespec="seconds"),),
+        ).lastrowid
+
+
+def source_coverage(result):
+    """Count source results separately from configuration and skip notes."""
+    healthy = sum(bool(re.search(r": \d+ posting\(s\)$", note)) for note in result.notes)
+    failures = sum(" failed:" in note for note in result.notes)
+    state = (
+        "partial"
+        if failures and (healthy or result.postings)
+        else ("ok" if healthy or result.postings else "failed")
+    )
+    return state, healthy, failures
+
+
+def finish_scan(run_id, state, received, new_count, healthy, failures, *,
+                delivery="not run", funding="not run"):
+    with store.session() as conn:
+        conn.execute(
+            """UPDATE workbench_runs SET finished=?,scan_state=?,received=?,new_count=?,
+         successful=?,failures=?,mail=?,funding=? WHERE id=?""",
+            (store.now(), state, received, new_count, healthy, failures, delivery, funding, run_id),
+        )
+
+
 def run(*, send=False, model=False, details=True, sweep=None, mail=None, funding=None, now=None):
     # Reuse the CLI sweep, which owns deduplication, scoring, eligibility and persistence.
     if sweep is None:
@@ -29,21 +75,10 @@ def run(*, send=False, model=False, details=True, sweep=None, mail=None, funding
     funding = funding or leads.sync_funding
     now = now or datetime.now(timezone.utc)
     ts = now.isoformat(timespec="seconds")
-    with store.session() as conn:
-        prepare(conn)
-        conn.execute("BEGIN IMMEDIATE")
-        if conn.execute(
-            """SELECT id FROM workbench_runs WHERE finished IS NULL AND started>?
-                           ORDER BY id DESC LIMIT 1""",
-            ((now - timedelta(hours=2)).isoformat(timespec="seconds"),),
-        ).fetchone():
-            print(
-                "Another morning run is in progress. If interrupted, its reservation expires after two hours."
-            )
-            return 1
-        run_id = conn.execute(
-            "INSERT INTO workbench_runs(started,scan_state) VALUES(?,'running')", (ts,)
-        ).lastrowid
+    run_id = reserve_scan(now)
+    if run_id is None:
+        print("Another scan is in progress. If interrupted, its reservation expires after two hours.")
+        return 1
     state = "failed"
     received = new_count = healthy = failures = 0
     delivery = "held"
@@ -52,14 +87,7 @@ def run(*, send=False, model=False, details=True, sweep=None, mail=None, funding
         result = sweep(load_profile(), classify=model, fetch_jds=details, verbose=False)
         received = len(result.postings)
         new_count = result.new_count
-        # run_sources produces per-adapter results separately from setup/skipped notes.
-        healthy = sum(bool(re.search(r": \d+ posting\(s\)$", note)) for note in result.notes)
-        failures = sum(" failed:" in note for note in result.notes)
-        state = (
-            "partial"
-            if failures and (healthy or received)
-            else ("ok" if healthy or received else "failed")
-        )
+        state, healthy, failures = source_coverage(result)
     except Exception as exc:
         print("Discovery stopped:", type(exc).__name__, file=sys.stderr)
     try:
@@ -105,12 +133,8 @@ def run(*, send=False, model=False, details=True, sweep=None, mail=None, funding
             str(exc) if isinstance(exc, mail_digest.MailError) else type(exc).__name__,
             file=sys.stderr,
         )
-    with store.session() as conn:
-        conn.execute(
-            """UPDATE workbench_runs SET finished=?,scan_state=?,received=?,new_count=?,
-         successful=?,failures=?,mail=?,funding=? WHERE id=?""",
-            (store.now(), state, received, new_count, healthy, failures, delivery, refresh, run_id),
-        )
+    finish_scan(run_id, state, received, new_count, healthy, failures,
+                delivery=delivery, funding=refresh)
     print(
         f"Scan {state}; {received} distinct postings, {new_count} new. Source checks {healthy} successful, {failures} failed. Email {delivery}. Funding {refresh}."
     )

@@ -19,7 +19,8 @@ from . import config
 
 MARKETS = {
     "india": "India · local listing",
-    "remote_india": "Remote · India listed or worldwide",
+    "remote_india": "Remote · India",
+    "remote_worldwide": "Remote · Worldwide",
     "remote_us": "Remote · US location",
     "remote_other": "Remote · other countries or regions",
     "remote_unknown": "Remote · country needs checking",
@@ -53,7 +54,8 @@ _OFFICIAL = frozenset(
     )
 )
 _POSTED = _OFFICIAL - {"greenhouse", "lever", "workday"}
-_DISCOVERY = frozenset(("rss", "adzuna", "careerjet", "unstop"))
+_DISCOVERY = frozenset(("rss", "adzuna", "careerjet", "unstop", "himalayas"))
+HIMALAYAS_URL = "https://himalayas.app/"
 
 _IN = re.compile(
     r"\b(india|bengaluru|bangalore|hyderabad|gurugram|gurgaon|"
@@ -134,15 +136,26 @@ def public_link(url):
 
 def work_location(job):
     loc = field(job, "location")
-    mode = field(job, "workplace_type")
+    mode = field(job, "workplace_type").strip().capitalize()
     if mode in ("Remote", "Hybrid") and mode.lower() not in loc.lower():
         return f"{mode} - {loc}" if loc else mode
-    if mode == "OnSite" and _REMOTE.search(_fold(loc)):
+    if mode in ("Onsite", "On-site") and _REMOTE.search(_fold(loc)):
         return f"On-site only - {loc}"
     return loc
 
 
-def market_area(location, description=""):
+def remote_from_bengaluru(location, description=""):
+    """Check the scope of an India remote result, including city restrictions."""
+    places = set(_IN.findall(_fold(location)))
+    for match in _RESIDENCY.finditer(description or ""):
+        restricted = set(_IN.findall(_fold(match[1])))
+        if restricted and restricted.isdisjoint({"india", "bengaluru", "bangalore"}):
+            return False
+        places.update(restricted)
+    return bool(places & {"bengaluru", "bangalore"}) or places == {"india"}
+
+
+def market_area(location, description="", *, distinguish_worldwide=False):
     """Return the geography explicitly supported by the work-location field.
 
     APAC and bare Remote need a check. Neither guarantees Indian payroll.
@@ -206,7 +219,7 @@ def market_area(location, description=""):
     if _WORLD.search(loc) and all(
         w in {"fully", "from", "work", "in", "the"} for w in re.findall(r"[a-z0-9]+", remainder)
     ):
-        return "remote_india"
+        return "remote_worldwide" if distinguish_worldwide else "remote_india"
     return "remote_unknown"
 
 
@@ -284,7 +297,7 @@ def load_evidence(path=None):
 
 def segment(job, *, evidence=None):
     company, src = field(job, "company"), field(job, "source").partition(":")[0].lower()
-    key = market_area(work_location(job), field(job, "description"))
+    key = market_area(work_location(job), field(job, "description"), distinguish_worldwide=True)
     kind = (
         "official"
         if src in _OFFICIAL
@@ -337,7 +350,7 @@ def segment(job, *, evidence=None):
             "published"
             if src in _POSTED
             else "updated"
-            if src == "greenhouse"
+            if src in {"greenhouse", "himalayas"}
             else "posting estimate"
             if src == "workday"
             else "source date"
@@ -349,7 +362,8 @@ def segment(job, *, evidence=None):
         "market": key,
         "market_label": MARKETS[key],
         "source_kind": kind,
-        "source_label": SOURCE_KINDS[kind],
+        "source_label": "Himalayas" if src == "himalayas" else SOURCE_KINDS[kind],
+        "source_url": HIMALAYAS_URL if src == "himalayas" else "",
         "company_tag_keys": tags,
         "company_tags": [TAG_LABELS[t] for t in tags],
         "proofs": proofs,

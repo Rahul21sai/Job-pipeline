@@ -1,13 +1,578 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Outreach · Job Finder</title><style>
-*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;color:#172b27;background:#f5f7f5;margin:0}main{max-width:980px;margin:auto;padding:24px}nav{display:flex;flex-wrap:wrap;gap:16px}a{color:#075e4e}h1{font-size:clamp(30px,5vw,46px);line-height:1.16;margin-bottom:12px}h2{font-size:24px}section{background:white;border:1px solid #cad9d2;border-radius:12px;padding:20px;margin:18px 0}label{display:block;font-weight:550;font-size:14px}input,select,textarea,button{font:inherit;color:inherit;border-radius:6px;border:1px solid #8fa79f;padding:8px}input,textarea{width:100%}textarea{min-height:10rem}button{background:#075e4e;color:white;cursor:pointer}p{color:#42574e}.fields{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.row{border-top:1px solid #ccd8d1;padding:12px 0;overflow-wrap:anywhere}.row select,.row input,.row button{margin:3px;width:auto}#msg{min-height:1.6em;color:#075b4a}.sub{font-size:14px}
-</style></head><body><main><nav><a href="/">← Today</a><a href="/leads">Research inbox</a><a href="/tracker">Application tracker</a></nav><h1>Outreach and follow-ups</h1><p>Write to one person about one role. The template and contact name stay in this tab. Only the company, role, channel, stage and follow-up date are recorded locally.</p>
-<section><h2>Prepare a message</h2><div class="fields"><label>Channel<select id="channel"></select></label><label>Company<input id="company"></label><label>Target role<input id="role"></label><label>Contact’s given name<input id="name" autocomplete="off"></label><label>Your name<input id="sender"></label><label>Employer’s job link<input id="link" type="url"></label><label>One relevant thing you built<input id="proof" placeholder="A specific, defensible example"></label><label>Why this team or funding news matters<input id="reason" placeholder="Use a detail you have checked"></label></div><p><button id="build">Use this template</button></p><label for="draft">Edit before sending in your own mail or LinkedIn</label><textarea id="draft"></textarea><p class="sub">Replace any remaining brackets. A connection note may need shortening. No contact lookup, submission or message delivery takes place here.</p>
-<label>Existing job ID (optional, used for the tracker entry)<input id="jobid" type="number" min="1"></label><button id="record">Log draft in tracker</button><div id="msg" role="status"></div></section>
-<section><h2>Outreach tracker</h2><p>Earliest follow-ups appear first. Choose “Sent by me” only after sending the message. Replied or closed entries clear the follow-up date.</p><div id="rows"></div></section></main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outreach · RoleTrail</title>
 <script>
-const el=k=>document.getElementById(k),n=(t,s)=>{const a=document.createElement(t);a.textContent=s;return a};let templates={};
-async function post(url,obj){const r=await fetch(url,{method:'POST',headers:{'x-req-radar':'local','Content-Type':'application/json'},body:JSON.stringify(obj)});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Check the entry.');return d}
-async function act(f){try{await f()}catch(e){el('msg').textContent=e.message}}
-async function load(){const r=await fetch('/api/outreach');if(!r.ok)throw Error('Could not load outreach.');const d=await r.json();templates=d.templates;if(!el('channel').options.length)Object.keys(templates).forEach(k=>el('channel').append(new Option(k,k)));el('rows').replaceChildren();if(!d.rows.length)el('rows').textContent='No outreach logged yet.';for(const x of d.rows){const item=n('div','');item.className='row';item.append(n('strong',x.company+' · '+x.role),n('div',x.channel+' · '+x.state+(x.due?' · Follow up '+x.due:'')));const states={'Drafted':['Drafted','Sent by me','Closed'],'Sent by me':['Sent by me','Replied','Closed'],'Replied':['Replied','Closed'],'Closed':['Closed']};if(x.state!=='Closed'){const sel=n('select','');sel.ariaLabel='Stage';states[x.state].forEach(k=>sel.append(new Option(k,k)));const due=n('input','');due.type='date';due.ariaLabel='Follow-up date';due.value=x.due||'';const save=n('button','Update');save.onclick=()=>act(async()=>{await post('/api/outreach/'+x.id,{state:sel.value,due:due.value||null});await load()});item.append(sel,due,save)}el('rows').append(item)}}
-el('build').onclick=()=>{el('draft').value=(templates[el('channel').value]||'').replace(/\{(\w+)\}/g,(_,key)=>el(key).value.trim()||'['+key+']')};el('record').onclick=()=>act(async()=>{const i=el('jobid').value;if(!el('draft').value.trim())throw Error('Prepare a draft first.');await post('/api/outreach',{job_id:i?Number(i):null,company:el('company').value,role:el('role').value,channel:el('channel').value});el('msg').textContent='Draft logged. Nothing was sent.';await load()});act(load);
-</script></body></html>
+    try {
+      if (localStorage.getItem("roletrail-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch {}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #fafafa;
+      --surface: #fff;
+      --ink: #16181d;
+      --muted: #60646c;
+      --rule: #e6e7eb;
+      --control: #d4d7dd;
+      --accent: #06785e;
+      --primary: #101828;
+      --on-primary: #fff;
+      --soft: #f4f5f6;
+      --good-bg: #e8f6f0;
+      --good-text: #07644e;
+      --warn-bg: #fdf3df;
+      --warn-text: #785012;
+      --error-bg: #fdf0ee;
+      --error-text: #9b3024;
+      --radius: 8px;
+      --shadow: none;
+      font: 15px/1.5 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #15181e;
+      --surface: #1d2129;
+      --ink: #edf0f5;
+      --muted: #acb4c1;
+      --rule: #333946;
+      --control: #4b5263;
+      --accent: #82d9ba;
+      --primary: #e9efff;
+      --on-primary: #101828;
+      --soft: #262b35;
+      --good-bg: #153d33;
+      --good-text: #93e0c5;
+      --warn-bg: #392d18;
+      --warn-text: #f7cd79;
+      --error-bg: #442721;
+      --error-text: #ffb2a7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .workspace-header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+    .workspace-nav { min-height: 58px; max-width: 1120px; padding: 8px 24px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 25px; }
+    .workspace-nav .brand { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; color: var(--ink); font-size: 17px; font-weight: 750; letter-spacing: -.04em; text-decoration: none; }
+    .workspace-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 7px; background: var(--primary); color: var(--on-primary); }
+    .workspace-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+    .workspace-links { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+    .workspace-links a { display: block; padding: 6px 9px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .workspace-links a:hover, .workspace-links a[aria-current] { color: var(--ink); background: var(--soft); }
+    main { max-width: 1120px; margin: 0 auto; padding: 34px 24px 60px; }
+    h1 { margin: 0 0 6px; color: var(--ink); font: 700 clamp(27px, 5vw, 37px)/1.13 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.042em; }
+    h2 { margin: 0 0 6px; color: var(--ink); font: 680 17px/1.3 "Wix Madefor Display", "Instrument Sans", Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
+    p { color: var(--muted); }
+    input, textarea, select, button { font: inherit; }
+    input:not([type="checkbox"]), textarea, select { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--control); border-radius: 6px; color: var(--ink); background: var(--surface); }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; }
+    button, .button.button-dark { min-height: 36px; padding: 7px 12px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
+    button:not(:disabled):hover, .button.button-dark:hover { opacity: .84; }
+    button:disabled { opacity: .6; cursor: default; }
+    .secondary-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 20px; font-size: 13px; font-weight: 600; }
+    @media (max-width: 600px) {
+      .workspace-nav { padding-inline: 15px; gap: 5px 12px; }
+      .workspace-links a { padding-inline: 6px; }
+      main { padding: 26px 15px 44px; }
+    }
+    section { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 19px; margin: 14px 0; }
+    h1 + p { margin-top: 0; }
+    label { display: grid; gap: 4px; font-weight: 650; font-size: 13px; }
+    input:not([type="checkbox"]), textarea, select { width: 100%; }
+    textarea { min-height: 8rem; }
+    .sub { font-size: 13px; margin: 5px 0; }
+    .fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+    .fields + label { margin-top: 12px; }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .actions, .row { margin-top: 12px; }
+    .actions input[type="number"] { max-width: 13rem; }
+    .actions label.review { display: flex; align-items: center; gap: 6px; }
+    .row { border-top: 1px solid var(--rule); padding-top: 12px; overflow-wrap: anywhere; }
+    .row select, .row input { width: auto; }
+    #delivery-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    output { color: var(--accent); }
+    output:not(:empty) { display: block; margin-top: 8px; }
+    .tracker-fields { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--rule); }
+    @media (max-width: 600px) {
+      section { padding: 15px; }
+    }
+  </style>
+</head>
+<body>
+<!-- WORKSPACE -->
+<main>
+<h1>Outreach and follow-ups</h1>
+<p>Choose one person for a role, review your message, then send it from your account. The tracker keeps the role, channel and follow-up status.</p>
+<div class="secondary-nav"><a href="/agent">Agent team</a><a href="/leads">Research inbox</a></div>
+
+<section aria-labelledby="message-heading">
+<h2 id="message-heading">Recruiter messages and referrals</h2>
+<p id="job-context" class="sub" role="status"></p>
+<div id="connections-picker" hidden>
+  <h3>Find someone in your connections</h3>
+  <label>Choose your LinkedIn Connections.csv<input type="file" id="connections-file" accept=".csv,text/csv"></label>
+  <p class="sub">Your export stays in this tab. RoleTrail reads First Name, Last Name and Company. Position and URL are optional. Up to 5 MiB and 30,000 contacts.</p>
+  <div id="connections-controls" hidden>
+    <label>Search all your connections (optional)<input id="connections-query" type="search" maxlength="150" autocomplete="off" placeholder="Name, company or position"></label>
+    <p class="sub">Leave search empty for an exact employer match. “Who to find” below prioritizes relevant positions.</p>
+    <button id="connections-clear" type="button">Clear imported connections</button>
+  </div>
+  <output id="connections-status" role="status"></output>
+  <ul id="connections-results" aria-label="Matching connections"></ul>
+</div>
+<form id="message-form" autocomplete="off">
+<div class="fields">
+  <label>Template<select id="channel" required></select></label>
+  <label>Company<input id="company" required maxlength="150"></label>
+  <label>Target role<input id="role" required maxlength="200"></label>
+  <label>Contact’s given name (optional)<input id="name" maxlength="100"></label>
+  <label>Your name (optional)<input id="sender" maxlength="120"></label>
+  <label>Employer’s posting URL (optional)<input id="link" type="url" placeholder="https://"></label>
+  <label>Relevant work you can describe<input id="proof" required maxlength="500" placeholder="I built a service that cut build times by 30%"></label>
+  <label>GitHub or project proof URL (optional)<input id="proof-url" type="url" placeholder="https://github.com/…"></label>
+  <label>Why this team or role (optional)<input id="reason" maxlength="500" placeholder="A detail you have checked"></label>
+</div>
+<div id="people-search" hidden>
+  <label>Who to find on LinkedIn<input id="contact-role" maxlength="120" value="Engineering Manager"></label>
+  <a id="search-people" rel="noopener noreferrer" target="_blank">Search people on LinkedIn</a>
+</div>
+<p class="sub">Choose one example and share a link the recipient has permission to open.</p>
+<p><button id="build" disabled>Build message draft</button></p>
+</form>
+<label for="draft">Edit message draft</label>
+<textarea id="draft" autocomplete="off"></textarea>
+<p class="sub" id="message-length" hidden></p>
+<div class="actions">
+  <label class="review"><input id="message-reviewed" type="checkbox" disabled>I checked the details, link and ask.</label>
+  <button id="copy-message" type="button" disabled>Copy message</button>
+</div>
+<div id="email-handoff" class="tracker-fields">
+  <label>Recipient’s email address<input id="recipient" type="email" autocomplete="off" maxlength="254"></label>
+  <div class="actions">
+    <a id="open-mail" hidden>Compose in email app</a>
+    <button id="preview-email" type="button" hidden disabled>Preview SMTP email</button>
+  </div>
+  <p id="smtp-help" class="sub">To send here, configure your personal SMTP account in <a href="/settings/connections#email">Account settings</a> and set JF_OUTREACH_SMTP_ENABLED=true in your local .env.</p>
+  <div id="delivery-review" hidden>
+    <p id="envelope" class="sub"></p><pre id="delivery-text"></pre>
+    <button id="send-email" type="button">Send this email via SMTP</button>
+  </div>
+</div>
+<div id="linkedin-handoff" class="tracker-fields" hidden>
+  <label>Selected person’s LinkedIn profile<input id="linkedin-profile" type="url" placeholder="https://www.linkedin.com/in/…" autocomplete="off" maxlength="300"></label>
+  <p class="sub">Copy your reviewed note, open the person’s profile, and choose Connect or Message. After sending, update the tracker.</p>
+  <a id="open-person" target="_blank" rel="noopener noreferrer" hidden>Open selected LinkedIn profile</a>
+</div>
+<output id="message-status" role="status"></output>
+<div class="tracker-fields">
+  <p class="sub">The optional log saves the company, role, template and follow-up stage.</p>
+  <div class="actions">
+    <label>Saved job ID for this role (optional)<input id="jobid" type="number" min="1" step="1"></label>
+    <button id="record" type="button" disabled>Log reviewed draft</button>
+  </div>
+</div>
+</section>
+
+<section aria-labelledby="profile-heading">
+<h2 id="profile-heading">LinkedIn headline and About</h2>
+<form id="profile-form" autocomplete="off">
+<div class="fields">
+  <label>Role you’re targeting<input id="profile-role" maxlength="150" required></label>
+  <label>City (optional)<input id="profile-city" maxlength="100"></label>
+  <label>Skills you can discuss (optional)<input id="profile-skills" maxlength="220" placeholder="Python, Django, PostgreSQL"></label>
+  <label>GitHub or project URL (optional)<input id="profile-url" type="url" placeholder="https://"></label>
+</div>
+<label>Work you’re comfortable sharing, one fact per line
+  <textarea id="profile-facts" maxlength="1500" required placeholder="I built…&#10;I shipped…"></textarea>
+</label>
+<p class="sub">Use facts you can back up and include numbers where you have evidence.</p>
+<p><button>Build profile drafts</button></p>
+</form>
+<label for="headline">Edit headline</label>
+<input id="headline" autocomplete="off">
+<label for="about">Edit About</label>
+<textarea id="about" autocomplete="off"></textarea>
+<div class="actions">
+  <label class="review"><input id="profile-reviewed" type="checkbox" disabled>I checked both drafts for accuracy.</label>
+  <button id="copy-headline" type="button" disabled>Copy headline</button>
+  <button id="copy-about" type="button" disabled>Copy About</button>
+</div>
+<output id="profile-status" role="status"></output>
+</section>
+
+<section aria-labelledby="tracker-heading">
+<h2 id="tracker-heading">Outreach tracker</h2>
+<p>Earliest follow-ups appear first. Mark a message “Sent by me” after sending it. Replied and closed entries clear the follow-up date.</p>
+<output id="tracker-status" role="status"></output>
+<div id="rows"></div>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const value = id => el(id).value.trim();
+const node = (tag, text) => {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+};
+const sentence = text => /[.!?]$/.test(text) ? text : text + '.';
+const status = (id, text) => { el(id).textContent = text; };
+let templates = {}, messageDraft = null, profileDraftCurrent = false;
+let emailPreview = null, logId = null, smtpEnabled = false, deliveryBusy = false, previewVersion = 0;
+let attemptedEnvelope = null;
+const params = new URLSearchParams(location.search);
+const catalogKey = params.get('job');
+let contextReady = !catalogKey;
+
+const stages = {
+  'Drafted': ['Drafted', 'Sent by me', 'Closed'],
+  'Sent by me': ['Sent by me', 'Replied', 'Closed'],
+  'Replied': ['Replied', 'Closed']
+};
+
+function webLink(text, label) {
+  if (!text) return '';
+  let url;
+  try { url = new URL(text); } catch {}
+  if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+    throw Error(label + ' needs an http or https URL without credentials.');
+  }
+  return url.href;
+}
+
+function composeMessage() {
+  const company = value('company'), role = value('role'), channel = value('channel');
+  const name = value('name'), sender = value('sender'), reason = value('reason');
+  const proof = value('proof');
+  if (!company || !role || !proof) throw Error('Enter a company, role and relevant example.');
+  const posting = webLink(value('link'), 'The posting link');
+  const project = webLink(value('proof-url'), 'The proof link');
+  const fields = {
+    company, role,
+    greeting: name ? 'Hi ' + name + ',' : 'Hi,',
+    reason: reason ? ' ' + sentence(reason) : '',
+    posting: posting ? '\nPosting ' + posting : '',
+    proof: sentence(proof) + (project ? (channel === 'LinkedIn connection' ? ' ' : '\nProject ') + project : ''),
+    signature: sender ? '\n\nThanks,\n' + sender : '',
+  };
+  const draft = templates[channel].replace(/\{(\w+)\}/g, (_, key) => fields[key]);
+  return {company, role, channel, draft};
+}
+
+function composeProfile() {
+  const role = value('profile-role'), city = value('profile-city'), skills = value('profile-skills');
+  const facts = value('profile-facts').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!role || !facts.length) throw Error('Enter a target role and at least one fact you’ve checked.');
+  const project = webLink(value('profile-url'), 'The project link');
+  const introduction = 'I’m exploring ' + role + ' opportunities' + (city ? ' and am based in ' + city : '') + '.';
+  const headline = [role, skills, city].filter(Boolean).join(' · ');
+  const work = ['Relevant work', ...facts.map(fact => '• ' + sentence(fact))].join('\n');
+  const about = [introduction, skills && sentence('My skills include ' + skills), work, project && 'Project ' + project]
+    .filter(Boolean).join('\n\n');
+  return {headline, about};
+}
+
+function clearPreview() {
+  previewVersion++;
+  emailPreview = null;
+  el('delivery-review').hidden = true;
+  el('envelope').textContent = el('delivery-text').textContent = '';
+}
+
+function profileLink(raw = value('linkedin-profile')) {
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'https:' && ['www.linkedin.com','linkedin.com'].includes(url.host) &&
+        !url.username && !url.password && /^\/in\/[\p{L}\p{M}\p{N}_-]+\/?$/u.test(decodeURIComponent(url.pathname)))
+      return 'https://www.linkedin.com' + url.pathname;
+  } catch {}
+  return '';
+}
+
+function emailFields() {
+  const text = value('draft');
+  const match = /^Subject:[ \t]*([^\r\n]+)\r?\n+([\s\S]*)$/i.exec(text);
+  return {subject: match ? match[1].trim() : value('role') + ' at ' + value('company'),
+          body: match ? match[2].trim() : text};
+}
+
+function updateHandoff(ready) {
+  const linkedin = value('channel') === 'LinkedIn connection';
+  el('connections-picker').hidden = el('people-search').hidden = el('linkedin-handoff').hidden = !linkedin;
+  el('email-handoff').hidden = linkedin;
+  const company = value('company');
+  const search = el('search-people');
+  if (company) {
+    const url = new URL('https://www.linkedin.com/search/results/people/');
+    url.searchParams.set('keywords', [company, value('contact-role')].filter(Boolean).join(' '));
+    search.href = url.href;
+  } else search.removeAttribute('href');
+  const profile = profileLink(), openPerson = el('open-person');
+  openPerson.hidden = !ready || !linkedin || !profile;
+  if (!openPerson.hidden) openPerson.href = profile;
+  else openPerson.removeAttribute('href');
+  const recipient = value('recipient'), openMail = el('open-mail');
+  const fields = emailFields();
+  const envelope = JSON.stringify([recipient, fields.subject, fields.body]);
+  const mailReady = ready && !deliveryBusy && attemptedEnvelope !== envelope && !linkedin && /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(recipient);
+  openMail.hidden = !mailReady;
+  if (mailReady) {
+    openMail.href = 'mailto:' + encodeURIComponent(recipient) + '?subject=' +
+      encodeURIComponent(fields.subject) + '&body=' + encodeURIComponent(fields.body);
+  } else openMail.removeAttribute('href');
+  el('preview-email').hidden = !smtpEnabled || linkedin;
+  el('smtp-help').hidden = smtpEnabled || linkedin;
+  el('preview-email').disabled = !mailReady || deliveryBusy;
+}
+
+function messageReview() {
+  const draft = value('draft');
+  const review = el('message-reviewed');
+  review.disabled = !messageDraft || !draft;
+  const ready = !review.disabled && review.checked;
+  el('copy-message').disabled = !ready;
+  el('record').disabled = !ready || logId !== null || deliveryBusy;
+  updateHandoff(ready);
+  const count = el('message-length');
+  count.hidden = messageDraft?.channel !== 'LinkedIn connection' || !draft;
+  count.textContent = draft.length + ' characters. Check the limit in LinkedIn before sending.';
+}
+
+function profileReview() {
+  const review = el('profile-reviewed');
+  review.disabled = !profileDraftCurrent || (!value('headline') && !value('about'));
+  const ready = !review.disabled && review.checked;
+  el('copy-headline').disabled = !ready || !value('headline');
+  el('copy-about').disabled = !ready || !value('about');
+}
+
+async function copy(id, statusId, label) {
+  try {
+    await navigator.clipboard.writeText(value(id));
+    status(statusId, label + ' copied.');
+  } catch {
+    el(id).focus();
+    el(id).select();
+    status(statusId, 'Text selected. Use your device’s copy command.');
+  }
+}
+
+async function post(url, payload) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {'X-RoleTrail': 'local', 'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(typeof result.detail === 'string' ? result.detail : 'Check the entry.');
+  return result;
+}
+
+async function act(statusId, action) {
+  try { await action(); }
+  catch (error) { status(statusId, error.message); }
+}
+
+async function load() {
+  const response = await fetch('/api/outreach');
+  if (!response.ok) throw Error('Could not load outreach.');
+  const result = await response.json();
+  templates = result.templates;
+  smtpEnabled = result.smtp_enabled;
+  if (!el('channel').options.length) {
+    Object.keys(templates).forEach(channel => el('channel').append(new Option(channel, channel)));
+    if (params.get('channel') === 'linkedin') el('channel').value = 'LinkedIn connection';
+    if (catalogKey) {
+      const detail = await fetch('/api/catalog/jobs/' + encodeURIComponent(catalogKey));
+      if (!detail.ok) throw Error('The selected job is unavailable. Reopen outreach from the catalog.');
+      const {job} = await detail.json();
+      for (const [id, field] of [['company','company'], ['role','title'], ['link','url']]) {
+        el(id).value = job[field] || '';
+        el(id).readOnly = true;
+      }
+      el('job-context').textContent = job.company + ' · ' + job.title;
+      el('jobid').closest('label').hidden = true;
+      contextReady = true;
+      el('company').dispatchEvent(new Event('input'));
+    }
+    el('build').disabled = !contextReady;
+    messageReview();
+  }
+  el('rows').replaceChildren();
+  if (!result.rows.length) el('rows').textContent = 'No outreach logged yet.';
+  for (const row of result.rows) {
+    const item = node('div', '');
+    item.className = 'row';
+    item.append(node('strong', row.company + ' · ' + row.role),
+      node('div', [row.channel, row.state, row.due && 'Follow up ' + row.due].filter(Boolean).join(' · ')));
+    const delivery = result.email_receipts?.[row.id];
+    if (delivery) {
+      const labels = {ready: 'SMTP preview ready', sending: 'SMTP attempt reserved. Check the mailbox before any further action.',
+        accepted: 'Accepted by SMTP', refused: 'SMTP refused. Review settings before retrying.',
+        uncertain: 'SMTP acknowledgement missing. Check the mailbox before any further action.'};
+      item.append(node('div', labels[delivery] || ''));
+      const attempt = result.latest_email_attempts?.[row.id];
+      if (attempt) {
+        item.append(node('div', 'Last attempt ' + attempt.attempted_at + ' · Message-ID ' + attempt.message_id));
+        if (['sending', 'uncertain'].includes(attempt.status)) {
+          item.append(node('div', 'Use this ID to check your provider’s delivery logs. Mark Sent by me only after confirming acceptance.'));
+        }
+      }
+    }
+    if (stages[row.state]) {
+      const controls = node('div', '');
+      controls.className = 'actions';
+      const stage = node('select', '');
+      stage.setAttribute('aria-label', 'Stage for ' + row.company + ' ' + row.role);
+      stages[row.state].forEach(state => stage.append(new Option(state, state)));
+      const due = node('input', '');
+      due.type = 'date';
+      due.setAttribute('aria-label', 'Follow-up date for ' + row.company + ' ' + row.role);
+      due.value = row.due || '';
+      const save = node('button', 'Update');
+      save.onclick = () => act('tracker-status', async () => {
+        await post('/api/outreach/' + row.id, {state: stage.value, due: due.value || null});
+        await load();
+        status('tracker-status', 'Outreach updated.');
+      });
+      controls.append(stage, due, save);
+      item.append(controls);
+    }
+    el('rows').append(item);
+  }
+}
+
+el('message-form').onsubmit = event => {
+  event.preventDefault();
+  act('message-status', () => {
+    clearPreview();
+    logId = null;
+    messageDraft = composeMessage();
+    el('draft').value = messageDraft.draft;
+    el('message-reviewed').checked = false;
+    messageReview();
+    status('message-status', 'Draft ready to review.');
+  });
+};
+el('message-form').oninput = event => {
+  if (event.target.id === 'contact-role') {
+    updateHandoff(!!messageDraft && el('message-reviewed').checked);
+    return;
+  }
+  clearPreview();
+  logId = null;
+  if (messageDraft) status('message-status', 'Build a new draft to use the updated details.');
+  messageDraft = null;
+  el('message-reviewed').checked = false;
+  messageReview();
+};
+el('draft').oninput = () => {
+  clearPreview();
+  el('message-reviewed').checked = false;
+  messageReview();
+};
+el('message-reviewed').onchange = () => { clearPreview(); messageReview(); };
+for (const id of ['recipient','linkedin-profile']) el(id).oninput = () => {
+  clearPreview();
+  el('message-reviewed').checked = false;
+  messageReview();
+};
+el('preview-email').onclick = () => act('message-status', async () => {
+  if (deliveryBusy || !messageDraft || !el('message-reviewed').checked) return;
+  deliveryBusy = true;
+  clearPreview();
+  messageReview();
+  const version = previewVersion;
+  const fields = {...emailFields(), recipient: value('recipient'), company: messageDraft.company,
+    role: messageDraft.role, channel: messageDraft.channel, catalog_key: catalogKey, log_id: logId};
+  try {
+    const result = await post('/api/outreach/email/preview', fields);
+    if (version !== previewVersion) return;
+    logId = result.log_id;
+    emailPreview = {...fields, ticket: result.ticket, confirmed: true};
+    el('envelope').textContent = 'From ' + result.sender + ' · To ' + result.recipient;
+    el('delivery-text').textContent = result.subject + '\n\n' + result.body;
+    el('delivery-review').hidden = false;
+    status('message-status', 'Review the addressed email before sending.');
+  } finally { deliveryBusy = false; messageReview(); }
+});
+el('send-email').onclick = () => act('message-status', async () => {
+  if (deliveryBusy || !emailPreview || !el('message-reviewed').checked) return;
+  const approved = emailPreview;
+  attemptedEnvelope = JSON.stringify([approved.recipient, approved.subject, approved.body]);
+  clearPreview();
+  deliveryBusy = true;
+  messageReview();
+  try {
+    const result = await post('/api/outreach/email/send', approved);
+    const messages = {accepted: 'SMTP accepted your email. The tracker records it as sent.',
+      refused: 'SMTP refused the email. Check account settings, then preview again.',
+      uncertain: 'Delivery is uncertain. Check your sending account before taking further action.'};
+    if (result.status === 'refused') attemptedEnvelope = null;
+    status('message-status', messages[result.status]);
+    await load();
+  } catch {
+    status('message-status', 'Could not confirm the send. Check the outreach tracker and sending mailbox before retrying.');
+  } finally { deliveryBusy = false; messageReview(); }
+});
+el('copy-message').onclick = () => copy('draft', 'message-status', 'Message');
+el('record').onclick = () => act('message-status', async () => {
+  const job = el('jobid');
+  if (!job.checkValidity()) {
+    job.reportValidity();
+    return;
+  }
+  const {company, role, channel} = messageDraft;
+  el('record').disabled = true;
+  try {
+    const result = await post('/api/outreach', {job_id: job.value ? Number(job.value) : null, catalog_key: catalogKey, company, role, channel});
+    logId = result.id;
+    status('message-status', 'Reviewed draft logged.');
+    await load();
+  } finally { messageReview(); }
+});
+
+el('profile-form').onsubmit = event => {
+  event.preventDefault();
+  act('profile-status', () => {
+    const {headline, about} = composeProfile();
+    el('headline').value = headline;
+    el('about').value = about;
+    profileDraftCurrent = true;
+    el('profile-reviewed').checked = false;
+    profileReview();
+    status('profile-status', 'Headline and About drafts ready to review.');
+  });
+};
+el('profile-form').oninput = () => {
+  if (profileDraftCurrent) {
+    status('profile-status', 'Build new drafts to use the updated details.');
+  }
+  profileDraftCurrent = false;
+  el('profile-reviewed').checked = false;
+  profileReview();
+};
+for (const id of ['headline', 'about']) {
+  el(id).oninput = () => {
+    el('profile-reviewed').checked = false;
+    profileReview();
+  };
+}
+el('profile-reviewed').onchange = profileReview;
+el('copy-headline').onclick = () => copy('headline', 'profile-status', 'Headline');
+el('copy-about').onclick = () => copy('about', 'profile-status', 'About');
+{{CONNECTION_SEARCH_JS}}
+act('tracker-status', load);
+</script>
+</body>
+</html>

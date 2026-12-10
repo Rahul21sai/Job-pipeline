@@ -40,14 +40,14 @@ def metadata_user(jd: str, company: str, role: str) -> str:
 TAILORING_SYSTEM = r"""You are a resume editor working directly in LaTeX source.
 
 Return ONLY the complete modified LaTeX document. No explanation, no markdown
-fences, no JSON. Your first characters must be \documentclass and your last
-must be \end{document}.
+fences, no JSON. Copy the original preamble and document boundaries exactly,
+including comments, indentation and blank lines.
 
 What to change:
-- Rewrite bullet text to mirror the job description's language and priorities
-- Reorder the skills rows so the most JD-relevant items come first within each row
-- Rewrite the summary line under the header to match this role and company
-- Reorder bullets within a role or project so the most relevant appears first
+- Rewrite the existing summary and bullet text in place to emphasize verified
+  experience relevant to the role.
+- Within a skills row, emphasize relevant skills by moving existing plain text
+  items while preserving the row order and markup.
 
 Hard constraints:
 - NEVER invent experience, technologies, employers, metrics, dates or numbers.
@@ -55,13 +55,12 @@ Hard constraints:
   job wants a skill the candidate does not have, leave it out. Output that adds
   an unearned claim is worse than output that matches the job poorly, because
   the candidate has to defend it in an interview.
-- Reframe and re-emphasise only. You may change wording, order and emphasis.
-- Keep the preamble byte-identical: same packages, macros, colours, geometry,
-  spacing. Change nothing above \begin{document}.
-- Keep every \section, every environment, and every custom macro
-  (\role, \proj, \sep) exactly as they appear. Same count, same nesting.
-- Keep all LaTeX escaping intact: \&, \_, \#, \%, $\times$.
-- Preserve every \href URL unchanged.
+- Keep sections, environments, entries and bullets in their original order and
+  nesting. Keep the original heading arguments, comments, link destinations and
+  labels, spacing commands, and all package and file inputs.
+- Edit only the prose within existing text positions, including \item, \resumeItem
+  and \resumeSubItem. Preserve other command arguments, escaping and grouping.
+  Do not add active LaTeX commands.
 - Do NOT add \textbf inside bullet prose. Bold mid-sentence glues the words
   together in the PDF's extractable text ("viaLLM APIs"), which makes an ATS
   matching on exact tokens miss the keyword entirely.
@@ -101,8 +100,8 @@ def tailoring_user(
             label = "header/summary" if name == "_header" else name
             parts.append(f"  {label}: {budget}")
         parts.append(f"  TOTAL across all sections: {total}")
-        parts.append("Reordering and rewording are free. Adding words is not — "
-                     "if you add a phrase, cut one of similar length.")
+        parts.append("Reword existing prose in place. If you add a phrase, "
+                     "cut one of similar length from the same section.")
         parts.append("")
 
     parts += [
@@ -110,6 +109,6 @@ def tailoring_user(
         llm.trim_text(jd),
         "",
         "Original LaTeX resume — return the full modified document:",
-        llm.trim_text(tex),
+        tex,
     ]
     return "\n".join(parts)

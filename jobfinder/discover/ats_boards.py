@@ -3,9 +3,7 @@
 These are documented, unauthenticated, JSON, and intended for public
 consumption — no login, no scraping, no ToS problem, no ban risk.
 
-Coverage caveat worth being clear about: this reaches startups and mid-size
-product companies. It does not reach JPMorgan, Goldman Sachs, Visa or Apple,
-which run Workday or Taleo and publish no public API. Those stay manual-URL.
+JPMorgan, Goldman Sachs, Visa and Apple are covered by separate adapters.
 """
 from __future__ import annotations
 
@@ -32,6 +30,14 @@ def _json(url: str):
         return json.loads(fetch(url))
     except json.JSONDecodeError as exc:
         raise BoardError(f"{url} did not return JSON") from exc
+
+
+def _jobs(payload, board: str, key: str | None = None) -> list[dict]:
+    if key is not None:
+        payload = payload.get(key) if isinstance(payload, dict) else None
+    if not isinstance(payload, list) or any(not isinstance(job, dict) for job in payload):
+        raise BoardError(f"{board} did not return a list of job records")
+    return payload
 
 
 def _clean(raw: str | None) -> str:
@@ -93,7 +99,7 @@ def greenhouse(token: str, company: str | None = None,
         url += "?content=true"
     payload = _json(url)
     out: list[JobPosting] = []
-    for job in payload.get("jobs", []):
+    for job in _jobs(payload, "Greenhouse", "jobs"):
         location = (job.get("location") or {}).get("name", "")
         out.append(JobPosting(
             source=f"greenhouse:{token}",
@@ -112,7 +118,7 @@ def greenhouse(token: str, company: str | None = None,
 def lever(token: str, company: str | None = None) -> list[JobPosting]:
     payload = _json(LEVER_URL.format(token=token))
     out: list[JobPosting] = []
-    for job in payload if isinstance(payload, list) else []:
+    for job in _jobs(payload, "Lever"):
         categories = job.get("categories") or {}
         out.append(JobPosting(
             source=f"lever:{token}",
@@ -120,6 +126,8 @@ def lever(token: str, company: str | None = None) -> list[JobPosting]:
             company=company or config.company_name(token),
             title=job.get("text", ""),
             location=categories.get("location", ""),
+            employment_type=categories.get("commitment") or "",
+            workplace_type=job.get("workplaceType") or "",
             url=job.get("hostedUrl", ""),
             description=_clean(job.get("descriptionPlain")
                                or job.get("description")),
@@ -130,7 +138,7 @@ def lever(token: str, company: str | None = None) -> list[JobPosting]:
 def ashby(token: str, company: str | None = None) -> list[JobPosting]:
     payload = _json(ASHBY_URL.format(token=token))
     out: list[JobPosting] = []
-    for job in payload.get("jobs", []):
+    for job in _jobs(payload, "Ashby", "jobs"):
         if job.get("isListed") is False:
             continue
         low, currency = _annual_floor(job.get("compensation"))
@@ -142,6 +150,7 @@ def ashby(token: str, company: str | None = None) -> list[JobPosting]:
             company=company or config.company_name(token),
             title=job.get("title", ""),
             location=loc,
+            employment_type=job.get("employmentType") or "",
             workplace_type=workplace if workplace in ("Remote", "Hybrid", "OnSite") else "",
             annual_base_min=low, annual_base_currency=currency,
             url=job.get("jobUrl", ""),

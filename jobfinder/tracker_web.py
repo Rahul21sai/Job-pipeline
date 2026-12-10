@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from html import escape
 from urllib.parse import urlencode, quote
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
+from . import catalog, workspace_ui
 from . import store, tracker as t
 
 router = APIRouter()
@@ -15,6 +16,7 @@ MEDIA = {
 }
 OPTIONS = {
     "careers_page": "Company careers page",
+    "email_application": "Employer application mailbox",
     "hiring_manager_email": "Hiring manager email",
     "recruiter_inbound": "Recruiter contacted me",
     "cold_apply": "Cold application",
@@ -29,26 +31,89 @@ OPTIONS = {
     "referral_request": "Referral request",
 }
 STYLE = """
-:root{font:16px/1.5 system-ui,sans-serif;color:#172b31;background:#f4f7f6}
-*{box-sizing:border-box}body{max-width:1140px;margin:0 auto;padding:24px 18px 64px}
-a{color:#07594f}nav,.line,.stats,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-nav a:last-child{margin-left:auto}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;margin:24px 0 8px;letter-spacing:-.04em}
-h2{font-size:1.2rem;margin:0}h3{font-size:1.04rem;margin:0 0 .5em}
-.tag{letter-spacing:.12em;text-transform:uppercase;font-size:.76rem;font-weight:700;color:#116151}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));margin:20px 0}
-.stats div,.panel{background:white;border:1px solid #cadad4;border-radius:12px;padding:14px}
-.stats strong{font-size:1.7rem;display:block}.stats span,small,.meta{color:#495b60}.meta{margin:4px 0}
-.panel{margin:12px 0}details{margin-top:8px}summary{color:#124e45;cursor:pointer;font-weight:650}
-label{display:flex;flex-direction:column;font-weight:600;gap:4px;font-size:.9rem;max-width:100%}
-form{margin:12px 0;align-items:flex-end!important}
-input,select,button,.btn{font:inherit;padding:7px 10px;border-radius:7px;border:1px solid #a5bcb2;background:white;max-width:100%;color:inherit}
-button,.btn{cursor:pointer;background:#155449;color:white;border-color:#155449;font-weight:600;text-decoration:none}
-a:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #e48c18;outline-offset:2px}
-.badge{display:inline-block;padding:2px 9px;border-radius:15px;background:#e7f1eb;color:#18543a;font-size:.83rem}
-.attn{background:#fff0da;color:#704116}.facts{overflow-wrap:anywhere}code{font-size:.85rem}
-#notice{color:#992b28;font-weight:650}.empty{padding:25px;text-align:center;color:#42535a}
-table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px;border-bottom:1px solid #dde4e0;vertical-align:top;overflow-wrap:anywhere}
-@media(max-width:580px){body{padding:12px}.stats{grid-template-columns:1fr 1fr}nav a:last-child{margin-left:0}form.line{align-items:stretch!important}label{width:100%}}
+:root {
+  font: 14px/1.5 "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  color: #16181d;
+  background: #fafafa;
+  --surface: #fff;
+  --line: #e6e7eb;
+  --muted: #60646c;
+  --navy: #101828;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1160px; margin: auto; padding: 32px 24px 48px; }
+a { color: var(--navy); text-underline-offset: 3px; }
+.site-header { background: var(--surface); border-bottom: 1px solid var(--line); }
+nav, .line, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+nav { max-width: 1160px; margin: auto; padding: 10px 24px; }
+nav a { display: inline-block; padding: 6px 9px; color: var(--muted); text-decoration: none; border-radius: 6px; }
+nav a:hover, nav a[aria-current="page"] { color: var(--navy); background: #f1f2f4; }
+nav strong { margin-right: 12px; font-size: 1.15rem; letter-spacing: -.04em; }
+nav strong a { padding-left: 0; color: var(--navy); }
+.page-title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.page-title p { color: var(--muted); margin: 5px 0 0; }
+h1, h2, h3 { color: var(--navy); letter-spacing: -.025em; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 2.65rem); margin: 0; font-weight: 700; letter-spacing: -.045em; }
+h2 { font-size: 1.2rem; margin: 0; }
+.tag, small, .meta { color: var(--muted); }
+.tag { display: block; font-size: .8rem; margin-bottom: 4px; }
+.meta { margin: 4px 0; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
+.stats div, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.stats strong { display: block; font-size: 1.65rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stats span { color: var(--muted); }
+.panel { margin: 12px 0; min-width: 0; }
+details { margin-top: 8px; }
+summary { color: var(--navy); cursor: pointer; font-weight: 650; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; font-weight: 600; max-width: 100%; }
+form.line { margin: 12px 0 0; align-items: flex-end; }
+form.search { margin-bottom: 10px; }
+input, select, button, .btn {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #cfd2d8;
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+button, .btn { cursor: pointer; background: var(--navy); color: white; border-color: var(--navy); font-weight: 600; text-decoration: none; }
+button:hover, .btn:hover { background: #25334b; }
+button:disabled { cursor: wait; opacity: .65; }
+.btn.secondary { background: var(--surface); color: var(--navy); border-color: var(--line); }
+.btn.secondary:hover { background: #f1f2f4; }
+:focus-visible { outline: 2px solid #3659a5; outline-offset: 2px; }
+.list-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
+.filters a { padding: 6px 9px; color: var(--muted); text-decoration: none; border-radius: 6px; font-weight: 600; }
+.filters a:hover, .filters a[aria-current="page"] { background: #edf0f4; color: var(--navy); }
+.search label { flex: 1 1 190px; }
+.entries { display: grid; gap: 8px; }
+.entry { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 0; }
+.entry h3 { margin: 0 0 4px; font-size: 1rem; overflow-wrap: anywhere; }
+.entry h3 a { text-decoration: none; }
+.entry h3 a:hover { text-decoration: underline; }
+.entry-status { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #f1f2f4; color: #3f4858; font-size: .8rem; }
+.attn { background: #fff1dc; color: #704116; }
+.facts { overflow-wrap: anywhere; }
+code { font-size: .85rem; }
+#notice:not(:empty) { background: #fff1f0; color: #992b28; border: 1px solid #ffd5d0; border-radius: 8px; padding: 10px 12px; font-weight: 650; }
+.empty { margin: 0; padding: 25px; text-align: center; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+td, th { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+footer { margin-top: 16px; }
+.pager:not(:empty) { margin-bottom: 8px; }
+@media (max-width: 580px) {
+  main { padding: 20px 14px 36px; }
+  nav { padding: 8px 14px; gap: 3px; }
+  nav strong { width: 100%; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .entry { align-items: flex-start; flex-direction: column; gap: 6px; }
+  form.line:not(.search) { align-items: stretch; flex-direction: column; }
+  label, label > input, label > select { width: 100%; min-width: 0; }
+}
 """
 
 
@@ -94,6 +159,12 @@ def detail(conn, r):
             f' · <a href="{esc(link)}" target="_blank" rel="noopener noreferrer">Open posting ↗</a>'
         )
     desc += "</p>"
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='application_email_receipts'").fetchone():
+        delivery = conn.execute("""SELECT state, message_id, job_key FROM application_email_receipts e
+            JOIN resume_versions v ON e.version=v.id WHERE app=?""", (app,)).fetchone()
+        if delivery:
+            href = "/autofill?" + urlencode({"job": delivery["job_key"]}) + "#email-application"
+            desc += f'<p class="meta">Application email · {esc(delivery["state"])} · <a href="{esc(href)}">View delivery receipt</a></p>'
     if r["applied_at"] or stage != "prepared":
         desc += (
             f'<p class="facts">Submitted <b>{esc(r["applied_at"] or "date unavailable")}</b>'
@@ -184,7 +255,7 @@ def detail(conn, r):
 
 
 @router.get("/tracker", response_class=HTMLResponse)
-def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = ""):
+def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "", catalog_key: str = ""):
     with t.session() as conn:
         d = t.dashboard(conn)
         rows = d["rows"]
@@ -213,6 +284,16 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
         focused = (
             '<div class="panel">' + detail(conn, t.row(conn, id)) + "</div>" if selected else ""
         )
+        if catalog_key:
+            vacancy = catalog._lookup(conn, catalog_key)
+            focused += (
+                '<section class="panel"><span class="tag">Selected opening</span>'
+                f"<h2>{esc(vacancy['title'])} · {esc(vacancy['company'])}</h2>"
+                + form("/api/tracker/from-catalog",
+                       f'<input type="hidden" name="catalog_key" value="{esc(catalog_key)}">',
+                       "Open or create tracking record")
+                + "<p>Record the submission date and résumé after applying.</p></section>"
+            )
         if job_id:
             job = store.get_job(conn, job_id)
             if job is None:
@@ -238,9 +319,11 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
                 else ""
             )
             items.append(
-                f'<article class="panel"><span class="badge">{esc(r["outcome"].title())}</span>{due}'
-                f'<h2><a href="/tracker?id={ident}#record">{esc(r["role"])} · {esc(r["company"])}</a></h2>'
-                f"<small>Record {ident} · {esc(r['applied_at'] or 'No submission date')}</small></article>"
+                f'<article class="panel entry"><div>'
+                f'<h3><a href="/tracker?id={ident}#record">{esc(r["role"])} · {esc(r["company"])}</a></h3>'
+                f"<small>Record {ident} · {esc(r['applied_at'] or 'No submission date')}</small></div>"
+                f'<div class="entry-status"><span class="badge">{esc(r["outcome"].title())}</span>'
+                f"{due}</div></article>"
             )
         pager = " ".join(
             f'<a href="/tracker?{esc(urlencode(dict(view=view, q=q, p=n)))}">{label}</a>'
@@ -254,21 +337,39 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
             + input_("Job posting link", "posting", "url", "required"),
             "Add to tracker",
         )
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Application tracker · Req Radar</title><style>{STYLE}</style><body>
-    <nav><a href="/">← Job dashboard</a><a href="/markets">Browse markets</a><a href="/leads">Research inbox</a><a href="/outreach">Outreach and referrals</a></nav>
-    <h1>Application tracker</h1><p>Keep a record of what you sent, the resume you used, and when to follow up.</p>
-    <div class="stats">{stats}</div><div class="actions"><a class="btn" href="/api/tracker/export.xlsx">Download Excel</a>
-    <a href="/api/tracker/export.csv">Download CSV</a><a href="/tracker?view=due">Follow-ups due</a>
-    <a href="/tracker?view=draft">Prepared only</a><a href="/tracker">All applications</a></div>
-    <div id="notice" role="alert"></div><section id="record">{focused}</section>
-    <details class="panel"><summary>Add a job from another platform</summary>{manual}</details>
-    <form class="line" action="/tracker" method="get"><input type="hidden" name="view" value="{esc(view)}">
-    <label>Find a company or role<input name="q" value="{esc(q)}"></label><button>Search</button></form>
-    <h2>{"Due follow-ups" if view == "due" else "Prepared applications" if view == "draft" else "Applications"} ({len(rows)})</h2>
-    {"".join(items) or '<p class="panel empty">No applications in this view.</p>'}
-    <div class="line">{pager}</div><small>Dates for follow-ups use this computer’s local day, {esc(d["today"])}. Recorded timestamps use UTC.</small>
-    <script>{SCRIPT}</script></body></html>"""
+    filters = "".join(
+        f'<a href="{url}"{(" aria-current=page" if active else "")}>{label}</a>'
+        for url, label, active in (
+            ("/tracker", "All applications", view not in {"due", "draft"}),
+            ("/tracker?view=draft", "Prepared only", view == "draft"),
+            ("/tracker?view=due", "Follow-ups due", view == "due"),
+        )
+    )
+    return f"""<!doctype html>
+    <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Application tracker · RoleTrail</title><style>{STYLE}{workspace_ui.STYLE}</style></head><body>
+    {workspace_ui.navigation("tracker")}
+    <main>
+      <header class="page-title">
+        <div><h1>Application tracker</h1><p>Keep a record of what you sent, the resume you used, and when to follow up.</p></div>
+        <div class="actions"><a class="btn secondary" href="/api/tracker/export.csv">Download CSV</a>
+        <a class="btn" href="/api/tracker/export.xlsx">Download Excel</a></div>
+      </header>
+      <div class="stats">{stats}</div>
+      <div id="notice" role="alert"></div><section id="record">{focused}</section>
+      <details class="panel"><summary>Add a job from another platform</summary>{manual}</details>
+      <section aria-labelledby="application-list">
+        <div class="list-heading">
+          <h2 id="application-list">{"Due follow-ups" if view == "due" else "Prepared applications" if view == "draft" else "Applications"} ({len(rows)})</h2>
+          <div class="actions filters" role="group" aria-label="Application views">{filters}</div>
+        </div>
+        <form class="line search" action="/tracker" method="get"><input type="hidden" name="view" value="{esc(view)}">
+          <label>Find a company or role<input type="search" name="q" value="{esc(q)}"></label><button>Search</button>
+        </form>
+        <div class="entries">{"".join(items) or '<p class="panel empty">No applications in this view.</p>'}</div>
+      </section>
+      <footer><div class="line pager">{pager}</div><small>Dates for follow-ups use this computer’s local day, {esc(d["today"])}. Recorded timestamps use UTC.</small></footer>
+    </main><script>{SCRIPT}</script></body></html>"""
 
 
 SCRIPT = """
@@ -283,7 +384,7 @@ document.addEventListener('submit', async function(event){
    for (const f of form.querySelectorAll('[type=datetime-local]')) {
      if(f.value) data.set(f.name,new Date(f.value).toISOString());
    }
-   const r=await fetch(form.dataset.path,{method:'POST',headers:{'X-Req-Radar':'tracker'},body:data});
+   const r=await fetch(form.dataset.path,{method:'POST',headers:{'X-RoleTrail':'tracker'},body:data});
    const result=await r.json();
    if(!r.ok) throw Error(typeof result.detail==='string'?result.detail:'Please check the form fields.');
    const next='/tracker?id='+encodeURIComponent(result.id)+'#record';
@@ -294,9 +395,12 @@ document.addEventListener('submit', async function(event){
 """
 
 
-def write(app, fn, header):
-    if header != "tracker":
+def require_tracker_form(request: Request):
+    if all(request.headers.get(name) != "tracker" for name in ("x-roletrail", "x-req-radar")):
         raise HTTPException(403, "Use the local tracker form.")
+
+
+def write(app, fn):
     try:
         with t.session(write=True) as conn:
             result = fn(conn)
@@ -307,22 +411,42 @@ def write(app, fn, header):
         raise HTTPException(400, str(exc)) from None
 
 
-@router.post("/api/tracker/from-job")
-def from_job(job_id: int = Form(...), x_req_radar: str = Header("")):
-    return write(None, lambda c: t.add_discovered(c, job_id), x_req_radar)
+@router.post("/api/tracker/from-job", dependencies=[Depends(require_tracker_form)])
+def from_job(job_id: int = Form(...)):
+    return write(None, lambda c: t.add_discovered(c, job_id))
 
 
-@router.post("/api/tracker/add")
+@router.post("/api/tracker/from-catalog", dependencies=[Depends(require_tracker_form)])
+def from_catalog(catalog_key: str = Form(...)):
+    def track(conn):
+        vacancy = catalog._lookup(conn, catalog_key)
+        aliases, conflict = catalog.vacancy_aliases(conn, vacancy["company"], vacancy["url"])
+        if aliases and not conflict:
+            placeholders = ",".join("?" for _ in aliases)
+            matched = conn.execute(
+                "SELECT id FROM (" + t.QUERY + ") WHERE lower(company)=lower(?) "
+                + f"AND job_url IN ({placeholders}) LIMIT 2", (vacancy["company"], *aliases),
+            ).fetchall()
+            if len(matched) > 1:
+                raise ValueError("Multiple tracking records exist for this vacancy. Review them in Applications.")
+            if matched:
+                return matched[0]["id"]
+        if vacancy.get("job_id"):
+            return t.add_discovered(conn, vacancy["job_id"])
+        return t.add_external(conn, vacancy["company"], vacancy["title"], vacancy["url"])
+    return write(None, track)
+
+
+@router.post("/api/tracker/add", dependencies=[Depends(require_tracker_form)])
 def add(
     company: str = Form(...),
     role: str = Form(...),
     posting: str = Form(...),
-    x_req_radar: str = Header(""),
 ):
-    return write(None, lambda c: t.add_external(c, company, role, posting), x_req_radar)
+    return write(None, lambda c: t.add_external(c, company, role, posting))
 
 
-@router.post("/api/tracker/{app}/sent")
+@router.post("/api/tracker/{app}/sent", dependencies=[Depends(require_tracker_form)])
 def sent(
     app: int,
     at: str = Form(...),
@@ -331,7 +455,6 @@ def sent(
     source: str = Form("prepared"),
     posting: str = Form(""),
     pdf: UploadFile | None = File(None),
-    x_req_radar: str = Header(""),
 ):
     def apply(c):
         t.record_sent(
@@ -346,18 +469,17 @@ def sent(
             uploaded=pdf.file.read(t.MAX_PDF + 1) if pdf and source == "upload" else None,
         )
 
-    return write(app, apply, x_req_radar)
+    return write(app, apply)
 
 
-@router.post("/api/tracker/{app}/action")
+@router.post("/api/tracker/{app}/action", dependencies=[Depends(require_tracker_form)])
 def change(
     app: int,
     kind: str = Form(...),
     value: str = Form(""),
     at: str = Form(""),
-    x_req_radar: str = Header(""),
 ):
-    return write(app, lambda c: t.action(c, app, kind, value, at), x_req_radar)
+    return write(app, lambda c: t.action(c, app, kind, value, at))
 
 
 @router.get("/api/tracker/{app}/resume")

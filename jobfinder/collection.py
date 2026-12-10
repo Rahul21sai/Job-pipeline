@@ -1,0 +1,456 @@
+"""Durable, opt-in local collection. Run with --status, --due or --worker."""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import sqlite3
+from threading import Event, Thread
+from time import time
+
+from . import (
+    config,
+    connections,
+    connector_vault,
+    inbox_sources,
+    leads,
+    mail_import,
+    provider_setup_service,
+)
+
+SOURCES = ("boards", "gmail", "telegram", "x", "instagram")
+DEFAULT_INTERVAL = 360
+MIN_INTERVAL, MAX_INTERVAL = 15, 7 * 24 * 60
+POLL_SECONDS = 30
+PROVENANCE = {
+    "gmail": "Scheduled Gmail label",
+    "telegram": "Scheduled Telegram owner inbox",
+    "x": "Scheduled X recent search",
+    "instagram": "Scheduled Instagram hashtag",
+}
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS collection_schedules(
+    source TEXT PRIMARY KEY, enabled INTEGER NOT NULL, interval_minutes INTEGER NOT NULL,
+    value TEXT NOT NULL, next_due INTEGER, generation INTEGER NOT NULL DEFAULT 1,
+    cursor TEXT NOT NULL DEFAULT '', cursor_owner TEXT NOT NULL DEFAULT '', failures INTEGER NOT NULL DEFAULT 0,
+    last_state TEXT, finished INTEGER, active_run INTEGER
+);
+CREATE TABLE IF NOT EXISTS collection_runs(
+    id INTEGER PRIMARY KEY, source TEXT NOT NULL, state TEXT NOT NULL, started INTEGER NOT NULL,
+    finished INTEGER, received INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
+def _open(path, *, read=False):
+    target = Path(path).resolve()
+    uri = target.as_uri() + "?mode=ro" if read else str(target)
+    conn = sqlite3.connect(uri, uri=read, timeout=10)
+    conn.row_factory = sqlite3.Row
+    return closing(conn)
+
+
+def _utc(timestamp):
+    return (
+        datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="seconds")
+        if timestamp is not None
+        else None
+    )
+
+
+def _default(source):
+    return dict(
+        source=source,
+        enabled=False,
+        interval_minutes=DEFAULT_INTERVAL,
+        value="",
+        next_run_at=None,
+        last_state=None,
+        last_finished_at=None,
+        failures=0,
+        running=False,
+    )
+
+
+def status(path=None):
+    path = Path(path or config.DB_PATH)
+    schedules = {source: _default(source) for source in SOURCES}
+    runs = []
+    if path.is_file():
+        with _open(path, read=True) as conn:
+            conn.execute("BEGIN")
+            if conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='collection_schedules' AND type='table'"
+            ).fetchone():
+                for row in conn.execute("SELECT * FROM collection_schedules"):
+                    schedules[row["source"]] = dict(
+                        source=row["source"],
+                        enabled=bool(row["enabled"]),
+                        interval_minutes=row["interval_minutes"],
+                        value=row["value"],
+                        failures=row["failures"],
+                        next_run_at=_utc(row["next_due"]),
+                        last_state=row["last_state"],
+                        last_finished_at=_utc(row["finished"]),
+                        running=row["active_run"] is not None,
+                    )
+                for row in conn.execute("SELECT * FROM collection_runs ORDER BY id DESC LIMIT 25"):
+                    runs.append(
+                        dict(
+                            source=row["source"],
+                            state=row["state"],
+                            started_at=_utc(row["started"]),
+                            finished_at=_utc(row["finished"]),
+                            received=row["received"],
+                            added=row["added"],
+                        )
+                    )
+    return {"schedules": list(schedules.values()), "runs": runs}
+
+
+def configure(source, enabled, interval_minutes=DEFAULT_INTERVAL, value="", *, path=None, now=None):
+    if source not in SOURCES or type(enabled) is not bool:
+        raise ValueError("Choose a supported source and schedule state.")
+    if type(interval_minutes) is not int or not MIN_INTERVAL <= interval_minutes <= MAX_INTERVAL:
+        raise ValueError("Choose an interval from 15 minutes to 7 days.")
+    if not isinstance(value, str) or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise ValueError("Enter a valid source setting.")
+    value = value.strip()
+    if source == "instagram":
+        value = value.removeprefix("#")
+    valid = {
+        "boards": not value,
+        "telegram": not value,
+        "gmail": len(value) <= 225 and (bool(value) or not enabled),
+        "x": len(value) <= 512 and (bool(value) or not enabled),
+        "instagram": bool(re.fullmatch(r"\w{1,100}", value)) or not value and not enabled,
+    }
+    if not valid[source]:
+        raise ValueError("Check the custom label, search query or hashtag for this source.")
+    now = int(time() if now is None else now)
+    path = Path(path or config.DB_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _open(path) as conn, conn:
+        conn.executescript(SCHEMA)
+        conn.execute("BEGIN IMMEDIATE")
+        old = conn.execute(
+            "SELECT * FROM collection_schedules WHERE source=?", (source,)
+        ).fetchone()
+        if old and (old["enabled"], old["interval_minutes"], old["value"]) == (
+            enabled,
+            interval_minutes,
+            value,
+        ):
+            return
+        # Preserve the committed queue position across pause/resume. A scope edit starts over.
+        cursor = old["cursor"] if old and old["value"] == value else ""
+        conn.execute(
+            """
+            INSERT INTO collection_schedules(source, enabled, interval_minutes, value, next_due, cursor)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(source) DO UPDATE SET enabled=excluded.enabled,
+            interval_minutes=excluded.interval_minutes, value=excluded.value, next_due=excluded.next_due,
+            cursor=excluded.cursor, generation=generation+1, failures=0""",
+            (source, enabled, interval_minutes, value, now if enabled else None, cursor),
+        )
+
+
+@dataclass(frozen=True)
+class Batch:
+    state: str = "ok"
+    signals: tuple = ()
+    cursor: str = ""
+    received: int = 0
+    added: int = 0
+
+
+def _boards():
+    from jf import _sweep
+    from . import workbench
+    from .profile import load_profile
+
+    run_id = workbench.reserve_scan()
+    if run_id is None:
+        return Batch("busy")
+    state = "failed"
+    healthy = failures = received = added = 0
+    try:
+        sweep = _sweep(load_profile(), classify=False, fetch_jds=False, verbose=False)
+        state, healthy, failures = workbench.source_coverage(sweep)
+        received, added = len(sweep.postings), sweep.new_count
+    finally:
+        workbench.finish_scan(run_id, state, received, added, healthy, failures)
+    return Batch(state, received=received, added=added)
+
+
+def collect(source, value, cursor):
+    """Use the same scoped credentials, protocol validation and link allowlist as live intake."""
+    api = inbox_sources
+    if source == "boards":
+        return _boards()
+
+    # Advance the queue position only after the corresponding links commit.
+    next_cursor = ""
+    partial = False
+
+    def request(provider, method, url, **kwargs):
+        nonlocal next_cursor, partial
+        gmail_page = source == "gmail" and url == api.GMAIL + "/messages"
+        telegram_page = source == "telegram" and url.endswith("/getUpdates")
+        if cursor and (gmail_page or telegram_page):
+            kwargs["params"]["pageToken" if gmail_page else "offset"] = cursor
+        try:
+            response = api.request(provider, method, url, **kwargs)
+        except api.InboxProblem as error:
+            # Gmail may expire a page token between periodic runs. Restart just
+            # that list query. Previously committed links are idempotent.
+            if not (gmail_page and cursor and str(error).startswith("Gmail returned HTTP 400.")):
+                raise
+            del kwargs["params"]["pageToken"]
+            response = api.request(provider, method, url, **kwargs)
+        if response.get("error"):
+            raise ValueError("Provider reported an error")
+        if source == "x" and response.get("errors"):
+            if not response.get("data"):
+                raise ValueError("Search returned only errors")
+            partial = True
+        if gmail_page:
+            token = response.get("nextPageToken", "")
+            if not isinstance(token, str) or not re.fullmatch(r"[a-zA-Z0-9_+/=%.-]{0,2048}", token):
+                raise ValueError("Invalid page token")
+            next_cursor = token
+        if telegram_page:
+            rows = response.get("result")
+            if (
+                not isinstance(rows, list)
+                or len(rows) > 100
+                or any(
+                    not isinstance(row, dict)
+                    or type(row.get("update_id")) is not int
+                    or not 0 <= row["update_id"] < 2**63 - 1
+                    for row in rows
+                )
+            ):
+                raise ValueError("Invalid update identifiers")
+            next_cursor = str(max(row["update_id"] for row in rows) + 1) if rows else cursor
+        return response
+
+    if source == "gmail":
+        token = api.google_access_token(request, "JOBFINDER_GMAIL_OAUTH_FILE", api.GMAIL_SCOPE)
+        messages, _ = api.gmail_messages(request, value, 10, token)
+        signals = api.collect(
+            url for raw in messages for _, url in mail_import.inspect_message(raw).links
+        )
+    elif source == "telegram":
+        signals = api.telegram_signals(request, 100)
+    elif source == "x":
+        signals = api.x_signals(request, value, 10)
+    elif source == "instagram":
+        signals = api.instagram_signals(request, value, 10)
+    else:
+        raise ValueError("Unknown source")
+    return Batch(
+        "partial" if partial else "ok",
+        signals=tuple(signals),
+        cursor=next_cursor,
+        received=len(signals),
+    )
+
+
+def _claim(path, source, now):
+    with _open(path) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if "cursor_owner" not in {
+            column[1] for column in conn.execute("PRAGMA table_info(collection_schedules)")
+        }:
+            # Legacy offsets have no account provenance. The first bound run starts afresh.
+            conn.execute(
+                "ALTER TABLE collection_schedules ADD COLUMN cursor_owner TEXT NOT NULL DEFAULT ''"
+            )
+        row = conn.execute(
+            "SELECT * FROM collection_schedules WHERE source=?", (source,)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["active_run"] is not None:
+            # The OS released the previous worker's exclusive sidecar lock on exit.
+            conn.execute(
+                "UPDATE collection_runs SET state='interrupted',finished=? WHERE id=?",
+                (now, row["active_run"]),
+            )
+            conn.execute(
+                """UPDATE collection_schedules SET active_run=NULL,last_state='interrupted',
+                         finished=? WHERE source=?""",
+                (now, source),
+            )
+        if not row["enabled"] or row["next_due"] is None or row["next_due"] > now:
+            return None
+        run_id = conn.execute(
+            "INSERT INTO collection_runs(source,state,started) VALUES(?,'running',?)", (source, now)
+        ).lastrowid
+        conn.execute(
+            "UPDATE collection_schedules SET active_run=? WHERE source=?", (run_id, source)
+        )
+        return row, run_id
+
+
+def _finish(path, row, run_id, result, now, *, cursor_owner=None):
+    source, state = row["source"], result.state
+    with _open(path) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        current = conn.execute(
+            "SELECT * FROM collection_schedules WHERE source=?", (source,)
+        ).fetchone()
+        added = result.added
+        if current["generation"] != row["generation"]:
+            state = "reconfigured"
+        elif state == "reconfigured":
+            # Account replacement during provider I/O makes this batch and its offsets obsolete.
+            conn.execute(
+                """UPDATE collection_schedules SET cursor='',cursor_owner='',next_due=?,
+                         failures=0 WHERE source=?""",
+                (now, source),
+            )
+        elif state in {"ok", "partial"}:
+            for item in result.signals:
+                added += leads.add_signal(
+                    conn,
+                    kind=item.kind,
+                    title=f"{item.platform} research lead",
+                    url=item.url,
+                    source=PROVENANCE[source],
+                )
+        if state != "reconfigured":
+            bad = state in {"failed", "partial"}
+            failures = min(row["failures"] + 1, 32) if bad else 0
+            interval = row["interval_minutes"] * 60
+            delay = min(300 * 2 ** min(6, failures - 1), interval) if bad else interval
+            if state == "busy":
+                delay = 300
+            owner = row["cursor_owner"] if cursor_owner is None else cursor_owner
+            previous = row["cursor"] if owner == row["cursor_owner"] else ""
+            cursor = result.cursor if state == "ok" else previous
+            conn.execute(
+                "UPDATE collection_schedules SET next_due=?,failures=?,cursor=?,cursor_owner=? WHERE source=?",
+                (now + delay, failures, cursor, owner, source),
+            )
+        conn.execute(
+            "UPDATE collection_schedules SET active_run=NULL,last_state=?,finished=? WHERE source=?",
+            (state, now, source),
+        )
+        conn.execute(
+            "UPDATE collection_runs SET state=?,finished=?,received=?,added=? WHERE id=?",
+            (state, now, result.received, added, run_id),
+        )
+        conn.execute("""DELETE FROM collection_runs WHERE finished IS NOT NULL AND id NOT IN
+                     (SELECT id FROM collection_runs ORDER BY id DESC LIMIT 200)""")
+    return state
+
+
+def _collect_private(path, row, run_id, clock):
+    source = row["source"]
+    settings = provider_setup_service.auth_snapshot(source)
+    owner = provider_setup_service.fingerprint(settings)
+    cursor = row["cursor"] if row["cursor_owner"] == owner else ""
+    with connector_vault.using(source, settings):
+        batch = collect(source, row["value"], cursor)
+    # Account changes and receipt commits serialize in the same order. The
+    # short guard excludes settings writes while the local inbox transaction runs.
+    with provider_setup_service.identity_guard(source, owner) as matches:
+        if not matches:
+            batch = Batch("reconfigured")
+        return _finish(path, row, run_id, batch, int(clock()), cursor_owner=owner)
+
+
+def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOURCES):
+    path = Path(path or config.DB_PATH)
+    if collector is collect and not config.is_owner_database(path):
+        raise ValueError("Live collection uses this checkout's owner database.")
+    if not path.is_file():
+        return {}
+    with _open(path, read=True) as conn:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='collection_schedules'"
+        ).fetchone():
+            return {}
+        due = conn.execute(
+            """SELECT source FROM collection_schedules WHERE active_run IS NOT NULL
+                           OR (enabled=1 AND next_due<=?) ORDER BY next_due,source""",
+            (int(clock()),),
+        ).fetchall()
+    results = {}
+    for (source,) in due:
+        if stop is not None and stop.is_set():
+            break
+        if source not in SOURCES or source not in sources:
+            continue
+        try:
+            # A SQLite lock on a separate file holds across network I/O without locking the app DB.
+            # OS process exit releases it immediately. Recheck the schedule under the lock.
+            with connections._run_lock(path, "collect-" + source):
+                claim = _claim(path, source, int(clock()))
+                if claim is None:
+                    continue
+                row, run_id = claim
+                try:
+                    if source in PROVENANCE and collector is collect:
+                        results[source] = _collect_private(path, row, run_id, clock)
+                    else:
+                        batch = collector(source, row["value"], row["cursor"])
+                        results[source] = _finish(path, row, run_id, batch, int(clock()))
+                except Exception:
+                    # Request URLs or exceptions can contain bot tokens and private message data.
+                    results[source] = _finish(path, row, run_id, Batch("failed"), int(clock()))
+        except connections.IntegrationError:
+            continue  # A live worker owns this source.
+    return results
+
+
+def _loop(stop):
+    while not stop.is_set():
+        try:
+            run_due(stop=stop)
+        except (sqlite3.Error, OSError):
+            pass  # A temporarily unavailable local DB is retried at the next tick.
+        stop.wait(POLL_SECONDS)
+
+
+def start_worker():
+    stop = Event()
+    thread = Thread(target=_loop, args=(stop,), name="roletrail-collector", daemon=True)
+    thread.start()
+    return stop, thread
+
+
+def stop_worker(worker):
+    stop, thread = worker
+    stop.set()
+    thread.join(timeout=1)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    for option in ("status", "due", "worker"):
+        mode.add_argument("--" + option, action="store_true")
+    args = parser.parse_args(argv)
+    if args.status:
+        print(json.dumps(status(), indent=2))
+    elif args.due:
+        results = run_due()
+        print(json.dumps(results))
+        return int(any(state in ("failed", "partial") for state in results.values()))
+    else:
+        try:
+            _loop(Event())
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

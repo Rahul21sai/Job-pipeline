@@ -83,13 +83,14 @@ without several of them editing one shared file.
 """
 from __future__ import annotations
 
+import re
 import urllib.parse
 
-from .base import JobPosting, fetch, html_to_text
+from . import oracle_hcm
+from .base import JobPosting, fetch
 
 HOST = "hdpc.fa.us2.oraclecloud.com"
 REQS_PATH = "/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
-DETAIL_PATH = "/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
 SITES_PATH = "/hcmRestApi/resources/latest/recruitingCESites"
 
 #: The candidate-facing posting page. Inside the `/roles/` prefix that
@@ -230,6 +231,7 @@ def jobs(host: str, site_number: str, company: str, keyword: str = "",
             # not normalisable by substring match, so canonicalising here would
             # lose information the scorer needs.
             location=_text(req.get("PrimaryLocation")).strip(),
+            workplace_type=_text(req.get("WorkplaceType")).strip(),
             url=ROLE_URL.format(req=req_id) if req_id else "",
             # Intentionally empty — see docstring #3. `description()` fetches
             # the real JD for the handful of rows worth one.
@@ -242,33 +244,23 @@ def jobs(host: str, site_number: str, company: str, keyword: str = "",
 
 def description(req_id: str, *, host: str = HOST,
                 site_number: str = LATERAL_SITE) -> str:
-    """The full JD for one requisition, as plain text.
+    """Read the full JD for a known requisition on the candidate site."""
+    url = oracle_hcm.detail_url(host, site_number, str(req_id))
+    try:
+        return oracle_hcm.read_detail(fetch(url, allow_redirects=False))
+    except (TypeError, ValueError, oracle_hcm.BoardError) as exc:
+        raise BoardError(f"{url} did not return a job description") from exc
 
-    A second request, made lazily: the list payload carries nothing usable
-    (docstring #3), and fetching 845 descriptions to rank a list that only needs
-    title and location is the traffic-for-nothing this project avoids
-    everywhere else.
 
-    Returns the description, responsibilities and qualifications blocks in that
-    order, joined and stripped of HTML. Goldman leaves the latter two empty on
-    this tenant, but they are populated on other Oracle sites and the gate wants
-    them first when they are there, so both are read rather than assumed absent.
-    """
-    finder = (f"ById;Id={urllib.parse.quote(str(req_id), safe='')},"
-              f"siteNumber={site_number}")
-    url = (f"https://{host}{DETAIL_PATH}?onlyData=true&expand=all"
-           f"&finder={finder}")
-    payload = _json(url)
-
-    items = payload.get("items") if isinstance(payload, dict) else None
-    if not items or not isinstance(items, list) or not isinstance(items[0], dict):
-        raise BoardError(
-            f"{url} answered without a requisition. An empty answer here means "
-            f"the JD was not read, not that the requisition has no JD."
-        )
-    detail = items[0]
-    blocks = [_text(detail.get(key)) for key in
-              ("ExternalDescriptionStr", "ExternalResponsibilitiesStr",
-               "ExternalQualificationsStr")]
-    raw = "\n".join(block for block in blocks if block.strip())
-    return html_to_text(raw) if raw.strip() else ""
+def detail_url_for(posting: JobPosting) -> str:
+    """Map a branded public roles URL to its verified Oracle candidate site."""
+    parts = urllib.parse.urlsplit(posting.url)
+    match = re.fullmatch(r"/roles/(\d+)/?", parts.path)
+    if (parts.scheme != "https" or parts.netloc != "higher.gs.com" or not match
+            or (posting.req_id and posting.req_id != match[1])):
+        return ""
+    source = posting.source.removeprefix("goldman:")
+    for site in (LATERAL_SITE, CAMPUS_SITE):
+        if source == site.lower():
+            return oracle_hcm.detail_url(HOST, site, match[1])
+    return ""

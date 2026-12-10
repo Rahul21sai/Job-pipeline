@@ -6,7 +6,7 @@ export function supportedPage(raw) {
   const slug = "[a-z0-9][a-z0-9._-]*";
   const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
   const rules = [
-    [["boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io"], new RegExp("^/" + slug + "/jobs/[0-9]+/?$", "i")],
+    [["boards.greenhouse.io", "boards.eu.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io"], new RegExp("^/" + slug + "/jobs/[0-9]+/?$", "i")],
     [["jobs.lever.co", "jobs.eu.lever.co"], new RegExp("^/" + slug + "/" + uuid + "/apply/?$", "i")],
     [["jobs.ashbyhq.com"], new RegExp("^/" + slug + "/" + uuid + "/application/?$", "i")]
   ];
@@ -14,17 +14,28 @@ export function supportedPage(raw) {
 }
 
 /** Self-contained because Chromium serializes only this function into the isolated world. */
-export function inspectOrFill(expectedUrl, values, write = false) {
+export function inspectOrFill(expectedUrl, values, write = false, token = null, expiresAt = null) {
   if (window !== window.top || location.href !== expectedUrl)
     return {error: "The application page changed. Reopen the assistant."};
+  if (expiresAt !== null && Date.now() >= expiresAt)
+    return {error: "Prepared details expired. Prepare them again in RoleTrail."};
+  const saved = globalThis.roleTrailFormReview;
+  globalThis.roleTrailFormReview = undefined;
+  if (write && token && saved?.token !== token)
+    return {error: "The application review expired. Preview the fields again."};
   const aliases = new Map(Object.entries({
     "first name":"first", "given name":"first", "last name":"last", "family name":"last",
     "surname":"last", "full name":"full", "legal full name":"full", "email":"email",
     "email address":"email", "e-mail":"email", "e-mail address":"email", "phone":"phone",
-    "phone number":"phone", "mobile number":"phone"
+    "phone number":"phone", "mobile number":"phone", "mobile phone":"phone", "mobile phone number":"phone",
+    "linkedin profile":"linkedin", "linkedin profile url":"linkedin", "linkedin url":"linkedin", "linkedin":"linkedin",
+    "github profile":"github", "github profile url":"github", "github url":"github", "github":"github",
+    "portfolio":"portfolio", "portfolio url":"portfolio", "portfolio website":"portfolio",
+    "personal website":"portfolio", "website":"portfolio", "website url":"portfolio",
+    "city":"city", "current city":"city", "city of residence":"city"
   }));
-  const fields = ["first", "last", "full", "email", "phone"];
-  const flat = text => String(text || "").toLowerCase().replace(/\s+/g, " ").replace(/\s*[*:]+\s*$/, "").trim();
+  const fields = ["first", "last", "full", "email", "phone", "linkedin", "github", "portfolio", "city"];
+  const flat = text => String(text || "").toLowerCase().replace(/\s+/g, " ").replace(/(?:\s*[*✱∗:])+\s*$/, "").trim();
   const visible = element => {
     if (element.closest("[hidden],[inert],[aria-hidden='true']")) return false;
     if (element.checkVisibility && !element.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) return false;
@@ -36,11 +47,15 @@ export function inspectOrFill(expectedUrl, values, write = false) {
     return rect.width > 2 && rect.height > 2;
   };
   function fieldKey(el) {
-    if (!["text","email","tel"].includes(el.type) || !visible(el) || el.matches(":disabled") || el.readOnly) return null;
-    const group = el.closest("fieldset, [role='group']");
-    const legend = group?.querySelector(":scope > legend")?.textContent || "";
-    const hints = [el.name, el.id, el.getAttribute("autocomplete"), group?.getAttribute("aria-label"), legend];
-    if (/refer(e|r)|emergency|manager|supervisor|guardian|recruiter|previous employer|contact person|other person/i.test(hints.join(" "))) return null;
+    if (!["text","email","tel","url"].includes(el.type) || !visible(el) ||
+        el.matches(":disabled") || el.readOnly || el.getAttribute("aria-disabled") === "true" ||
+        el.getAttribute("aria-readonly") === "true") return null;
+    const hints = [el.name, el.id, el.getAttribute("autocomplete")];
+    for (let group = el.closest("fieldset, [role='group']"); group;
+        group = group.parentElement?.closest("fieldset, [role='group']")) {
+      hints.push(group.getAttribute("aria-label"), group.querySelector(":scope > legend")?.textContent);
+    }
+    if (/refer(e|r)|emergency|manager|supervisor|guardian|recruiter|previous employer|contact person|other person|beneficiar|dependen|billing|shipping|confirm|password|security|relocat|preferred.location|birth|my.company/i.test(hints.join(" "))) return null;
     const text = Array.from(el.labels || []).map(l => l.textContent);
     const ids = (el.getAttribute("aria-labelledby") || "").trim().split(/\s+/).filter(Boolean);
     if (ids.length) text.push(ids.map(id => document.getElementById(id)?.textContent || "").join(" "));
@@ -48,6 +63,11 @@ export function inspectOrFill(expectedUrl, values, write = false) {
     const keys = text.map(flat).filter(Boolean).map(t => t === "name" && el.autocomplete === "name" ? "full" : aliases.get(t));
     if (!keys.length || keys.some(k=>!k || k!==keys[0])) return null;
     const key = keys[0];
+    if (["combobox","listbox"].includes(el.getAttribute("role")) || el.hasAttribute("aria-autocomplete") ||
+        el.hasAttribute("list")) return null;
+    if (key === "city" && (el.type !== "text" ||
+        (el.autocomplete && !["address-level2","on","off"].includes(el.autocomplete)))) return null;
+    if (el.type === "url" && !["linkedin","github","portfolio"].includes(key)) return null;
     if ((el.type === "email" && key !== "email") || (el.type === "tel" && key !== "phone")) return null;
     return key;
   }
@@ -59,7 +79,9 @@ export function inspectOrFill(expectedUrl, values, write = false) {
   }
   if (forms.length !== 1) return {error: forms.length ? "Multiple possible application forms. Fill this page manually." : "No supported visible contact form found. Fill the page manually."};
   const result = {};
+  const reviewed = new Map();
   for (const key of fields) {
+    if (write && token && !Object.hasOwn(values, key)) continue;
     const candidates = forms[0].filter(([,k])=>k===key).map(([el])=>el);
     const el = candidates[0];
     if (!candidates.length) {result[key] = "not found"; continue;}
@@ -67,13 +89,34 @@ export function inspectOrFill(expectedUrl, values, write = false) {
     if (el.value !== "") {result[key] = "already filled — unchanged"; continue;}
     const value = typeof values?.[key] === "string" ? values[key].trim() : "";
     if (!value || value.length > 254 || /[\u0000-\u001f\u007f]/.test(value)) {result[key] = "no usable value supplied"; continue;}
+    if (["linkedin","github","portfolio"].includes(key)) {
+      let url;
+      try { url = new URL(value); } catch { /* handled by the eligibility check below */ }
+      const invalid = !url || !["http:","https:"].includes(url.protocol) || url.username || url.password || /\s/.test(value) ||
+        (key === "linkedin" && (!/^(?:[a-z]{2}\.|www\.)?linkedin\.com$/.test(url.hostname) || !/^\/in\/[a-z0-9_%.-]+\/?$/i.test(url.pathname))) ||
+        (key === "github" && (!/^(www\.)?github\.com$/.test(url.hostname) || !/^\/[a-z0-9][a-z0-9-]*\/?$/i.test(url.pathname)));
+      if (invalid) {result[key] = "enter a profile or portfolio URL"; continue;}
+    }
+    if (key === "email" && !/^[^\s@]+@[^\s@]+$/.test(value)) {result[key] = "enter an email address"; continue;}
     if (el.maxLength >= 0 && value.length > el.maxLength) {result[key] = "too long — skipped"; continue;}
-    if (!write) {result[key] = "ready"; continue;}
+    if (!write) {reviewed.set(key, {el, form:el.form}); result[key] = "ready"; continue;}
+    if (location.href !== expectedUrl || (expiresAt !== null && Date.now() >= expiresAt))
+      return {fields:result, error:"The page changed or the prepared details expired. Check the employer form."};
+    if (token) {
+      const approved = saved.fields.get(key);
+      if (approved?.el !== el || approved?.form !== el.form || !el.isConnected || fieldKey(el) !== key) {
+        result[key] = "field changed — preview again";
+        continue;
+      }
+      const matches = Array.from(el.form.querySelectorAll("input")).filter(candidate => candidate.form === el.form && fieldKey(candidate) === key);
+      if (matches.length !== 1) {result[key] = "ambiguous — skipped"; continue;}
+    }
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     set.call(el, value);
     el.dispatchEvent(new Event("input", {bubbles:true}));
     el.dispatchEvent(new Event("change", {bubbles:true}));
     result[key] = el.isConnected && el.value === value ? "filled — review on page" : "page changed value — review manually";
   }
+  if (!write && token) globalThis.roleTrailFormReview = {token, fields:reviewed};
   return {fields: result};
 }

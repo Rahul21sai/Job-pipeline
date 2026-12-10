@@ -8,7 +8,9 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
+from . import workspace_ui
 from . import market, store
+from .eligibility import is_qa_title
 
 router = APIRouter()
 PER_PAGE = 40
@@ -29,17 +31,16 @@ def _opt(name, title, items, current):
 
 
 _STYLE = """
-:root{color-scheme:light dark;--bg:#f6f7f4;--ink:#182523;--panel:#fff;--muted:#485955;
---border:#c9d2cb;--accent:#166651;--tag:#e7f1eb}
+:root{color-scheme:light dark;--bg:#f6f7f2;--ink:#18271f;--panel:#fff;--muted:#536559;
+--border:#dce4dc;--accent:#153e32;--tag:#e6f0e7}
 @media(prefers-color-scheme:dark){:root{--bg:#15201e;--ink:#e5f3ed;--panel:#202e2a;
 --muted:#b5cac2;--border:#51675e;--accent:#9ae3bf;--tag:#253d32}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
-font:16px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:25px}
+font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:25px}
 a{color:var(--accent)}nav,footer{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
-nav{padding-bottom:18px;border-bottom:1px solid var(--border)}nav strong{margin-right:auto}
-h1{font-size:clamp(2em,6vw,3.1em);letter-spacing:-.045em;line-height:1.1;margin:.4em 0}
-h2{margin:.2em 0;font-size:1.2em}p{margin:.45em 0}.eyebrow{color:var(--accent);
-font-size:.77em;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-top:2em}
+nav{padding-bottom:18px;border-bottom:1px solid var(--border)}nav strong{margin-right:auto;font-size:1.1rem}nav strong a{text-decoration:none}
+h1,h2{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(2em,6vw,3.1em);letter-spacing:-.045em;line-height:1.1;margin:.4em 0}
+h2{margin:.2em 0;font-size:1.2em}p{margin:.45em 0}
 .counts,form{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}.counts div,article,form{
 background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:16px}
 .counts div{flex:1;min-width:135px}.counts strong{display:block;font-size:1.5em}
@@ -48,6 +49,7 @@ border:1px solid var(--border);border-radius:6px;padding:6px;color:var(--ink);ba
 button{align-self:end;background:var(--accent);color:var(--panel);cursor:pointer}
 article{margin:8px 0}.chip{display:inline-block;background:var(--tag);border-radius:10px;
 padding:2px 8px;font-size:.8em;margin:3px 3px 3px 0}small,.muted{color:var(--muted)}
+a:focus-visible,input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #497d5b;outline-offset:2px}
 footer{margin:14px 0}.empty{padding:20px 0}.num{font-variant-numeric:tabular-nums}
 """
 
@@ -70,7 +72,7 @@ def markets(
         if value and value not in names:
             raise HTTPException(422, "Unknown filter")
     evidence = market.load_evidence()
-    where, params = [], []
+    where, params = [store.active_job_sql()], []
     if q.strip():
         where.append("instr(lower(company || ' ' || title), lower(?)) > 0")
         params.append(q.strip())
@@ -82,13 +84,14 @@ def markets(
         "posted_at, first_published, annual_base_min, annual_base_currency, workplace_type, "
         "first_seen, eligibility FROM jobs"
     )
-    if where:
-        sql += " WHERE " + " AND ".join(where)
+    sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY first_seen DESC, id DESC"
     found, items = 0, []
     with store.session() as conn:
         counts = market.coverage(conn)
         for row in conn.execute(sql, params):
+            if gate != "rejected" and is_qa_title(row["title"]):
+                continue
             info = market.segment(row, evidence=evidence)
             if (
                 (area and area != info["market"])
@@ -127,10 +130,13 @@ def markets(
             f'<a href="{escape(p["url"])}" rel="noreferrer">{escape(p["label"])}</a>'
             for p in info["proofs"]
         )
+        source = escape(info["source_label"])
+        if info["source_url"]:
+            source = f'<a href="{escape(info["source_url"])}" rel="noreferrer">{source}</a>'
         cards.append(
             f"<article><small>{employer}</small><h2>{heading}</h2>"
             f"<p>{escape(row['location'] or 'No location provided')} · "
-            f"{escape(info['source_label'])}</p>{badges}<p><small>First seen {first}"
+            f"{source}</p>{badges}<p><small>First seen {first}"
             f"{source_date} · Job #{row['id']}</small></p>"
             + (f"<small>Evidence · {proofs}</small>" if proofs else "")
             + "</article>"
@@ -152,9 +158,8 @@ def markets(
         link(page + 1, "Next") if found > page * PER_PAGE else ""
     )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Job markets · Job Finder</title>
-<style>{_STYLE}</style></head><body><main><nav><strong>Job Finder</strong><a href="/">Overview</a>
-<a href="/tracker">Application tracker</a></nav><p class="eyebrow">Opportunity research</p>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Job markets · RoleTrail</title>
+<style>{_STYLE}{workspace_ui.STYLE}</style></head><body>{workspace_ui.navigation("markets")}<main>
 <h1>Job markets</h1><p>Find saved roles by work location, company evidence and source.</p>
 <div class="counts"><div><strong>{counts["target_names"]:,}</strong>Target names</div>
 <div><strong>{counts["registered_boards"]:,}</strong>Boards in the verified registry</div>
@@ -164,5 +169,5 @@ listing for current availability and work authorization.</p>
 <form action="/markets" method="get"><label>Company or role<input name="q" maxlength="150"
 value="{escape(q)}" placeholder="e.g. AI Engineer"></label>{filters}<button>Filter jobs</button>
 <a href="/markets">Clear</a></form><strong class="num">{found:,} matching saved jobs</strong>
-<span class="muted"> · newest discoveries first</span>{"".join(cards) or '<p class="empty">No results on this page. Clear filters or run a discovery sweep from Overview.</p>'}
+<span class="muted"> · newest discoveries first</span>{"".join(cards) or '<p class="empty">No results on this page. Clear filters or run a discovery sweep from the dashboard.</p>'}
 <footer>{footer}</footer></main></body></html>"""

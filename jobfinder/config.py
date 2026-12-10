@@ -7,6 +7,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from . import connector_vault
+
 # ── Paths ────────────────────────────────────────────────────────────────────
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -18,6 +20,11 @@ BIN_DIR = ROOT / "bin"
 TESTS_DIR = ROOT / "tests"
 
 DB_PATH = DATA_DIR / "jobfinder.db"
+
+
+def is_owner_database(path: Path) -> bool:
+    """Keep checkout credentials paired with that checkout's database."""
+    return path.resolve() == DB_PATH.resolve()
 
 #: Names of variables .env replaced because the OS environment already held a
 #: *different* value. Names only - never values. `jf doctor` prints these.
@@ -57,7 +64,8 @@ _load_dotenv()
 
 
 def env(key: str, default: str = "") -> str:
-    return os.environ.get(key, default) or default
+    managed = connector_vault.setting(key)
+    return managed if managed is not None else os.environ.get(key, default) or default
 
 
 # ── Owner defaults ───────────────────────────────────────────────────────────
@@ -119,8 +127,8 @@ ELIGIBILITY = {
 # opened. Telegram over SMTP: nothing to configure, free, instant push.
 # Create a bot by messaging @BotFather; get the chat id from
 # https://api.telegram.org/bot<token>/getUpdates after sending it one message.
-TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID = env("TELEGRAM_CHAT_ID", "")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
 # Call 1 sends only the JD, so it is small. Call 2 must echo the whole resume
 # back, so it needs headroom above the master's own token count.
@@ -302,21 +310,20 @@ OVERLEAF_URL = "https://www.overleaf.com/project"
 ADZUNA_COUNTRY = "in"
 DISCOVER_TIMEOUT = 20
 USER_AGENT = env("JF_USER_AGENT", "Job-Pipeline/0.1")
+HIMALAYAS_ENABLED = env("JF_HIMALAYAS_ENABLED").strip().lower() in ("1", "true", "yes")
 
 # Public ATS board endpoints. Every token below was probed live and returned
 # real postings — re-check any time with `jf boards`.
 #
-# Coverage caveat: these are product companies that publish a public board.
-# JPMorgan, Goldman Sachs, Visa and Apple run Workday or Taleo with no public
-# API, so for those use `jf tailor --jd <file>` with the JD pasted in.
+# Other employer boards use dedicated Workday, Oracle and internal adapters.
 GREENHOUSE_BOARDS: list[str] = [
     "databricks", "stripe", "datadog", "mongodb", "cloudflare", "brex",
     "samsara", "elastic", "pinterest", "gitlab", "airbnb", "coinbase",
     "figma", "reddit", "twilio", "robinhood", "asana", "instacart",
-    "vercel", "discord", "dropbox",
+    "vercel", "discord", "dropbox", "superapp",
 ]
 LEVER_BOARDS: list[str] = ["veeva", "matchgroup"]
-ASHBY_BOARDS: list[str] = ["openai", "ramp", "replit", "linear", "posthog"]
+ASHBY_BOARDS: list[str] = ["openai", "ramp", "replit", "linear", "posthog", "parspec"]
 RSS_FEEDS: list[str] = []
 
 # Boards are fetched concurrently; ~29 sequential requests is needlessly slow.

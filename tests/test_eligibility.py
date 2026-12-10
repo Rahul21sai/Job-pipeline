@@ -44,12 +44,49 @@ def test_title_level(title, level):
     assert title_level(title) == level
 
 
+def test_saved_search_keeps_explicit_targets_without_promoting_qa(tmp_path, monkeypatch):
+    from jobfinder.profile import load_profile
+
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    path = tmp_path / "my-search.json"
+    saved = '{"target_titles": ["Data Scientist", "QA Analyst"]}'
+    path.write_text(saved, encoding="utf-8")
+    profile = load_profile(str(tmp_path / "missing.tex"), preferences_path=path)
+    assert profile.target_titles == ["Data Scientist", "QA Analyst"]
+    assert path.read_text(encoding="utf-8") == saved
+    for title, expected in [
+        ("Junior Data Scientist", "eligible"), ("QA Analyst", "rejected"),
+        ("Software Engineer", "rejected"),
+    ]:
+        assert assess(Job(title, "0-2 years"), profile, CFG, today=TODAY).bucket == expected
+
+
 # ---- Step 1: YOE extraction -------------------------------------------------
 @pytest.mark.parametrize("block,years,degree_sub", [
     ("3+ years of experience", 3.0, False),
     ("2-4 years of relevant experience", 2.0, False),
     ("1+ years of non-internship professional software development", 1.0, False),
     ("Minimum 5 years", 5.0, False),
+    ("Minimum 3 days in office per week. Entry level role.", 0.0, False),
+    ("Minimum 5 years of professional experience. 1+ years of JavaScript.", 5.0, False),
+    ("1+ years of JavaScript. Minimum 5 years of professional experience.", 5.0, False),
+    ("At least 1.5 years of professional experience", 1.5, False),
+    ("Minimum 2 years of software development. Preferred qualifications: 5 years of Java.",
+     2.0, False),
+    ("We have 15 years of experience building products. Required Experience: 1+ years in Python.",
+     1.0, False),
+    ("Required: 1+ year with Java. 5+ years in Python preferred.", 1.0, False),
+    ("1+ years of engineering experience. Our company has 20 years of industry leadership.",
+     1.0, False),
+    ("Preferred Qualifications\n- 5+ years of Java\n- 10 years in cloud\n"
+     "Basic Qualifications\n- Minimum 2 years of development", 2.0, False),
+    ("Must have 2+ years of development, 5+ years of JVM experience preferred", 2.0, False),
+    ("5+ years of professional experience. 2+ years in Python or 3+ years in Java.", 5.0, False),
+    ("Required: 1+ years working with Java or Scala and 2+ years of development.", 2.0, False),
+    ("Required Experience:\n3 years", 3.0, False),
+    ("We have an opening for a candidate with 3 years of development.", 3.0, False),
+    ("Our team brings together engineers. We have over 20 years of industry experience.",
+     None, False),
     # Review Focus #2 - the exact Visa REF088653W pattern. A naive regex
     # rejects this; the degree satisfies it.
     ("Bachelor's degree, OR 3+ years of relevant work experience", 3.0, True),
@@ -61,14 +98,65 @@ def test_extract_min_years(block, years, degree_sub):
     assert extract_min_years(block) == (years, degree_sub)
 
 
+@pytest.mark.parametrize("block", [
+    "Minimum 2 years of software development. Preferred qualifications: 5 years of Java.",
+    "We have 15 years of experience building products. Required Experience: 1+ years in Python.",
+    "Required: 1+ year with Java. 5+ years in Python preferred.",
+    "1+ years of engineering experience. Our company has 20 years of industry leadership.",
+])
+def test_preferred_and_employer_years_cannot_reject_candidate(block):
+    result = assess(Job("Software Engineer", block), PROF, CFG, today="2028-10-01")
+    assert result.bucket == "eligible", result.reasons
+
+
+@pytest.mark.parametrize("block", [
+    "Preferred qualifications: 5 years of Java.",
+    "Our company has 20+ years of industry leadership.",
+    "5+ years of Java or 3 years of Kotlin.",
+    "Master's degree or Bachelor's degree with 3+ years.",
+    "3+ years of professional experience or equivalent practical experience.",
+])
+def test_experience_without_a_clear_mandatory_floor_goes_to_review(block):
+    def classify(_):
+        pytest.fail("The classifier should not set a hard floor from these clauses")
+
+    result = assess(Job("Software Engineer", block), PROF, CFG, today=TODAY, classify=classify)
+    assert result.bucket == "needs_eyeball", result.reasons
+    assert result.required_min_years is None
+
+
+def test_independent_mandatory_floor_can_reject_despite_ambiguous_paths():
+    job = Job("Software Engineer", "Minimum 5 years of professional experience. "
+              "2 years in Java or 3 years in Python.")
+    result = assess(job, PROF, CFG, today="2028-10-01")
+    assert result.bucket == "rejected", result.reasons
+    assert result.required_min_years == 5.0
+
+
 # ---- Step 4: the verifier ---------------------------------------------------
-def test_visa_degree_substitution_is_eligible():
+def test_visa_unconfirmed_degree_substitution_needs_review():
     job = Job("Software Engineer (1 - 2 years of experience in Python, GenAI)",
               "Basic Qualifications: Bachelor's degree, OR 3+ years of "
               "relevant work experience", "IN - Bengaluru, India")
     r = assess(job, PROF, CFG, today=TODAY)
-    assert r.bucket == "eligible", r.reasons
+    assert r.bucket == "needs_eyeball", r.reasons
     assert r.degree_substitutable is True
+
+
+def test_degree_does_not_waive_a_separate_experience_requirement():
+    job = Job("Software Engineer", "Bachelor's degree or 5+ years of relevant work experience. "
+              "Minimum 3 years of professional experience.", "Bengaluru, India")
+    result = assess(job, PROF, CFG, today=TODAY)
+    assert result.bucket == "rejected", result.reasons
+    assert result.required_min_years == 3
+    assert not result.degree_substitutable
+
+
+def test_numeric_requirement_still_clears_degree_alternative():
+    job = Job("Software Engineer", "Bachelor's degree or 3+ years of relevant work experience.",
+              "Bengaluru, India")
+    result = assess(job, PROF, CFG, today="2030-09-27")
+    assert result.bucket == "eligible", result.reasons
 
 
 def test_senior_title_is_rejected_on_proximity():
@@ -295,8 +383,7 @@ class TestDurationSpansAreNotLevels:
     def test_real_level_tokens_still_resolve(self, title, level):
         assert title_level(title) == level
 
-    def test_the_damaging_case_is_now_eligible(self):
-        """The regression that matters: verdict, not just label."""
+    def test_years_in_title_do_not_reject_a_degree_alternative(self):
         class Job:
             title = "Software Engineer (3-5 years experience)"
             description = ("Basic Qualifications: Bachelor's degree, OR 3+ "
@@ -314,7 +401,8 @@ class TestDurationSpansAreNotLevels:
             locations = ["Bangalore", "Bengaluru", "Hyderabad", "India", "Remote"]
 
         got = assess(Job(), Prof(), Cfg(), today="2026-09-27")
-        assert got.bucket == "eligible", got.reasons
+        assert got.bucket == "needs_eyeball", got.reasons
+        assert got.target_level == 1.5
         assert got.target_level == 1.5
 
 
@@ -357,10 +445,6 @@ class TestOrEquivalentIsNotAnAlternative:
         # The residual risk the Task 4 agent flagged, on one line.
         ("Bachelor's degree in CS or equivalent, and 3+ years of experience",
          (3.0, False)),
-        # A year count between the degree and the "or" is a different clause.
-        ("Bachelor's degree\n- 5+ years of Java or 3 years of Kotlin",
-         (5.0, False)),
-        ("Master's degree or Bachelor's degree with 3+ years", (3.0, False)),
     ])
     def test_separate_requirements_are_not_a_substitution(self, block,
                                                           expected):
@@ -442,10 +526,19 @@ class TestTheGateAssumesNothingInYourFavour:
         assert any("not an engineering title" in r for r in got.reasons)
 
     @pytest.mark.parametrize("title", [
-        "Data Scientist", "AI Researcher", "Backend Developer", "SDE-1",
+        "Machine Learning Scientist", "AI Researcher", "Backend Developer", "SDE-1",
+        "Back-End Engineer I", "SWEII", "LLM Research Engineer", "AI Agent Engineer",
+        "Software Engineer - Backend", "AI/ML Scientist", "Agentic AI Developer",
     ])
     def test_engineering_family_titles_still_pass(self, title):
         assert self._verdict(title).bucket == "eligible"
+
+    @pytest.mark.parametrize("title", [
+        "Data Scientist", "Civil Engineer II", "Android Developer", "QA Automation Engineer",
+        "Software Development Engineer in Test", "Customer Success Specialist",
+    ])
+    def test_outside_role_directions_never_pass(self, title):
+        assert self._verdict(title).bucket == "rejected"
 
     # -- 3. No location is an unknown, not a pass ---------------------------
     def test_a_missing_location_goes_to_a_human(self):
@@ -618,7 +711,7 @@ class TestPlainLanguage:
         ("requires 2y, has 0.9y from employment start",
          "fail", "Wants 2 years — you have 0.9"),
         ("degree-substitutable: a degree satisfies the 3-year alternative",
-         "pass", "Your degree counts instead of 3 years"),
+         "unsure", "Confirm whether your degree meets the alternative to 3 years"),
         ("classifier band ZERO_TO_TWO against 0.9y from employment start",
          "pass", "Junior-friendly — AI's read, not stated"),
         ("classifier band FOUR_PLUS against 0.9y from employment start",

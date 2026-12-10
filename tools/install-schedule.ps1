@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Registers the daily Req Radar brief as a per-user Windows scheduled task.
+    Registers the daily RoleTrail brief as a per-user Windows scheduled task.
     Prints what it registered and the one command that undoes it.
 
 .DESCRIPTION
@@ -42,7 +42,8 @@
     words instead of failing obscurely.
 
 .PARAMETER TaskName
-    Name to register under. Default: JobFinder-DailyBrief.
+    Optional explicit name. The default starts with JobFinder-DailyBrief and
+    ends with a suffix for the Windows account and checkout.
 
 .PARAMETER At
     Local start time. Default: 08:00.
@@ -58,7 +59,8 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [string]$TaskName = 'JobFinder-DailyBrief',
+    [ValidatePattern('^[^\\/*?"<>|:\[\]]+$')]
+    [string]$TaskName,
     [string]$At = '08:00'
 )
 
@@ -67,6 +69,11 @@ $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 if (-not $here) { $here = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $root = Split-Path -Parent $here
+. (Join-Path $here 'scheduled-task-scope.ps1')
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $TaskName) {
+    $TaskName = Get-RoleTrailTaskName 'JobFinder-DailyBrief' $root $identity.User.Value
+}
 
 $wrapper = Join-Path $here 'daily.ps1'
 $python = Join-Path $root '.venv\Scripts\python.exe'
@@ -91,7 +98,17 @@ if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {
 }
 
 $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$wrapper`""
-$user = "$env:USERDOMAIN\$env:USERNAME"
+$user = $identity.Name
+$tasks = @(Get-RoleTrailRootTasks)
+$existing = $tasks | Where-Object { $_.TaskName -ieq $TaskName }
+if ($existing) {
+    Assert-RoleTrailTaskOwner $existing $identity $root $shell $arguments
+}
+Assert-RoleTrailNoDuplicateTask $tasks $TaskName $root $shell $arguments
+
+if (Get-RoleTrailActiveTasks $tasks $root $python '-m jobfinder.workbench --send') {
+    Write-Warning 'This checkout has a private morning email scan scheduled. Choose one broad scan per day to avoid checking all sources twice.'
+}
 
 $action = New-ScheduledTaskAction -Execute $shell -Argument $arguments `
     -WorkingDirectory $root
@@ -109,17 +126,18 @@ $settings = New-ScheduledTaskSettingsSet `
 $principal = New-ScheduledTaskPrincipal -UserId $user `
     -LogonType Interactive -RunLevel Limited
 $description = @(
-    'Req Radar daily brief: sweep every job source, run the eligibility gate,'
+    'RoleTrail daily brief: sweep every job source, run the eligibility gate,'
     'persist the buckets, then push only the newly-eligible requisitions to'
     'Telegram. Exit 0 = the morning completed, 1 = something in it did not (and'
     'the watermark did not advance, so nothing is lost). Summary in'
     "data\daily.log, transcript in data\daily.out.log."
 ) -join ' '
 
-$undo = "Unregister-ScheduledTask -TaskName '$TaskName' -Confirm:`$false"
+$quotedTaskName = $TaskName.Replace("'", "''")
+$undo = "Unregister-ScheduledTask -TaskPath '\' -TaskName '$quotedTaskName' -Confirm:`$false"
 
 Write-Host ''
-Write-Host '  JobFinder - daily brief scheduled task'
+Write-Host '  RoleTrail - daily brief scheduled task'
 Write-Host '  ------------------------------------------------------------------'
 Write-Host "  name        $TaskName"
 Write-Host "  runs as     $user  (Interactive, no admin, not elevated)"
@@ -134,7 +152,6 @@ Write-Host '              non-zero exit so a failed 08:00 send still lands by'
 Write-Host "              08:30, 30-minute limit, don't start a second copy"
 Write-Host '  ------------------------------------------------------------------'
 
-$existing = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 if ($existing) {
     Write-Host "  note        '$TaskName' already exists and will be replaced."
 }
@@ -148,9 +165,9 @@ if (-not $PSCmdlet.ShouldProcess($TaskName, 'Register scheduled task')) {
 }
 
 try {
-    Register-ScheduledTask -TaskName $TaskName -Action $action `
+    Register-ScheduledTask -TaskPath '\' -TaskName $TaskName -Action $action `
         -Trigger $trigger -Settings $settings -Principal $principal `
-        -Description $description -Force | Out-Null
+        -Description $description -Force:([bool]$existing) | Out-Null
 }
 catch {
     Write-Host ''
@@ -171,6 +188,6 @@ catch {
 
 Write-Host ''
 Write-Host "  registered. First run: tomorrow at $At (or now, with"
-Write-Host "  Start-ScheduledTask -TaskName '$TaskName')."
+Write-Host "  Start-ScheduledTask -TaskPath '\' -TaskName '$quotedTaskName')."
 Write-Host "  To undo:  $undo"
 Write-Host ''

@@ -13,19 +13,20 @@ permitted in that host's robots.txt:
               anthropic-ai and Claude-Web
   AMD         robots.txt Allow: / with crawl-delay 5, which is honoured
   Careerjet   a sanctioned affiliate API
+  Himalayas   public keyless search API for opt-in India and worldwide discovery
 
 REFUSED_SOURCES below records what is deliberately NOT here and why, so each
 gap stays an explicit decision rather than something that looks unfinished.
 """
 from __future__ import annotations
 
-from . import (adzuna, ats_boards, board_registry, careerjet, goldman,
+from . import (adzuna, ats_boards, board_registry, careerjet, goldman, himalayas,
                internal_boards, manual, oracle_hcm, rss, unstop, workday)
-from .base import JobPosting, dedupe, fetch, html_to_text
+from .base import JobPosting, ProfileSearchError, dedupe, fetch, html_to_text
 
 __all__ = ["JobPosting", "dedupe", "fetch", "html_to_text", "manual",
            "adzuna", "ats_boards", "rss", "workday", "oracle_hcm",
-           "internal_boards", "careerjet", "unstop", "goldman",
+           "internal_boards", "careerjet", "unstop", "goldman", "himalayas",
            "board_registry", "run_sources", "REFUSED_SOURCES"]
 
 
@@ -49,9 +50,9 @@ REFUSED_SOURCES = {
         "403 'Missing csrf token.' A CSRF gate is a real access control, not "
         "an inconvenience.",
     "remote_first_boards":
-        "RemoteOK, Remotive, Himalayas, Arbeitnow, Jobicy, WeWorkRemotely. "
+        "RemoteOK, Remotive, Arbeitnow, Jobicy, We Work Remotely. "
         "Measured India coverage is effectively zero (RemoteOK 1 of 99, "
-        "Remotive 18 jobs total with filters ignored, Himalayas 0 of 20, "
+        "Remotive 18 jobs total with filters ignored, "
         "Arbeitnow 0 of 286, Jobicy absent from all 55 geo slugs) and "
         "Jobspresso's feed has been dead since Oct 2020. Integration effort "
         "with no return.",
@@ -91,19 +92,13 @@ def run_sources(profile, config_module,
     postings: list[JobPosting] = []
     notes: list[str] = []
 
-    if adzuna.configured():
-        try:
-            found = adzuna.search_profile(profile)
-            postings += found
-            notes.append(f"adzuna: {len(found)} posting(s)")
-        except Exception as exc:  # noqa: BLE001 - surfaced as a note
-            notes.append(f"adzuna failed: {exc}")
-    else:
-        notes.append("adzuna skipped: ADZUNA_APP_ID / ADZUNA_APP_KEY not set")
-
     # Boards and feeds are fetched concurrently: ~29 sequential HTTP round
     # trips against slow endpoints dominates the wall clock otherwise.
     tasks: list[tuple[str, object]] = []
+    if adzuna.configured():
+        tasks.append(("adzuna", lambda: adzuna.search_profile(profile, report_failures=True)))
+    else:
+        notes.append("adzuna skipped: ADZUNA_APP_ID / ADZUNA_APP_KEY not set")
 
     # config.py's hand-curated tokens, unioned with the boards resolved from the
     # five source PDFs by tools/probe_ats.py. The registry contributes 28 boards
@@ -148,7 +143,7 @@ def run_sources(profile, config_module,
         for place in places:
             tasks.append((f"workday:{tenant}:{place}",
                           lambda t=tenant, s=shard, si=site, c=company, p=place:
-                          workday.jobs(t, s, si, c, p)))
+                          workday.jobs(t, s, si, c, p, configured_board=True)))
     for host, site_number, company in oracle_hcm.SEEDS:
         # limit=100 rather than the adapter's default 20: JPMorgan alone has
         # 1,666 requisitions, and sortBy=POSTING_DATES_DESC means a narrow page
@@ -179,19 +174,24 @@ def run_sources(profile, config_module,
         tasks.append((f"amd:{query}",
                       lambda q=query: internal_boards.amd(q)))
     # Atlassian takes no query - one call returns every open job.
-    tasks.append(("atlassian", internal_boards.atlassian))
+    tasks.append(("atlassian", lambda: internal_boards.atlassian(True)))
 
     # Careerjet is the widest free India net found (5,721 SDE Bengaluru hits),
     # but it needs a free affiliate key.
     if careerjet.configured():
         tasks.append(("careerjet",
-                      lambda: careerjet.search_profile(profile)))
+                      lambda: careerjet.search_profile(profile, report_failures=True)))
     else:
         notes.append("careerjet skipped: CAREERJET_API_KEY not set "
                      "(free key at careerjet.com/partners/api)")
 
     for query in queries:
         tasks.append((f"unstop:{query}", lambda q=query: unstop.search(q)))
+
+    # The earlier 0-of-20 Himalayas sample was from the general feed. The
+    # public filtered API deliberately targets country=IN including worldwide.
+    if getattr(config_module, "HIMALAYAS_ENABLED", False):
+        tasks.append(("himalayas", himalayas.search))
 
     if config_module.RSS_FEEDS:
         for url in config_module.RSS_FEEDS:
@@ -211,6 +211,14 @@ def run_sources(profile, config_module,
                     found = future.result()
                     postings += found
                     notes.append(f"{label}: {len(found)} posting(s)")
+                except (himalayas.SearchError, workday.SearchError) as exc:
+                    postings += exc.postings
+                    notes.append(f"{label} failed: {exc}; preserved {len(exc.postings)} posting(s)")
+                except ProfileSearchError as exc:
+                    postings += exc.postings
+                    if exc.successful:
+                        notes.append(f"{label}: {len(exc.postings)} posting(s)")
+                    notes.append(f"{label} failed: {exc}")
                 except Exception as exc:  # noqa: BLE001 - surfaced as a note
                     notes.append(f"{label} failed: {exc}")
 

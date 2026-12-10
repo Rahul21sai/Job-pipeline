@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connections · RoleTrail</title>
+  <script>
+    try { if (localStorage.getItem('roletrail-theme') === 'dark') document.documentElement.dataset.theme='dark'; } catch {}
+  </script>
+  <style>/* SOURCE_STYLE */</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to sources</a>
+<!-- WORKSPACE -->
+<main id="main">
+  <header class="heading">
+    <div>
+      <h1>Sources</h1>
+      <p>Collect leads, check board coverage and preview your alerts.</p>
+    </div>
+    <a class="action" href="/leads#signals">Research inbox <span id="queue-count"></span> &rarr;</a>
+  </header>
+  <nav class="tabs" aria-label="Source settings">
+    <a href="#links" data-panel="inbound">Collect leads</a>
+    <a href="#boards" data-panel="boards">Job boards</a>
+    <a href="#delivery" data-panel="delivery">Alerts &amp; sync</a>
+  </nav>
+  <p id="health" class="warning" role="alert" hidden></p>
+  <noscript>Enable JavaScript to preview links and inspect configuration. You can still <a href="/jobs/import">import saved listings</a>.</noscript>
+  <section id="panel-inbound" class="split">
+    <div class="directory">
+      <h2>On this device</h2>
+      <a href="#links" data-source="links"><svg viewBox="0 0 24 24"><path d="M9 14l6-6m-4-2 2-2a5 5 0 0 1 7 7l-3 3m-4 4-2 2a5 5 0 0 1-7-7l3-3"/></svg>Paste links</a>
+      <a href="#eml" data-source="eml"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>Email file</a>
+      <a href="#whatsapp" data-source="whatsapp"><svg viewBox="0 0 24 24" class="wa"><path d="M4.5 16.5A9 9 0 1 1 8 20l-5 1z"/><path d="M8.3 8c.2 4 3.8 7.4 7.8 7.8l1-2-2.4-1.1-1.2 1.1-3.2-3.2 1-1.1-1.1-2.4z"/></svg>WhatsApp <small>Paste</small></a>
+      <a href="#linkedin" data-source="linkedin"><span class="in" aria-hidden="true">in</span>LinkedIn <small>Paste</small></a>
+      <h2>Account access</h2>
+      <a href="#gmail" data-source="gmail"><svg viewBox="0 0 24 24" class="gm"><path d="M3 18V6l9 7 9-7v12" stroke="#c33932" stroke-width="3"/><path d="M3 18v-7" stroke="#4285f4" stroke-width="3"/><path d="M21 18v-7" stroke="#249655" stroke-width="3"/></svg>Gmail</a>
+      <a href="#telegram" data-source="telegram"><svg viewBox="0 0 24 24" class="tg"><path d="M21 4 3 11l6 2 3 6 2-3 4 3zM9 13l7-5-5 6 3 2"/></svg>Telegram</a>
+      <a href="#instagram" data-source="instagram"><svg viewBox="0 0 24 24" class="ig"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".55"/></svg>Instagram</a>
+      <a href="#x" data-source="x"><svg viewBox="0 0 24 24"><path d="M3 3h5l13 18h-5zM3 21l7-8m4-4 6-6"/></svg>X / Twitter</a>
+    </div>
+    <div class="work">
+      <form id="intake-form" autocomplete="off">
+        <div class="line"><h2 id="intake-title">Paste links</h2><span class="state" id="intake-state">Local import</span></div>
+        <p id="help">Use a public post or job URL. Review each link before saving.</p>
+        <div id="setup" hidden><h3>Set up on this computer</h3><p id="setup-note"></p>
+          <p><a id="configure-source" href="/settings/connections">Open account setup</a> · <a href="#links">Paste a link</a></p>
+        </div>
+        <div id="inputs" hidden></div>
+        <div class="form-actions"><button type="submit" class="primary" id="preview" disabled>Preview links</button><span id="local-note">No account required</span></div>
+      </form>
+      <p id="feedback" role="status" hidden></p>
+      <section id="results" hidden>
+        <div class="line"><h3 id="result-count"></h3><button type="button" id="select-all">Clear selection</button></div>
+        <div id="choices"></div>
+        <div class="form-actions"><button class="primary" id="save" type="button">Save to inbox</button><button id="discard" type="button">Discard</button></div>
+      </section>
+      <section class="recent">
+        <div class="line"><h3>Recent links awaiting review</h3><a href="/leads#signals">Open inbox &rarr;</a></div>
+        <div id="recent"><p>Reading your inbox…</p></div>
+      </section>
+    </div>
+  </section>
+  <section id="panel-boards" hidden>
+    <div class="line"><h2>Employer boards</h2><a href="/jobs" class="action">Open Discover to scan &rarr;</a></div>
+    <p id="board-count"></p>
+    <p class="summary" id="last-check" role="status">Checking scan history…</p>
+    <div id="board-list"></div>
+    <h2>Imports and directories</h2>
+    <div class="entry"><strong>Jobs in BLR</strong><span>Saved results or a single job description</span><a href="/jobs/import">Import page &rarr;</a></div>
+    <div class="entry"><strong>Indeed &amp; LinkedIn</strong><span>Direct URLs or saved alert emails</span><a href="#links">Paste links &rarr;</a></div>
+    <div class="entry"><strong>Other job boards</strong><span>Startup maps, directories and referral platforms</span><a href="/leads#discovery-heading">Browse directory &rarr;</a></div>
+  </section>
+  <section id="panel-delivery" hidden>
+    <div class="line"><h2>Personal notifications</h2><button type="button" id="digest">Preview today's alerts</button></div>
+    <p><a href="/settings/connections">Manage accounts</a> · <a href="/collection">Collection schedules</a></p>
+    <p>Preview uses your saved results. Check account access in Account setup. Delivery history records provider acknowledgements when available.</p>
+    <div id="digest-body" class="summary" role="status" hidden></div>
+    <details>
+      <summary><span class="entry"><strong>WhatsApp</strong><span>Daily counts for your own number</span><span class="state {whatsapp_class}">{whatsapp_state}</span></span></summary>
+      <p>{whatsapp_history}</p>
+      <p>Use your WhatsApp Business sender, approved template and opted-in number. <a href="/settings/connections#whatsapp">Set up WhatsApp</a></p>
+      <p>To enable delivery, set <code>JF_WHATSAPP_ENABLED=true</code> in your private environment and run the send command described in <code>docs/connections.md</code>.</p>
+      <p>Preview in your local terminal</p>
+      <div><code>python -m jobfinder.connections --preview-whatsapp</code></div>
+    </details>
+    <details>
+      <summary><span class="entry"><strong>Telegram</strong><span>Personal shortlist and review alerts</span><span class="state {telegram_class}">{telegram_state}</span></span></summary>
+
+      <p>Connect a delivery bot for your private chat. Keep a dedicated bot for incoming links. <a href="/settings/connections#telegram_alerts">Set up Telegram alerts</a></p>
+      <p>Preview in your local terminal</p>
+      <div><code>python jf.py digest</code></div>
+    </details>
+    <details>
+      <summary><span class="entry"><strong>Email</strong><span>New results and follow-ups</span><span class="state {email_class}">{email_state}</span></span></summary>
+      <p>{email_history}</p>
+      <p>Configure your provider and personal mailbox. <a href="/settings/connections#email">Set up email alerts</a></p>
+      <p>For a custom SMTP host, see <code>docs/email-digest.md</code>.</p>
+      <p>Preview in your local terminal</p>
+      <div><code>python -m jobfinder.mail_digest --dry-run</code></div>
+    </details>
+    <details>
+      <summary><span class="entry"><strong>Notion</strong><span>Private application tracker mirror</span><span class="state {notion_class}">{notion_state}</span></span></summary>
+      <p>{notion_history}</p>
+      <p>Connect your integration and check the tracker schema. <a href="/settings/connections#notion">Set up Notion</a></p>
+      <p>Before running a sync, review existing entries and set <code>JF_NOTION_ENABLED=true</code> in your private environment. See <code>docs/connections.md</code> for the sync command.</p>
+      <p>Preview in your local terminal</p>
+      <div><code>python -m jobfinder.connections --preview-notion</code></div>
+    </details>
+    <p>These commands run from the project folder with its virtual environment active. No messages or tracker changes are sent from this page.</p>
+  </section>
+</main>
+<script>/* SOURCE_SCRIPT */</script>
+</body>
+</html>

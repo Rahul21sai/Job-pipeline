@@ -47,6 +47,7 @@ data/referrals/*.csv
 # Private job hunt material and scheduler state
 private/
 *.eml
+*.ics
 data/*.db-shm
 data/*.db-wal
 data/daily_state.json

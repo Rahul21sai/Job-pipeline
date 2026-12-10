@@ -10,6 +10,7 @@ Two rules run through this module:
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import subprocess
 import tempfile
@@ -206,10 +207,30 @@ def _command(engine: Engine, tex_name: str) -> list[str]:
     if engine.kind == "tectonic":
         # --synctex is a boolean flag on tectonic, not key=value: passing
         # "--synctex=0" is rejected outright with "unexpected value '0'".
-        return [engine.path, "--outdir", ".", "--keep-logs",
+        return [engine.path, "--untrusted", "--outdir", ".", "--keep-logs",
                 "--chatter", "minimal", tex_name]
-    return [engine.path, "-interaction=nonstopmode", "-halt-on-error",
+    return [engine.path, "-no-shell-escape", "-interaction=nonstopmode",
+            "-halt-on-error",
             "-output-directory", ".", tex_name]
+
+
+# Engine and package cache locations, system runtime paths, and locale are
+# sufficient for normal compiles. Application credentials stay in this process.
+_COMPILER_ENV_KEYS = {
+    "PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "WINDIR", "APPDATA",
+    "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)",
+    "COMMONPROGRAMFILES", "COMMONPROGRAMFILES(X86)", "LANG", "LC_ALL",
+    "LC_CTYPE", "TZ", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+    "XDG_DATA_DIRS", "TEXMFHOME", "TEXMFVAR", "TMP", "TEMP", "TMPDIR",
+}
+
+
+def _compile_environment() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() in _COMPILER_ENV_KEYS}
+    # Kpathsea controls for TeX Live. This does not isolate the filesystem.
+    env.update(openin_any="p", openout_any="p")
+    return env
 
 
 def compile_tex(
@@ -240,13 +261,16 @@ def compile_tex(
         # own passes internally.
         passes = 1 if engine.kind == "tectonic" else 2
         result = None
+        env = _compile_environment()
         for _ in range(passes):
             try:
                 result = subprocess.run(
                     _command(engine, tex_path.name),
                     capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", timeout=timeout, cwd=str(workdir),
+                    errors="replace", timeout=timeout, cwd=str(workdir), env=env,
                 )
+                if result.returncode:
+                    break
             except subprocess.TimeoutExpired as exc:
                 raise CompileError(
                     f"{engine.kind} timed out after {timeout}s."
@@ -255,7 +279,7 @@ def compile_tex(
                 ) from exc
 
         pdf_src = workdir / "resume.pdf"
-        if not pdf_src.exists():
+        if result.returncode != 0 or not pdf_src.exists():
             tail = _read_log(workdir / "resume.log")
             if not tail and result is not None:
                 tail = (result.stdout or "") + (result.stderr or "")
@@ -263,7 +287,7 @@ def compile_tex(
             failed_tex.write_text(tex_content, encoding="utf-8")
             (output_dir / f"{basename}.log").write_text(tail, encoding="utf-8")
             raise CompileError(
-                f"{engine.kind} produced no PDF. Source kept at {failed_tex} — "
+                f"{engine.kind} did not complete successfully. Source kept at {failed_tex} — "
                 f"paste it into Overleaf ({config.OVERLEAF_URL}) to see the "
                 f"error interactively.",
                 log_tail=tail, tex_path=str(failed_tex),

@@ -15,6 +15,7 @@ from urllib.parse import urldefrag
 
 from . import config, eligibility, market, notify
 from .discover import ats_boards, board_registry
+from .profile import search_preferences_path, search_settings
 
 DAY = 86_400
 MIN_INTERVAL = 15 * 60
@@ -143,24 +144,16 @@ def snapshot(board, get=_get, sleep=time.sleep):
     return out
 
 
-def _target(title):
+def _target(title, preferences=None):
     level = eligibility.title_level(title)
-    words = re.sub(r"[^a-z0-9]+", " ", title.casefold())
-    words = re.sub(r"\b(sde|swe)([12])\b", r"\1 \2", words)
     if level is not None and level > 2:
         return False
-    if re.search(
-        r"\b(test|testing|sdet|qa|quality|intern|support|manager|sales|contract)\b", words
-    ):
+    if re.search(r"\b(intern|support|manager|sales|contract|release engineer|"
+                 r"automation engineer|automation platform)\b", eligibility._tokens(title)):
         return False
-    return bool(
-        re.search(
-            r"\b(sde|swe|software|backend|frontend|full ?stack|"
-            r"machine learning|deep learning|ai|ml|llm|agentic)\b",
-            words,
-        )
-        and re.search(r"\b(engineer|developer|scientist|sde|swe)\b", words)
-    )
+    if preferences is None:
+        preferences, _ = search_settings(search_preferences_path())
+    return eligibility.matches_target_title(title, preferences)
 
 
 def _init(db):
@@ -176,6 +169,7 @@ def _init(db):
 
 
 def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evidence):
+    preferences, _ = search_settings(search_preferences_path())
     platform = board.partition(":")[0]
     # Persist the claim before I/O, so overlapping scheduler invocations skip.
     db.execute("BEGIN IMMEDIATE")
@@ -218,7 +212,7 @@ def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evid
                 if baseline
                 else (
                     "held"
-                    if not _target(title) or not live
+                    if not _target(title, preferences) or not live
                     else "undated"
                     if pub is None
                     else "ready"
@@ -250,6 +244,12 @@ def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evid
     ).fetchall()
     sent = 0
     for row in candidates:
+        if not _target(row["title"], preferences):
+            # This can be a pending observation saved before a title correction.
+            with db:
+                db.execute("UPDATE priority_posts SET state='held' WHERE board=? AND ident=?",
+                           (board, row["ident"]))
+            continue
         labels = market.segment(
             {**dict(row), "source": board, "company": company}, evidence=evidence
         )

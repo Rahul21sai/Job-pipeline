@@ -62,9 +62,9 @@ class TestTailorCommand:
     def test_exit_zero_and_artifacts(self, cli):
         assert jf.main(base_args(cli)) == 0
         out = Path(cli["out"])
-        assert len(list(out.glob("*.pdf"))) == 1
-        assert len(list(out.glob("*.tex"))) == 1
-        assert len(list(out.glob("*_metadata.json"))) == 1
+        assert len(list(out.glob("attempt-*/*.pdf"))) == 1
+        assert len(list(out.glob("attempt-*/*.tex"))) == 1
+        assert len(list(out.glob("attempt-*/*_metadata.json"))) == 1
 
     def test_summary_card_is_printed(self, cli, capsys):
         jf.main(base_args(cli))
@@ -106,8 +106,8 @@ class TestTailorCommand:
 
     def test_skip_compile_produces_no_pdf(self, cli):
         assert jf.main(base_args(cli, "--skip-compile")) == 0
-        assert list(Path(cli["out"]).glob("*.pdf")) == []
-        assert list(Path(cli["out"]).glob("*.tex"))
+        assert list(Path(cli["out"]).glob("attempt-*/*.pdf")) == []
+        assert list(Path(cli["out"]).glob("attempt-*/*.tex"))
 
     def test_missing_jd_file_exits_one(self, cli, capsys):
         code = jf.main(["tailor", "--resume", cli["master"],
@@ -289,16 +289,37 @@ class TestFindAndBoards:
         assert "adzuna skipped" in printed
 
     @pytest.mark.usefixtures("unconfigured_discovery")
-    def test_find_scores_and_stores(self, cli, monkeypatch, capsys):
+    def test_find_scores_and_stores(self, cli, monkeypatch):
         from jobfinder.discover import ats_boards
         monkeypatch.setattr(config, "GREENHOUSE_BOARDS", ["acme"])
         monkeypatch.setattr(ats_boards, "greenhouse",
                             lambda token, company=None: _fixture_jobs())
+        shown = []
+        monkeypatch.setattr(jf.report, "table", lambda rows, columns: shown.extend(rows))
         assert jf.main(["find", "--resume", cli["master"],
                         "--min-score", "0"]) == 0
-        assert "FIT" in capsys.readouterr().out
+        assert [row["title"] for row in shown] == ["Software Engineer, Backend"]
+        assert shown[0]["score"] != "0"
         with store.session(config.DB_PATH) as conn:
             assert len(store.list_jobs(conn)) == 2
+
+    def test_eligible_uses_role_preferences_before_limit(self, cli, capsys):
+        from jobfinder.discover.base import JobPosting
+
+        with store.session(config.DB_PATH) as conn:
+            for score, title in [
+                (95, "Software Engineer in Test"),
+                (90, "Civil Engineer I"),
+                (65, "SDE-1"),
+            ]:
+                job_id, _ = store.upsert_job(conn, JobPosting(
+                    "manual", "Example", title, "Bengaluru, India", fit_score=score,
+                ))
+                store.set_eligibility(conn, job_id, "eligible", ["No minimum experience"])
+        assert jf.main(["eligible", "--limit", "1"]) == 0
+        printed = capsys.readouterr().out
+        assert "SDE-1" in printed
+        assert "Software Engineer in Test" not in printed and "Civil Engineer I" not in printed
 
     @pytest.mark.usefixtures("unconfigured_discovery")
     def test_find_is_idempotent(self, cli, monkeypatch):
@@ -380,6 +401,30 @@ class TestDailyCommand:
         assert "Staff Engineer" not in printed
         assert "(not sent — add --send)" in printed
 
+    def test_discovery_keeps_broad_board_rows_out_of_personal_tracker(
+            self, cli, monkeypatch, capsys):
+        from jobfinder.discover.base import JobPosting
+
+        board_only = JobPosting(
+            "atlassian", "Atlassian", "Senior Quality Engineer",
+            location="Sydney, Australia", url="https://atlassian.com/apply/2",
+            board_posting_id="2", catalog_only=True, description="Testing at scale.",
+            employment_type="Full-time", workplace_type="Hybrid",
+        )
+        self._sources(monkeypatch, postings=[_fixture_jobs()[0], board_only])
+        assert jf.main(["daily", "--resume", cli["master"]]) == 0
+        printed = capsys.readouterr().out
+        assert board_only.title not in printed
+        with store.session(config.DB_PATH) as conn:
+            assert len(store.list_jobs(conn)) == 1
+            listings = conn.execute("SELECT * FROM market_catalog ORDER BY title").fetchall()
+        assert [row["title"] for row in listings] == [
+            "Senior Quality Engineer", "Software Engineer, Backend"]
+        assert listings[0]["description"] == board_only.description
+        assert listings[0]["employment_type"] == "Full-time"
+        assert listings[0]["workplace_type"] == "Hybrid"
+        assert not listings[1]["description"]
+
     def test_without_send_the_watermark_is_untouched(self, cli, monkeypatch):
         """A dry run at 10pm must not eat tomorrow's alert."""
         self._sources(monkeypatch)
@@ -460,7 +505,7 @@ class TestDailyCommand:
         assert "SCAN FAILED" in printed
         assert "every source timed out" in printed
         assert "Traceback" not in printed
-        assert "Req Radar" in printed, "the brief must still be produced"
+        assert "RoleTrail" in printed, "the brief must still be produced"
 
     def test_a_corrupt_watermark_reads_as_never_delivered(self, cli,
                                                           monkeypatch, capsys):

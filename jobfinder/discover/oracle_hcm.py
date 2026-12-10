@@ -31,11 +31,13 @@ be a lot of traffic for no new information.
 from __future__ import annotations
 
 import json
+import re
 import urllib.parse
 
 from .base import JobPosting, fetch, html_to_text
 
 REQS_PATH = "/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+DETAIL_PATH = "/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
 JOB_URL = "https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{req}"
 
 #: MANDATORY — see point 1 in the module docstring. This is the single most
@@ -150,6 +152,37 @@ def _description(req: dict) -> str:
     return "\n\n".join(block for block in blocks if block)
 
 
+def detail_url(host: str, site: str, req: str) -> str:
+    """Build the candidate-experience detail query for one requisition."""
+    finder = f"ById;Id={urllib.parse.quote(req, safe='')},siteNumber={site}"
+    return f"https://{host}{DETAIL_PATH}?onlyData=true&expand=all&finder={finder}"
+
+
+def detail_url_for(posting: JobPosting) -> str:
+    parsed = urllib.parse.urlsplit(posting.url)
+    host = parsed.netloc
+    if (parsed.scheme != "https"
+            or not re.fullmatch(r"[a-z0-9-]+\.fa\.(?:[a-z0-9-]+\.)?oraclecloud\.com", host)
+            or posting.source != f"oracle:{host.split('.')[0]}"):
+        return ""
+    match = re.fullmatch(r"/hcmUI/CandidateExperience/[^/]+/sites/([A-Za-z0-9_-]+)/job/([A-Za-z0-9_-]+)/?",
+                         parsed.path)
+    if not match or (posting.req_id and posting.req_id != match[2]):
+        return ""
+    return detail_url(host, match[1], match[2])
+
+
+def read_detail(raw: str) -> str:
+    payload = json.loads(raw)
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if not isinstance(items, list) or len(items) != 1 or not isinstance(items[0], dict):
+        raise BoardError("Oracle detail did not return one requisition")
+    fields = ("ExternalDescriptionStr", "ExternalResponsibilitiesStr", "ExternalQualificationsStr")
+    blocks = [html_to_text(raw) for key in fields
+              if isinstance(raw := items[0].get(key), str)]
+    return "\n\n".join(dict.fromkeys(part for part in blocks if part))[:12000]
+
+
 def jobs(host: str, site_number: str, company: str, keyword: str = "",
          *, limit: int = 20) -> list[JobPosting]:
     """Newest requisitions from one Oracle candidate-experience site.
@@ -203,9 +236,12 @@ def jobs(host: str, site_number: str, company: str, keyword: str = "",
             company=company,
             title=_text(req.get("Title")).strip(),
             location=_location(req),
+            workplace_type=_text(req.get("WorkplaceType")).strip(),
             url=(JOB_URL.format(host=host, site=site_number, req=req_id)
                  if req_id else ""),
             description=_description(req),
+            description_is_summary=not any(_text(req.get(key)).strip()
+                                           for key in DESCRIPTION_FIELDS[1:]),
             # Already `YYYY-MM-DD` on the wire; the slice is there so a tenant
             # serving a full timestamp degrades to the date rather than to junk.
             posted_at=_text(req.get("PostedDate"))[:10],

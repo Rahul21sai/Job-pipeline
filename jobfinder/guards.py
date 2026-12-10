@@ -518,72 +518,156 @@ def check_fabrication(
 
 
 # ── Structure ────────────────────────────────────────────────────────────────
-# Commands whose count legitimately changes when content is reworded.
-VOLATILE_COMMANDS = {"item", "vspace", "hspace", "textbf", "textit", "texttt",
-                     "href", "emph", "small", "sep", "smallskip", "medskip"}
+# Editable markup is limited to standard text presentation and literal escapes.
+# Commands that consume structural arguments are compared with those arguments.
+_TEX_TOKEN = re.compile(r"\\(?:[A-Za-z@]+|[\s\S]?)|%[^\n]*|[{}$&#^_~]")
+_TEXT_WRAPPERS = {"textbf", "textit", "texttt", "textsc", "emph", "underline", "mbox"}
+_TEXT_ARGUMENT_COMMANDS = {"resumeItem", "resumeSubItem"}
+_TEXT_SYMBOLS = set(latex.SYMBOLS) - {r"\sep"}
+_LAYOUT_BARE = {
+    *(latex.DROP_BARE - {"linebreak"}), "sep", "textwidth", "linewidth",
+    "scshape", "enspace", "tsp", "resumeSubHeadingListStart",
+    "resumeSubHeadingListEnd", "resumeItemListStart", "resumeItemListEnd",
+}
+_LAYOUT_ARGUMENTS = {
+    "section": 1, "subsection": 1, "role": 4, "proj": 3,
+    "resumeSubheading": 4, "resumeSubSubheading": 2, "resumeProjectHeading": 2,
+    "href": 2, "url": 1, "nolinkurl": 1,
+    "vspace": 1, "hspace": 1, "rule": 2, "color": 1, "textcolor": 1,
+    "setlength": 2,
+    "input": 1, "include": 1, "includegraphics": 1,
+    "begin": 1, "end": 1, "item": 0, "linebreak": 0, "\\": 0,
+}
+_ENVIRONMENT_ARGUMENTS = {
+    "center": 0, "flushleft": 0, "flushright": 0, "itemize": 0, "enumerate": 0,
+    "description": 0, "samepage": 0, "tabular": 1, "tabularx": 2,
+    "tabular*": 2, "minipage": 1,
+}
 
 
-def _normalise_preamble(tex: str) -> str:
-    """Preamble with whitespace collapsed and the hypersetup block removed —
-    we rewrite that block ourselves, so a difference there is expected."""
-    pre = latex.strip_comments(latex.preamble_of(tex))
-    idx = pre.find(r"\hypersetup")
-    while idx != -1:
-        end = pre.find("{", idx)
-        if end == -1:
-            break
-        close = latex._match_group(pre, end)
-        if close == -1:
-            break
-        pre = pre[:idx] + pre[close:]
-        idx = pre.find(r"\hypersetup")
-    return re.sub(r"\s+", " ", pre).strip()
+def _document_parts(tex: str) -> tuple[str, str, str]:
+    start = None
+    for token in latex.DOCUMENT_TOKEN.finditer(tex):
+        if start is None and token.group() == r"\begin{document}":
+            start = token
+        elif start is not None and token.group() == r"\end{document}":
+            return tex[:start.start()], tex[start.end():token.start()], tex[token.end():]
+    raise ValueError(r"expected uncommented \begin{document} and \end{document}")
+
+
+def _argument_span(body: str, pos: int, delimiters: str) -> tuple[str, int]:
+    start = pos
+    while start < len(body) and body[start] in " \t\n":
+        start += 1
+    end = latex._match_group(body, start, *delimiters)
+    if end < 0:
+        return "", pos
+    return body[start:end], end
+
+
+def _body_structure(body: str, wrapper_depth: int = 0) -> list[str]:
+    """Collect fixed markup. Reject body commands whose argument syntax is unknown."""
+    if wrapper_depth > 32:
+        raise ValueError("text formatting is nested too deeply")
+    markup: list[str] = []
+    pos = 0
+    depth = 0
+    while token := _TEX_TOKEN.search(body, pos):
+        pos = token.end()
+        raw = token.group()
+        if not raw.startswith("\\"):
+            if raw == "{":
+                depth += 1
+            elif raw == "}":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError("unbalanced LaTeX group")
+            markup.append(raw)
+            continue
+        if raw in _TEXT_SYMBOLS:
+            continue
+
+        name = raw[1:]
+        if name in _TEXT_WRAPPERS or name in _TEXT_ARGUMENT_COMMANDS:
+            arg, pos = _argument_span(body, pos, "{}")
+            if not arg:
+                raise ValueError(rf"\{name} requires a braced text argument")
+            # Text and its presentation can move with a rewritten bullet. Any
+            # fixed markup keeps its wrapper and scope in the comparison.
+            nested = _body_structure(arg[1:-1], wrapper_depth + 1)
+            if nested or name in _TEXT_ARGUMENT_COMMANDS:
+                markup.extend([raw + "{", *nested, "}"])
+            continue
+        if name in _LAYOUT_BARE:
+            markup.append(raw)
+            continue
+        if name not in _LAYOUT_ARGUMENTS:
+            raise ValueError(rf"unsupported body command \{name}")
+
+        arguments = []
+        if body[pos:pos + 1] == "*":
+            arguments.append("*")
+            pos += 1
+        optional, pos = _argument_span(body, pos, "[]")
+        if optional:
+            arguments.append(optional)
+        count = _LAYOUT_ARGUMENTS[name]
+        for _ in range(count):
+            arg, pos = _argument_span(body, pos, "{}")
+            if not arg:
+                raise ValueError(rf"\{name} requires a braced argument")
+            arguments.append(arg)
+        if name == "begin":
+            environment = arguments[-1][1:-1]
+            if environment not in _ENVIRONMENT_ARGUMENTS:
+                raise ValueError(f"unsupported body environment {environment}")
+            optional, pos = _argument_span(body, pos, "[]")
+            if optional:
+                arguments.append(optional)
+            for _ in range(_ENVIRONMENT_ARGUMENTS[environment]):
+                arg, pos = _argument_span(body, pos, "{}")
+                if not arg:
+                    raise ValueError(f"missing arguments for {environment}")
+                arguments.append(arg)
+        markup.append(raw + "".join(arguments))
+    if depth:
+        raise ValueError("unbalanced LaTeX group")
+    return markup
 
 
 def check_latex_structure(master_tex: str, tailored_tex: str) -> GuardResult:
-    """Confirm the model changed text and nothing else."""
+    """Permit text edits while preserving the master's executable LaTeX."""
     problems: list[str] = []
-    notes: list[str] = []
-
-    if _normalise_preamble(master_tex) != _normalise_preamble(tailored_tex):
-        problems.append(
-            "preamble was modified — packages, macros or geometry differ from "
-            "the master (the hypersetup block is exempt and already ignored)"
-        )
-
-    if r"\begin{document}" not in tailored_tex:
-        problems.append(r"missing \begin{document}")
-    if r"\end{document}" not in tailored_tex:
-        problems.append(r"missing \end{document}")
+    if re.search(r"\^\^|[\x00-\x08\x0b-\x1f\x7f]", tailored_tex):
+        problems.append("source contains a TeX character escape or control character")
+    try:
+        master_pre, master_body, master_post = _document_parts(master_tex)
+        tailored_pre, tailored_body, tailored_post = _document_parts(tailored_tex)
+        if master_pre.lstrip(" \t\n") != tailored_pre.lstrip(" \t\n"):
+            problems.append("preamble differs from the master")
+        if master_post.strip(" \t\n") != tailored_post.strip(" \t\n"):
+            problems.append(r"source after \end{document} differs from the master")
+        if master_body != tailored_body:
+            master_markup = _body_structure(master_body)
+            tailored_markup = _body_structure(tailored_body)
+            if master_markup != tailored_markup:
+                problems.append("body commands, their fixed arguments, or group scope "
+                                "differ from the master")
+    except ValueError as exc:
+        problems.append(str(exc))
 
     problems += latex.unbalanced_environments(tailored_tex)
-
-    master_envs = {n for k, n in latex.environments(master_tex) if k == "begin"}
-    tailored_envs = {n for k, n in latex.environments(tailored_tex) if k == "begin"}
+    master_envs = {name for action, name in latex.environments(master_tex)
+                   if action == "begin"}
+    tailored_envs = {name for action, name in latex.environments(tailored_tex)
+                     if action == "begin"}
     for missing in sorted(master_envs - tailored_envs):
-        problems.append(rf"environment \begin{{{missing}}} present in master, "
-                        f"absent from tailored output")
-
-    mc = latex.command_counts(master_tex)
-    tc = latex.command_counts(tailored_tex)
-    for name, count in sorted(mc.items()):
-        if name in VOLATILE_COMMANDS:
-            continue
-        got = tc.get(name, 0)
-        if got == 0:
-            problems.append(rf"\{name} used {count}x in master, absent from "
-                            f"tailored output")
-        elif got < count:
-            notes.append(rf"\{name} dropped from {count} to {got} uses")
-
-    master_sections = set(latex.split_sections(master_tex))
-    tailored_sections = set(latex.split_sections(tailored_tex))
-    for missing in sorted(master_sections - tailored_sections):
+        problems.append(rf"environment \begin{{{missing}}} was removed")
+    for missing in sorted(set(latex.split_sections(master_tex))
+                          - set(latex.split_sections(tailored_tex))):
         problems.append(f"section {missing!r} was removed")
-    for added in sorted(tailored_sections - master_sections):
-        notes.append(f"section {added!r} was added or renamed")
 
-    return GuardResult("structure", not problems, True, problems, notes)
+    return GuardResult("structure", not problems, True, problems)
 
 
 # ── Length ───────────────────────────────────────────────────────────────────

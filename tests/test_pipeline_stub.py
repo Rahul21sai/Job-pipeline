@@ -168,6 +168,21 @@ class TestFullPipeline:
         assert data["keywords"] == CANNED_KEYWORDS
         assert data["keyword_source"] == "model"
 
+    def test_same_company_and_role_have_separate_artifacts(
+            self, profile, stub_llm, stub_compiler, tmp_path):
+        first = tailor.run(profile, JD, "Amazon", "SDE", output_dir=tmp_path,
+                           quiet=True)
+        first_pdf = Path(first.pdf_path).read_bytes()
+        stub_llm["state"]["metadata"]["subject"] = "Different requisition"
+        second = tailor.run(profile, JD + " Different requisition.", "Amazon",
+                            "SDE", output_dir=tmp_path, quiet=True)
+
+        assert first.pdf_path != second.pdf_path
+        assert first.tex_path != second.tex_path
+        assert first.meta_path != second.meta_path
+        assert Path(first.pdf_path).read_bytes() == first_pdf
+        assert pdfmeta.read_info(second.pdf_path)["/Subject"] == "Different requisition"
+
     def test_token_usage_is_accumulated_across_both_calls(
             self, profile, stub_llm, stub_compiler, tmp_path):
         result = tailor.run(profile, JD, "Amazon", "SDE", output_dir=tmp_path,
@@ -247,7 +262,7 @@ class TestGuardsBlockTheRun:
                    for g in excinfo.value.guard_report for p in g["problems"])
 
         # The expensive artifact must survive the abort.
-        saved = list(Path(tmp_path).glob("*_Resume.tex"))
+        saved = list(Path(tmp_path).glob("attempt-*/*_Resume.tex"))
         assert saved, "tailored .tex was lost on abort"
         assert "Kubernetes" in saved[0].read_text(encoding="utf-8")
 
@@ -258,7 +273,7 @@ class TestGuardsBlockTheRun:
         with pytest.raises(tailor.TailorAborted):
             tailor.run(profile, JD, "Amazon", "SDE", output_dir=tmp_path,
                        quiet=True)
-        assert list(Path(tmp_path).glob("*.pdf")) == []
+        assert list(Path(tmp_path).glob("attempt-*/*.pdf")) == []
         assert stub_compiler == [], "compiler ran despite a blocking guard"
 
     def test_allow_new_claims_overrides_fabrication(self, profile, stub_llm,
@@ -301,6 +316,60 @@ class TestGuardsBlockTheRun:
         assert "did not return a LaTeX document" in str(excinfo.value)
 
 
+class TestOverflowArtifacts:
+    @pytest.mark.parametrize("retry_pages", [1, 2])
+    def test_only_fitting_retry_replaces_result(
+            self, retry_pages, profile, stub_llm, stub_compiler, monkeypatch, tmp_path):
+        compiled = []
+        initial = stub_llm["state"]["tailored"]
+        shorter = initial.replace("coordinating with support to deliver", "delivering")
+        monkeypatch.setattr(config, "PAGE_OVERFLOW_RETRY", True)
+        monkeypatch.setattr(tailor, "tailor_latex",
+                            lambda *args, **kwargs: shorter if kwargs.get("shorten_note")
+                            else initial)
+
+        def compile_pages(tex, output_dir, basename, engine=None):
+            target = Path(output_dir) / f"{basename}.pdf"
+            compiled.append(target)
+            return write_pdf(target, latex.tex_to_text(tex),
+                             pages=2 if len(compiled) == 1 else retry_pages)
+
+        monkeypatch.setattr(compiler, "compile_tex", compile_pages)
+        result = tailor.run(profile, JD, "Amazon", "SDE", output_dir=tmp_path,
+                            quiet=True)
+        expected = compiled[1] if retry_pages == 1 else compiled[0]
+
+        assert compiled[0] != compiled[1]
+        assert pdfmeta.page_count(str(compiled[0])) == 2
+        assert Path(result.pdf_path) == expected
+        assert Path(result.tex_path).parent == expected.parent
+        assert Path(result.meta_path).parent == expected.parent
+        assert Path(result.tex_path).read_text(encoding="utf-8") == result.tailored_tex
+
+    def test_overflow_retry_checks_markup_before_compiling(
+            self, profile, stub_llm, stub_compiler, monkeypatch, tmp_path):
+        initial = stub_llm["state"]["tailored"]
+        shorter = initial.replace(r"\end{document}", r"\input{extra}\end{document}")
+        monkeypatch.setattr(config, "PAGE_OVERFLOW_RETRY", True)
+        monkeypatch.setattr(tailor, "tailor_latex",
+                            lambda *args, **kwargs: shorter if kwargs.get("shorten_note")
+                            else initial)
+        compiled = []
+
+        def compile_overflow(tex, output_dir, basename, engine=None):
+            target = Path(output_dir) / f"{basename}.pdf"
+            compiled.append(target)
+            return write_pdf(target, latex.tex_to_text(tex), pages=2)
+
+        monkeypatch.setattr(compiler, "compile_tex", compile_overflow)
+        result = tailor.run(profile, JD, "Amazon", "SDE", output_dir=tmp_path,
+                            allow_new_claims=True, quiet=True)
+
+        assert compiled == [Path(result.pdf_path)]
+        assert result.page_count == 2
+        assert r"\input{extra}" not in result.tailored_tex
+
+
 # ── skip-compile path ────────────────────────────────────────────────────────
 class TestSkipCompile:
     def test_writes_tex_and_metadata_only(self, profile, stub_llm, tmp_path):
@@ -310,7 +379,7 @@ class TestSkipCompile:
         assert Path(result.meta_path).exists()
         assert result.pdf_path == ""
         assert result.coverage is None
-        assert list(Path(tmp_path).glob("*.pdf")) == []
+        assert list(Path(tmp_path).glob("attempt-*/*.pdf")) == []
 
     def test_guards_still_run(self, profile, stub_llm, tmp_path):
         result = tailor.run(profile, JD, "Amazon", "SDE", output_dir=tmp_path,
@@ -343,7 +412,7 @@ class TestNoEngineAvailable:
         with pytest.raises(compiler.CompileError):
             tailor.run(profile, JD, "Amazon", "SDE", output_dir=tmp_path,
                        quiet=True)
-        assert list(Path(tmp_path).glob("*_Resume.tex"))
+        assert list(Path(tmp_path).glob("attempt-*/*_Resume.tex"))
 
 
 # ── Call 1 robustness ────────────────────────────────────────────────────────
@@ -402,12 +471,13 @@ class TestTruncationRetry:
                 + "collaborating cross-funct")
 
     def test_retries_and_succeeds(self, master_tex, monkeypatch):
-        budgets, retries = [], []
+        budgets, retries, user_prompts = [], [], []
         full = make_tailored(master_tex)
 
         def fake_call(system_prompt, user_prompt, max_tokens=4096, **kwargs):
             llm.last_usage = None
             budgets.append(max_tokens)
+            user_prompts.append(user_prompt)
             return full if len(budgets) > 1 else self.truncate(full)
 
         monkeypatch.setattr(llm, "call_llm", fake_call)
@@ -417,6 +487,8 @@ class TestTruncationRetry:
         assert len(budgets) == 2, "should have retried exactly once"
         assert budgets[1] > budgets[0], "budget must grow on retry"
         assert retries, "on_retry callback should fire"
+        assert user_prompts[0] == user_prompts[1]
+        assert user_prompts[1].endswith(master_tex)
 
     def test_gives_up_with_a_clear_message(self, monkeypatch, master_tex):
         truncated = self.truncate(make_tailored(master_tex))
@@ -484,6 +556,16 @@ class TestPromptContract:
         assert "Technical Skills: 221" in user
         assert "header/summary: 176" in user
         assert "TOTAL across all sections: 1506" in user
+
+    @pytest.mark.parametrize("shorten_note", ["", "compiled to 2 pages"])
+    def test_full_latex_is_passed_verbatim(self, master_tex, shorten_note):
+        source = "% Preserve  these spaces and blank lines.\n\n\n" + master_tex
+        source = source.replace("  colorlinks=true,", "\tcolorlinks=true,")
+        source += "% Keep the trailing comment.\n"
+        user = prompts.tailoring_user(source, JD, "A", "B", shorten_note=shorten_note)
+
+        marker = "Original LaTeX resume — return the full modified document:\n"
+        assert user.partition(marker)[2] == source
 
     def test_shorten_note_is_surfaced_prominently(self, master_tex):
         user = prompts.tailoring_user(master_tex, JD, "A", "B",

@@ -34,12 +34,14 @@ import json
 import re
 import time
 from datetime import date, timedelta
+from urllib.parse import unquote, urlsplit
 
 from .. import config
-from .base import JobPosting, fetch
+from .base import JobPosting, fetch, html_to_text
 
 HOST = "https://{tenant}.{shard}.myworkdayjobs.com"
 JOBS_PATH = "/wday/cxs/{tenant}/{site}/jobs"
+DETAIL_PATH = "/wday/cxs/{tenant}/{site}{external_path}"
 ROBOTS_PATH = "/robots.txt"
 
 #: Sweep order for shard discovery. A tenant lives on exactly one shard and
@@ -70,6 +72,12 @@ SEEDS = [
 
 class BoardError(RuntimeError):
     """The endpoint answered, but not with a job list."""
+
+
+class SearchError(BoardError):
+    def __init__(self, error, postings):
+        super().__init__(str(error))
+        self.postings = postings
 
 
 class TenantMiss(RuntimeError):
@@ -219,8 +227,43 @@ def _posting(job: dict, tenant: str, shard: str, site: str, company: str,
     )
 
 
+def detail_url(posting: JobPosting) -> str:
+    """Derive the CXS detail URL from a Workday-hosted public posting."""
+    tenant = posting.source.removeprefix("workday:")
+    parsed = urlsplit(posting.url)
+    if (not re.fullmatch(r"[a-z0-9-]+", tenant) or parsed.scheme != "https"
+            or not re.fullmatch(rf"{tenant}\.wd\d+\.myworkdayjobs\.com", parsed.netloc)):
+        return ""
+    site, slash, path = parsed.path.lstrip("/").partition("/")
+    if not (slash and re.fullmatch(r"[a-zA-Z0-9_-]+", site) and path.startswith("job/")):
+        return ""
+    segments = [unquote(part) for part in path.split("/")]
+    if any(part in {"", ".", ".."} or re.search(r"[/\\%?#\x00-\x1f\x7f]", part)
+           for part in segments):
+        return ""
+    return f"https://{parsed.netloc}" + DETAIL_PATH.format(
+        tenant=tenant, site=site, external_path=f"/{path}")
+
+
+def read_detail(raw: str, posting: JobPosting) -> tuple[str, str]:
+    """Read the job text and any names hidden by a list-page location count."""
+    payload = json.loads(raw)
+    info = payload.get("jobPostingInfo") if isinstance(payload, dict) else None
+    if not isinstance(info, dict) or not isinstance(info.get("jobDescription"), str):
+        raise BoardError("Workday detail has no jobPostingInfo.jobDescription")
+    if posting.req_id and info.get("jobReqId") and str(info["jobReqId"]) != posting.req_id:
+        raise BoardError("Workday detail has a different requisition ID")
+    original = (posting.location or "").strip()
+    count = re.fullmatch(r"(\d+)\s+locations?", original, flags=re.IGNORECASE)
+    additional = info.get("additionalLocations")
+    locations = [info.get("location"), *(additional if isinstance(additional, list) else [])]
+    places = list(dict.fromkeys(loc.strip() for loc in locations if isinstance(loc, str) and loc.strip()))
+    named = "; ".join(places) if not original or (count and len(places) >= int(count[1])) else ""
+    return html_to_text(info["jobDescription"]), named
+
+
 def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
-         *, today: str | date | None = None) -> list[JobPosting]:
+         *, today: str | date | None = None, configured_board=False) -> list[JobPosting]:
     """Requisitions from one Workday site.
 
     Returns no postings for a tenant/site that does not exist (HTTP 422/406) —
@@ -241,9 +284,11 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
                            "offset": offset, "searchText": search})
         try:
             raw = _post(url, body)
-        except TenantMiss:
-            # A miss is data. Keep whatever earlier pages returned; for the
-            # first page that is the empty list.
+        except TenantMiss as exc:
+            # A guessed tenant can miss. An unavailable configured board is a
+            # coverage failure, even if an earlier page supplied usable jobs.
+            if configured_board:
+                raise SearchError(exc, collected) from exc
             return collected
 
         try:
@@ -251,18 +296,16 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
         except (TypeError, ValueError) as exc:
             raise BoardError(f"{url} did not return JSON") from exc
 
-        if not isinstance(payload, dict) or "jobPostings" not in payload:
+        page = payload.get("jobPostings") if isinstance(payload, dict) else None
+        if not isinstance(page, list) or any(not isinstance(job, dict) for job in page):
             raise BoardError(
-                f"{url} answered 200 with no jobPostings key. Reading that as "
+                f"{url} answered 200 without a jobPostings list. Reading that as "
                 f"an empty board would shrink coverage silently, so it is an "
                 f"error: the key present and empty is the real 'no jobs'."
             )
 
-        page = payload.get("jobPostings") or []
         for job in page:
-            if isinstance(job, dict):
-                collected.append(
-                    _posting(job, tenant, shard, site, company, today))
+            collected.append(_posting(job, tenant, shard, site, company, today))
         seen += len(page)
 
         # `total` is only trustworthy on the FIRST page. Measured live against

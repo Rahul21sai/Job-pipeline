@@ -33,7 +33,7 @@ import urllib.parse
 import requests
 
 from .. import config
-from .base import JobPosting, html_to_text
+from .base import JobPosting, html_to_text, search_titles
 
 QUERY_URL = "https://search.api.careerjet.net/v4/query"
 ENV_KEY = "CAREERJET_API_KEY"
@@ -122,7 +122,7 @@ def search(keywords: str, location: str = "Bengaluru", page: int = 1,
     except json.JSONDecodeError as exc:
         raise BoardError("Careerjet did not return JSON") from exc
 
-    if not isinstance(payload, dict) or "jobs" not in payload:
+    if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
         raise BoardError(
             "Careerjet response carried no 'jobs' key "
             f"(keys: {sorted(payload)[:8] if isinstance(payload, dict) else type(payload).__name__}). "
@@ -130,7 +130,7 @@ def search(keywords: str, location: str = "Bengaluru", page: int = 1,
         )
 
     out: list[JobPosting] = []
-    for job in payload.get("jobs") or []:
+    for job in payload["jobs"]:
         out.append(JobPosting(
             source="careerjet",
             company=job.get("company", "") or "",
@@ -144,17 +144,11 @@ def search(keywords: str, location: str = "Bengaluru", page: int = 1,
     return out
 
 
-def search_profile(profile, per_title: int = 15,
-                   where: str | None = None) -> list[JobPosting]:
+def search_profile(profile, per_title: int = 15, where: str | None = None, *,
+                   report_failures=False) -> list[JobPosting]:
     """One query per target title, mirroring `adzuna.search_profile`.
 
     A single failing title never costs the whole source.
     """
-    location = where or (profile.locations[0] if profile.locations else "")
-    out: list[JobPosting] = []
-    for title in profile.target_titles:
-        try:
-            out += search(title, location, pagesize=per_title)
-        except Exception:  # noqa: BLE001 - one bad title is not a dead source
-            continue
-    return out
+    return search_titles(profile, lambda title, place: search(title, place, pagesize=per_title),
+                         where, report_failures=report_failures)

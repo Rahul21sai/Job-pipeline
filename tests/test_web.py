@@ -68,7 +68,7 @@ def client(monkeypatch, tmp_path, master_tex):
 
     import jobfinder.web as web_module
     web_module._TASKS.clear()
-    return {"http": TestClient(web_module.app), "state": state,
+    return {"http": TestClient(web_module.app, base_url="http://127.0.0.1:8765"), "state": state,
             "tmp": tmp_path, "module": web_module}
 
 
@@ -95,7 +95,41 @@ def wait_for(client, name):
     raise AssertionError(f"{name} task never finished")
 
 
+def test_gate_filters_saved_verdicts_before_limit(client, monkeypatch):
+    monkeypatch.setattr(config, "ROOT", client["tmp"])
+    preferences = client["tmp"] / "private" / "search-profile.json"
+    preferences.parent.mkdir()
+    preferences.write_text('{"target_titles": ["Data Analyst"]}', encoding="utf-8")
+    jobs = [
+        ("Software Engineer in Test", "eligible", 100),
+        ("Software Engineer", "eligible", 95),
+        ("Civil Engineer", "needs_eyeball", 90),
+        ("Data Analyst II", "eligible", 85),
+        ("Data Analyst I", "eligible", 80),
+        ("Junior Data Analyst", "needs_eyeball", 75),
+        ("QA Engineer", "rejected", 70),
+        ("Civil Engineer II", None, 65),
+    ]
+    for index, (title, bucket, score) in enumerate(jobs):
+        job_id = seed_job(title=title, fit_score=score, url=f"https://example.com/jobs/{index}")
+        if bucket is not None:
+            with store.session(config.DB_PATH) as conn:
+                store.set_eligibility(conn, job_id, bucket, ["No minimum experience"])
+
+    response = client["http"].get("/api/gate?limit=1")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["counts"] == {"eligible": 2, "needs_eyeball": 1, "rejected": 1, "ungated": 1}
+    assert [row["title"] for row in result["eligible"]] == ["Data Analyst II"]
+    assert [row["title"] for row in result["needs_eyeball"]] == ["Junior Data Analyst"]
+
+
 class TestPage:
+    def test_market_import_page_is_registered(self, client):
+        response = client["http"].get("/jobs/import")
+        assert response.status_code == 200
+        assert "/jobs/import/preview" in response.text
+
     def test_index_is_self_contained_html(self, client):
         response = client["http"].get("/")
         assert response.status_code == 200
@@ -110,6 +144,29 @@ class TestPage:
         for tab in ("jobs", "tailor", "pipeline", "market"):
             assert f'data-tab="{tab}"' in body
 
+    def test_overview_links_to_existing_tools(self, client):
+        http = client["http"]
+        body = http.get("/").text
+        for href in ("/workbench#jobs", "/workbench#tailor", "/markets", "/tracker",
+                     "/leads", "/leads#import-pack", "/outreach", "/connections",
+                     "/api/tracker/export.xlsx", "/api/tracker/export.csv"):
+            assert f'href="{href}"' in body
+            assert http.get(href.split("#")[0]).status_code == 200
+        assert "RoleTrail" in body and "Req Radar" not in body
+        assert http.get("/api/brief").json()["summary"]["priorities"] == 0
+        workbench = http.get("/workbench").text
+        assert "URLSearchParams(location.search)" in workbench
+        assert "preselectJob(" in workbench
+
+    @pytest.mark.parametrize("path", ["/api/find", "/api/tailor", "/api/digest/send", "/api/outcome"])
+    def test_cross_origin_actions_are_rejected(self, client, path):
+        http = client["http"]
+        assert http.post(path, headers={"Origin": "https://external.example"}).status_code == 403
+        assert http.post(path, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+        assert http.post(path, headers={"Origin": "null"}).status_code == 403
+        assert http.get("/api/task/find").json()["state"] == "idle"
+        assert http.get("/api/task/tailor").json()["state"] == "idle"
+
 
 class TestStatus:
     def test_reports_the_same_facts_as_doctor(self, client):
@@ -117,7 +174,7 @@ class TestStatus:
         assert data["engine"] == "stub"
         assert data["provider"] in config.PROVIDERS
         assert data["key_ok"] is True
-        assert data["author"]
+        assert {"author", "master", "engine_path"}.isdisjoint(data)
         assert data["jobs"] == 0
         assert data["applications"] == 0
         assert data["boards"] == (len(config.GREENHOUSE_BOARDS)
@@ -181,6 +238,68 @@ class TestTailorRoute:
         assert task["state"] == "done", task.get("error")
         with store.session(config.DB_PATH) as conn:
             assert store.list_applications(conn)[0]["job_id"] == job_id
+
+    def test_oracle_summary_is_replaced_by_structured_detail(self, client, monkeypatch):
+        from jobfinder.discover import details
+
+        job_id = seed_job(source="oracle:jpmorgan", description_is_summary=True)
+        full_text = STORED_JD + "\nComplete responsibilities from the structured endpoint."
+
+        def detail(self, posting):
+            assert posting.source == "oracle:jpmorgan"
+            return full_text, "Bengaluru, India"
+
+        monkeypatch.setattr(details.DetailFetcher, "fetch", detail)
+        task = self.run(client, job_id=job_id)
+        assert task["state"] == "done", task.get("error")
+        with store.session() as conn:
+            row = store.get_job(conn, job_id)
+        assert (row["description_is_summary"], row["description"], row["location"]) == (
+            0, full_text, "Bengaluru, India",
+        )
+
+    def test_unavailable_structured_detail_does_not_tailor_the_summary(self, client, monkeypatch):
+        from jobfinder.discover import details
+
+        job_id = seed_job(source="oracle:jpmorgan", description_is_summary=True)
+        monkeypatch.setattr(details.DetailFetcher, "fetch", lambda *_: ("", ""))
+        task = self.run(client, job_id=job_id)
+        assert task["state"] == "error"
+        assert "Only a job summary is available" in task["error"]
+        assert not client["http"].get("/api/applications").json()
+
+    @pytest.mark.parametrize("closed, stale, expired", [(True, False, False),
+                                                          (False, True, False),
+                                                          (False, False, True)])
+    def test_closed_stale_and_expired_jobs_stop_before_retrieval(self, client, monkeypatch,
+                                                               closed, stale, expired):
+        from jobfinder.discover import details
+
+        job_id = seed_job(source_expires_at=10 if expired else None)
+        with store.session() as conn:
+            if closed:
+                store.set_job_status(conn, job_id, "closed")
+            elif stale:
+                conn.execute("UPDATE jobs SET last_seen='2020-01-01' WHERE id=?", (job_id,))
+
+        def no_fetch(row):
+            pytest.fail("An inactive saved opening reached description retrieval")
+
+        monkeypatch.setattr(details, "saved_description", no_fetch)
+        task = self.run(client, job_id=job_id)
+        assert task["state"] == "error"
+        assert ("needs a fresh check" if stale else "past its stated deadline") in task["error"]
+        assert not client["http"].get("/api/applications").json()
+
+    def test_himalayas_apply_link_is_not_fetched_for_a_thin_description(self, client, monkeypatch):
+        from jobfinder.discover import details
+
+        monkeypatch.setattr(details.DetailFetcher, "fetch",
+                            lambda *_: pytest.fail("Fetched apply URL"))
+        job_id = seed_job(source="himalayas", description="short")
+        task = self.run(client, job_id=job_id)
+        assert task["state"] == "error"
+        assert "not enough job description" in task["error"].lower()
 
     def test_blocked_run_reports_the_flagged_claims(self, client):
         """"Blocked by fabrication" with no detail leaves the user nothing to
@@ -278,6 +397,40 @@ class TestFindRoute:
         assert any("no boards configured" in n for n in task["notes"])
         assert task["found"] == 0
 
+    def test_scan_scores_assesses_and_records_source_health(self, client, monkeypatch):
+        import jf
+
+        posting = JobPosting(source="greenhouse:sample", company="Sample",
+                             title="Software Engineer", location="Delhi, India",
+                             url="https://example.com/job", description=STORED_JD)
+        monkeypatch.setattr(jf, "run_sources", lambda *_: (
+            [posting, posting], ["greenhouse:sample: 2 posting(s)", "example failed: Timeout"],
+        ))
+        response = client["http"].post("/api/find", headers={
+            "Origin": str(client["http"].base_url), "Sec-Fetch-Site": "same-origin",
+        })
+        assert response.status_code == 200
+        result = wait_for(client, "find")
+        assert (result["state"], result["found"], result["unique"], result["new"]) == (
+            "done", 2, 1, 1,
+        )
+        with store.session() as conn:
+            job = conn.execute("SELECT fit_score, eligibility FROM jobs").fetchone()
+            scan = conn.execute("SELECT * FROM workbench_runs").fetchone()
+        assert job["fit_score"] is not None and job["eligibility"] is not None
+        assert (scan["scan_state"], scan["successful"], scan["failures"], scan["mail"]) == (
+            "partial", 1, 1, "not run",
+        )
+        assert client["http"].get("/api/brief").json()["scans"]["latest"]["id"] == scan["id"]
+
+    def test_browser_scan_respects_existing_scheduled_reservation(self, client):
+        from jobfinder import workbench
+
+        run_id = workbench.reserve_scan()
+        assert run_id
+        assert client["http"].post("/api/find").status_code == 409
+        assert client["http"].get("/api/task/find").json()["state"] == "idle"
+
 
 class TestUiCannotDriftFromCli:
     """web.py must call the same functions, not reimplement them."""
@@ -291,8 +444,7 @@ class TestUiCannotDriftFromCli:
         assert "inject_hypersetup" not in source
         # It must go through the shared entry points.
         assert "tailor.run(" in source
-        assert "run_sources(" in source
-        assert "scoring.fit_score(" in source
+        assert "_sweep(" in source
         assert "store.record_application(" in source
 
 

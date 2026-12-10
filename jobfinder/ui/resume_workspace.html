@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Résumé studio · RoleTrail</title><style>/* STYLE */</style></head>
+<body><!-- WORKSPACE -->
+<main><a class="back" href="/jobs?view=all">← All jobs</a>
+<header><p class="eyebrow">Résumé studio</p><h1 id="heading">Prepare a résumé</h1><p id="context" class="muted"></p></header>
+<div id="hub" hidden><a class="action" href="/jobs?view=all">Choose a job</a>
+<section><h2>Recently saved versions</h2><div id="recent"></div></section></div>
+<div id="studio" hidden>
+<section id="source-section"><h2>Source material</h2>
+<p class="muted">Your master and the job description are saved privately on this computer with each version.</p>
+<div class="inputs">
+<div><label for="master">Master résumé</label><p class="hint" id="master-hint">Start with your name. Keep headings and dates on separate lines. Prefix achievement bullets with a dash.</p>
+<textarea id="master" rows="12" maxlength="45000" aria-describedby="master-hint" spellcheck="false"></textarea>
+<button id="reuse" class="link" type="button">Use my last saved master</button></div>
+<div><label for="jd">Job description</label><p class="hint" id="jd-hint">Check the captured text or paste the full employer description before preparing your draft.</p>
+<textarea id="jd" rows="12" maxlength="65000" aria-describedby="jd-hint"></textarea></div>
+</div><button type="button" id="prepare" class="action">Prepare draft</button></section>
+
+<section id="review" hidden><div class="section-title"><h2>Review your draft</h2><span id="version" class="badge"></span></div>
+<div class="review-grid"><div><label for="draft">Résumé text</label><p class="hint" id="draft-hint">Remove or restore complete master bullets in their original order. Correct names, titles, dates and facts in the master.</p>
+<textarea rows="18" maxlength="45000" id="draft" aria-describedby="draft-hint" spellcheck="false"></textarea>
+<button id="save" type="button" class="secondary">Save edits</button></div>
+<aside class="analysis"><h3>Keyword coverage</h3><p id="score"></p><p class="hint">Both scores count the same recognized skill terms in this job description. Repeated terms count once.</p>
+<h4>Evidence in this draft</h4><ul id="evidence"></ul><h4>Terms missing from the draft</h4><p id="missing"></p>
+<h4>PDF readability</h4><p id="layout"></p></aside></div>
+<div class="approval"><label class="check"><input id="reviewed" type="checkbox"> I have read this version and verified every claim.</label>
+<button id="approve" type="button" class="action">Approve this version</button><div id="downloads"></div></div></section>
+<section id="history-section" hidden><h2>Version history</h2><div id="history"></div></section>
+</div><p id="notice" role="status" aria-live="polite"></p>
+<dialog id="archive" aria-labelledby="archive-title"><h2 id="archive-title">Saved version</h2>
+<p class="muted" id="archive-source"></p><pre id="archive-draft"></pre>
+<details><summary>Job description used</summary><pre id="archive-jd"></pre></details>
+<p id="archive-pdf"></p><div id="archive-downloads"></div><form method="dialog"><button class="secondary">Close</button></form></dialog>
+<noscript>The résumé editor requires JavaScript in your local browser.</noscript>
+</main><script id="initial" type="application/json"><!-- STATE --></script><script>/* SCRIPT */</script></body></html>

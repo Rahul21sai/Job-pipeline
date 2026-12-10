@@ -8,26 +8,31 @@ Over enough applications that answers whether coverage correlates with replies.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from itertools import islice
 from pathlib import Path
 
 from . import config
-from .discover.base import employer_identity, from_employer, posting_url_alias
+from .discover.base import dedupe, employer_identity, from_employer, posting_url_alias
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     fingerprint   TEXT UNIQUE NOT NULL,
     identity_url  TEXT,
+    req_id        TEXT,
     source        TEXT NOT NULL,
     company       TEXT NOT NULL,
     title         TEXT NOT NULL,
     location      TEXT,
     url           TEXT,
     description   TEXT,
+    description_is_summary INTEGER NOT NULL DEFAULT 0,
     posted_at     TEXT,
+    source_expires_at INTEGER,
     first_published TEXT,
     annual_base_min REAL,
     annual_base_currency TEXT,
@@ -40,6 +45,44 @@ CREATE TABLE IF NOT EXISTS jobs (
     eligibility        TEXT,
     eligibility_reasons TEXT,
     assessed_at        TEXT
+);
+
+CREATE TABLE IF NOT EXISTS market_catalog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fingerprint TEXT UNIQUE NOT NULL,
+    source TEXT NOT NULL,
+    company TEXT NOT NULL,
+    title TEXT NOT NULL,
+    location TEXT,
+    url TEXT,
+    description TEXT,
+    description_is_summary INTEGER NOT NULL DEFAULT 0,
+    posted_at TEXT,
+    first_published TEXT,
+    source_expires_at INTEGER,
+    req_id TEXT,
+    employment_type TEXT,
+    workplace_type TEXT,
+    annual_base_min REAL,
+    annual_base_currency TEXT,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vacancy_source_history (
+    fingerprint TEXT NOT NULL,
+    company TEXT NOT NULL,
+    source TEXT NOT NULL,
+    url TEXT NOT NULL,
+    posting_id TEXT NOT NULL,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    PRIMARY KEY(fingerprint, company, source, url)
+);
+
+CREATE TABLE IF NOT EXISTS catalog_bookmarks (
+    catalog_id TEXT PRIMARY KEY,
+    saved_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS applications (
@@ -97,6 +140,9 @@ ELIGIBILITY_BUCKETS = ("eligible", "needs_eyeball", "rejected")
 NEW_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
     "jobs": (
         ("identity_url", "TEXT"),
+        ("req_id", "TEXT"),
+        ("description_is_summary", "INTEGER NOT NULL DEFAULT 0"),
+        ("source_expires_at", "INTEGER"),
         ("first_published", "TEXT"),
         ("annual_base_min", "REAL"),
         ("annual_base_currency", "TEXT"),
@@ -124,6 +170,23 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def active_job_sql(alias: str = "jobs") -> str:
+    """SQL condition for live listings. Callers supply a fixed table alias."""
+    expires = f"{alias}.source_expires_at"
+    return (f"({expires} IS NULL OR {expires} > CAST(strftime('%s', 'now') AS INTEGER))"
+            f" AND {alias}.status NOT IN ('archived','closed','expired','withdrawn')"
+            f" AND {alias}.fingerprint NOT LIKE 'historical:%'"
+            f" AND ({alias}.fingerprint LIKE 'board:%' OR NOT EXISTS ("
+            f" SELECT 1 FROM jobs authoritative WHERE authoritative.identity_url = {alias}.identity_url"
+            " AND authoritative.fingerprint LIKE 'board:%'))")
+
+
+def verified_eligibility_sql(alias: str = "jobs") -> str:
+    """Hold old degree assumptions back from automatic recommendations."""
+    return (f"({alias}.eligibility <> 'eligible' OR COALESCE({alias}.eligibility_reasons, '')"
+            " NOT LIKE '%degree-substitutable%')")
+
+
 def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
 
@@ -141,6 +204,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
         existing = _table_columns(conn, table)
         if not existing:            # table absent; SCHEMA above just made it
             continue
+        if any(name not in existing for name, _ in columns) and not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = _table_columns(conn, table)
         for name, declaration in columns:
             if name not in existing:
                 conn.execute(
@@ -182,15 +248,70 @@ def session(db_path: str | Path | None = None):
         conn.close()
 
 
+def _remember_posting_sources(conn, postings, stamp):
+    from .vacancy_identity import public_alias_url
+
+    def observations():
+        for posting in postings:
+            fingerprint = posting.fingerprint
+            if not fingerprint.startswith("board:"):
+                continue
+            if url := public_alias_url(posting.url):
+                yield (fingerprint, posting.company, posting.source, url,
+                       str(getattr(posting, "req_id", "") or getattr(posting, "board_posting_id", "") or ""), stamp, stamp)
+
+    conn.executemany("""
+        INSERT INTO vacancy_source_history VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(fingerprint, company, source, url) DO UPDATE SET
+            last_seen=MAX(last_seen, excluded.last_seen),
+            posting_id=COALESCE(NULLIF(excluded.posting_id, ''), posting_id)
+    """, observations())
+
+
+def save_market_catalog(conn, postings, *, personal_fingerprints) -> None:
+    """Retain board results for browsing using only information from the scan."""
+    stamp = now()
+    postings = list(postings)
+    _remember_posting_sources(conn, postings, stamp)
+    conn.executemany(
+        """INSERT INTO market_catalog (
+            fingerprint, source, company, title, location, url, description,
+            description_is_summary, posted_at, first_published, source_expires_at,
+            req_id, employment_type, workplace_type, annual_base_min,
+            annual_base_currency, first_seen, last_seen
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(fingerprint) DO UPDATE SET
+            source = excluded.source, company = excluded.company,
+            title = excluded.title, location = excluded.location, url = excluded.url,
+            description = excluded.description,
+            description_is_summary = excluded.description_is_summary,
+            posted_at = excluded.posted_at, first_published = excluded.first_published,
+            source_expires_at = excluded.source_expires_at, req_id = excluded.req_id,
+            employment_type = excluded.employment_type, workplace_type = excluded.workplace_type,
+            annual_base_min = excluded.annual_base_min,
+            annual_base_currency = excluded.annual_base_currency,
+            last_seen = excluded.last_seen""",
+        ((p.fingerprint, p.source, p.company, p.title, p.location, p.url,
+          "" if p.fingerprint in personal_fingerprints else p.description,
+          p.description_is_summary, p.posted_at, p.first_published, p.source_expires_at,
+          p.req_id, p.employment_type, p.workplace_type, p.annual_base_min,
+          p.annual_base_currency, stamp, stamp) for p in dedupe(postings)),
+    )
+
+
 # ── Jobs ─────────────────────────────────────────────────────────────────────
 def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
     """Insert or refresh a posting. Returns (job_id, is_new)."""
+    jid, previous = _upsert_job(conn, job)
+    return jid, previous is None
+
+
+def _upsert_job(conn, job):
     stamp = now()
     fp = job.fingerprint
+    _remember_posting_sources(conn, (job,), stamp)
     alias = posting_url_alias(job.url)
-    columns = ("id, fingerprint, source, url, posted_at, first_published, annual_base_min, "
-               "annual_base_currency, workplace_type")
-    existing = conn.execute(f"SELECT {columns} FROM jobs WHERE fingerprint=?", (fp,)).fetchone()
+    existing = conn.execute("SELECT * FROM jobs WHERE fingerprint=?", (fp,)).fetchone()
     # A title-only row from an old database might already carry a provable
     # employer URL. Never let an indistinguishable aggregator listing overwrite
     # that row (and thereby retarget an existing application).
@@ -206,7 +327,7 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
     if existing is None and fp.startswith("board:") and alias:
         # Promote only one exactly matching historical URL. Updating its
         # fingerprint in place preserves foreign keys, state and first_seen.
-        matches = conn.execute(f"SELECT {columns} FROM jobs WHERE identity_url=? LIMIT 2",
+        matches = conn.execute("SELECT * FROM jobs WHERE identity_url=? LIMIT 2",
                                (alias,)).fetchall()
         if len(matches) == 1 and not matches[0]["fingerprint"].startswith(("board:", "historical:")):
             existing = matches[0]
@@ -215,12 +336,16 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
     if existing and fp.startswith("board:") and from_employer(existing["source"]) and (
             not from_employer(job.source)):
         # A syndicated echo cannot replace the employer URL, salary or dates.
-        return existing["id"], False
+        return existing["id"], existing
 
     published = getattr(job, "first_published", "")
     base_min = getattr(job, "annual_base_min", None)
     currency = getattr(job, "annual_base_currency", "")
     workplace = getattr(job, "workplace_type", "")
+    expires = getattr(job, "source_expires_at", None)
+    description = job.description
+    summary = bool(getattr(job, "description_is_summary", False))
+    req = (getattr(job, "req_id", "") or None) if from_employer(job.source) else None
     if existing:
         # The active URL, source and source-derived dates/compensation travel
         # together. Fingerprints may join a career board and an aggregator.
@@ -233,38 +358,71 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
         url, source, stamp_source = job.url, job.source, job.posted_at
         if not url and existing["url"]:
             url, source, stamp_source = (existing["url"], existing["source"], existing["posted_at"])
-            published, base_min, currency, workplace = (existing[k] for k in (
-                "first_published", "annual_base_min", "annual_base_currency", "workplace_type"))
+            published, base_min, currency, workplace, expires = (existing[k] for k in (
+                "first_published", "annual_base_min", "annual_base_currency", "workplace_type",
+                "source_expires_at"))
         elif source == existing["source"] and url == existing["url"]:
             published = published or existing["first_published"]
+            expires = expires if expires is not None else existing["source_expires_at"]
+        if not req and source == existing["source"]:
+            req = existing["req_id"]
+        location = job.location
+        same_version = (source, url, stamp_source) == (
+            existing["source"], existing["url"], existing["posted_at"])
+        missing_details = not (description or "").strip() or summary
+        if (same_version and missing_details and existing["description"]
+                and not existing["description_is_summary"]):
+            description = existing["description"]
+            summary = existing["description_is_summary"]
+            if not location or re.fullmatch(r"\d+\s+locations?", location.strip(), re.I):
+                location = existing["location"] or location
         conn.execute(
             """UPDATE jobs SET last_seen = ?, url = ?, identity_url = ?, source = ?, posted_at = ?,
                first_published = ?, annual_base_min = ?, annual_base_currency = ?, workplace_type = ?,
-               company = ?, title = ?, location = ?,
-               description = COALESCE(NULLIF(?, ''), description),
+               source_expires_at = ?, company = ?, title = ?, location = ?,
+               description = ?, description_is_summary = ?, req_id = ?,
                fit_score = COALESCE(?, fit_score),
                fit_reasons = COALESCE(?, fit_reasons)
                WHERE id = ?""",
-            (stamp, url, posting_url_alias(url) or None, source, stamp_source, published, base_min, currency, workplace,
-             job.company, job.title, job.location,
-             job.description, job.fit_score,
+            (stamp, url, posting_url_alias(url) or None, source, stamp_source, published, base_min,
+             currency, workplace, expires, job.company, job.title, location,
+             description, summary, req, job.fit_score,
              json.dumps(job.fit_reasons) if job.fit_reasons else None,
              existing["id"]),
         )
-        return existing["id"], False
+        return existing["id"], existing
 
     cursor = conn.execute(
         """INSERT INTO jobs (fingerprint, identity_url, source, company, title, location, url,
-                             description, posted_at, fit_score, fit_reasons,
+                             description, description_is_summary, posted_at, source_expires_at,
+                             fit_score, fit_reasons,
                              first_seen, last_seen, first_published,
-                             annual_base_min, annual_base_currency, workplace_type)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                             annual_base_min, annual_base_currency, workplace_type, req_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (fp, alias or None, job.source, job.company, job.title, job.location,
-         job.url, job.description, job.posted_at, job.fit_score,
+         job.url, description, summary, job.posted_at, expires, job.fit_score,
          json.dumps(job.fit_reasons) if job.fit_reasons else None,
-         stamp, stamp, published, base_min, currency, workplace),
+         stamp, stamp, published, base_min, currency, workplace, req),
     )
-    return cursor.lastrowid, True
+    return cursor.lastrowid, None
+
+
+def eligibility_evidence(row):
+    return tuple(row[k] for k in (
+        "source", "url", "posted_at", "title", "location", "description", "description_is_summary",
+        "workplace_type", "source_expires_at",
+    ))
+
+
+def save_discovered_job(conn, posting):
+    jid, previous = _upsert_job(conn, posting)
+    current = get_job(conn, jid)
+    if previous is not None and eligibility_evidence(previous) != eligibility_evidence(current):
+        # Detail requests run outside this transaction. Hold the old verdict
+        # back until the changed posting has been assessed.
+        conn.execute("UPDATE jobs SET eligibility=NULL, eligibility_reasons=NULL, assessed_at=NULL "
+                     "WHERE id=?", (jid,))
+    return current, previous
 
 
 def get_job(conn: sqlite3.Connection, job_id: int) -> sqlite3.Row | None:
@@ -273,7 +431,7 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> sqlite3.Row | None:
 
 def list_jobs(conn, status: str | None = None, limit: int = 50,
               min_score: float | None = None) -> list[sqlite3.Row]:
-    query = "SELECT * FROM jobs WHERE 1=1"
+    query = f"SELECT * FROM jobs WHERE {active_job_sql()}"
     params: list = []
     if status:
         query += " AND status = ?"
@@ -287,13 +445,17 @@ def list_jobs(conn, status: str | None = None, limit: int = 50,
 
 
 def set_job_status(conn, job_id: int, status: str) -> None:
-    conn.execute("UPDATE jobs SET status = ?, last_seen = ? WHERE id = ?",
-                 (status, now(), job_id))
+    conn.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+
+
+def set_job_details(conn, job_id: int, description: str, location: str, *, summary=False) -> None:
+    conn.execute("UPDATE jobs SET description = ?, location = ?, description_is_summary = ? WHERE id = ?",
+                 (description, location, summary, job_id))
 
 
 # ── Eligibility ──────────────────────────────────────────────────────────────
 def set_eligibility(conn, job_id: int, bucket: str,
-                    reasons: list[str]) -> None:
+                    reasons: list[str], *, assessed_at: str | None = None) -> None:
     """Record the gate's verdict for one requisition.
 
     `assessed_at` is stamped here rather than derived, because eligibility is
@@ -305,7 +467,7 @@ def set_eligibility(conn, job_id: int, bucket: str,
     conn.execute(
         """UPDATE jobs SET eligibility = ?, eligibility_reasons = ?,
            assessed_at = ? WHERE id = ?""",
-        (bucket, json.dumps(list(reasons or [])), now(), job_id),
+        (bucket, json.dumps(list(reasons or [])), assessed_at or now(), job_id),
     )
 
 
@@ -340,12 +502,17 @@ def refresh_reasons(conn, job_id: int, reasons: list[str]) -> None:
                  (json.dumps(list(reasons or [])), job_id))
 
 
-def list_by_eligibility(conn, bucket: str, limit: int = 50) -> list:
-    return conn.execute(
-        """SELECT * FROM jobs WHERE eligibility = ?
+def list_by_eligibility(conn, bucket: str, limit: int = 50, *, title_filter=None) -> list:
+    rows = conn.execute(
+        f"""SELECT * FROM jobs WHERE eligibility = ? AND {active_job_sql()}
+           AND {verified_eligibility_sql()}
            ORDER BY fit_score DESC NULLS LAST, last_seen DESC LIMIT ?""",
-        (bucket, limit),
-    ).fetchall()
+        (bucket, limit if title_filter is None else -1),
+    )
+    if title_filter is None:
+        return rows.fetchall()
+    matches = (row for row in rows if title_filter(row["title"]))
+    return list(islice(matches, limit if limit >= 0 else None))
 
 
 def newly_eligible(conn, since: str) -> list:
@@ -355,8 +522,9 @@ def newly_eligible(conn, since: str) -> list:
     chronological.
     """
     return conn.execute(
-        """SELECT * FROM jobs
-           WHERE eligibility = 'eligible' AND assessed_at > ?
+        f"""SELECT * FROM jobs
+           WHERE eligibility = 'eligible' AND assessed_at > ? AND {active_job_sql()}
+           AND {verified_eligibility_sql()}
            ORDER BY assessed_at DESC, fit_score DESC NULLS LAST""",
         (since,),
     ).fetchall()

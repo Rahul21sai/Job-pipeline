@@ -29,6 +29,18 @@ def test_digest_with_nothing_eligible_says_so_plainly():
     # normal case and must not read as a failure.
 
 
+def test_digest_uses_current_role_preferences_for_saved_verdicts():
+    text = notify.format_digest(
+        [_row("First", "Civil Engineer I", "Bengaluru"),
+         _row("Second", "Software Engineer in Test", "Bengaluru")],
+        [_row("Third", "LLM Research Engineer", "Bengaluru")],
+        when="2026-09-28",
+    )
+    assert "0 match you, 1 need your look" in text
+    assert "LLM Research Engineer" in text
+    assert "Civil Engineer" not in text and "Software Engineer in Test" not in text
+
+
 def test_digest_never_dumps_the_whole_board():
     many = [_row(f"C{i}", "Software Engineer", "Bengaluru") for i in range(200)]
     text = notify.format_digest(many, [], when="2026-09-28")
@@ -67,7 +79,7 @@ def test_digest_reads_sqlite_rows_by_key():
     # The reason field was read - but it prints translated now, not raw.
     # "degree-substitutable" is the gate's own vocabulary; what reaches the
     # phone is what it means for the reader.
-    assert "Your degree counts instead of" in text
+    assert "Confirm whether your degree meets the alternative" in text
 
 
 def test_digest_tolerates_a_row_missing_optional_keys():
