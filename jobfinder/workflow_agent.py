@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 
-from . import autofill, catalog, collection, leads, outreach, resume_workspace, store, tracker, workbench
+from . import autofill, catalog, leads, outreach, resume_workspace, store, tracker, workbench
 from .connector_setup import _origin
 
 router = APIRouter(prefix="/api/agent")
@@ -107,8 +107,13 @@ def _queues(conn, shortlist_count):
         "SELECT count(*) FROM outreach_log WHERE state NOT IN ('Replied','Closed') AND due<=?", (today,)
     ).fetchone()[0]
     ledger = tracker.dashboard(conn, today)["counts"]
-    schedules = collection.status()["schedules"]
-    enabled = sum(item["enabled"] for item in schedules)
+    # Reuse this read snapshot. A second connection can block behind a
+    # pending writer whose commit is waiting for this snapshot to close.
+    has_schedules = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collection_schedules'"
+    ).fetchone()
+    enabled = (conn.execute("SELECT count(*) FROM collection_schedules WHERE enabled!=0").fetchone()[0]
+               if has_schedules else 0)
     last_scan = conn.execute("SELECT scan_state, finished FROM workbench_runs ORDER BY id DESC LIMIT 1").fetchone()
     collection_detail = "Review scheduled sources and recent runs."
     if last_scan and last_scan["finished"]:

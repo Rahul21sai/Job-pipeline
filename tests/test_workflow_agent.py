@@ -1,12 +1,13 @@
 """Exercise workflow decisions against RoleTrail's actual local state."""
 
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from jobfinder import config, leads, private_pack, store, tracker
+from jobfinder import collection, config, leads, private_pack, store, tracker
 from jobfinder.discover.base import JobPosting
 from jobfinder.web import app
 
@@ -202,3 +203,19 @@ def test_connector_and_export_requests_return_links_without_side_effects(workspa
     with store.session() as conn:
         for table in ("workflow_runs", "catalog_bookmarks", "applications"):
             assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+
+
+def test_collection_counts_use_the_agent_snapshot(workspace, monkeypatch):
+    collection.configure("boards", True)
+    collection.configure("telegram", False)
+    connect = sqlite3.connect
+    calls = []
+
+    def count_connections(*args, **kwargs):
+        calls.append(args[0])
+        return connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", count_connections)
+    queues = {item["id"]: item for item in state(workspace)["queues"]}
+    assert queues["collection"]["count"] == 1
+    assert calls == [str(config.DB_PATH)]
