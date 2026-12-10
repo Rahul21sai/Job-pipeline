@@ -90,6 +90,12 @@ def _zone(name):
 
 
 def _smtp(settings, message):
+    # Personal alerts always address the owner, independent of message headers.
+    return send_to_mailbox(settings, message, settings.owner)
+
+
+def send_to_mailbox(settings, message, mailbox):
+    """Deliver to one prevalidated envelope recipient over authenticated TLS."""
     smtp = None
     ctx = ssl.create_default_context()
     try:
@@ -106,10 +112,9 @@ def _smtp(settings, message):
             "SMTP setup failed before sending. Check your private settings."
         ) from None
     try:
-        # Pin the envelope too: addresses never come from a posting or contact.
-        refused = smtp.send_message(message, from_addr=settings.owner, to_addrs=[settings.owner])
+        refused = smtp.send_message(message, from_addr=settings.owner, to_addrs=[mailbox])
         if refused:
-            raise DefinitelyUnsent("The SMTP server refused the owner mailbox.")
+            raise DefinitelyUnsent("The SMTP server refused the mailbox.")
     except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused):
         raise DefinitelyUnsent("The SMTP server refused this message.") from None
     except (OSError, smtplib.SMTPException):

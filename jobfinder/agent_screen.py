@@ -14,4 +14,5 @@ _UI = Path(__file__).with_name("ui")
 def agent_page():
     return (workspace((_UI / "agent.html").read_text(encoding="utf-8"), "agent")
             .replace("{{AGENT_CSS}}", (_UI / "agent.css").read_text(encoding="utf-8"))
-            .replace("{{AGENT_JS}}", (_UI / "agent.js").read_text(encoding="utf-8")))
+            .replace("{{AGENT_JS}}", (_UI / "agent.js").read_text(encoding="utf-8"))
+            .replace("{{TEAM_JS}}", (_UI / "agent_team.js").read_text(encoding="utf-8")))

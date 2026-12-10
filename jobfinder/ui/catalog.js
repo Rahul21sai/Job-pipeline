@@ -440,6 +440,11 @@ function backLink() {
   return `<a class="detail-link" data-back href="${safe(urlFor({...state, job: ''}))}">${icon('back')} Back to ${state.saved ? 'saved jobs' : 'jobs'}</a>`;
 }
 
+function updateAgentNavigation(jobId) {
+  const href = jobId ? '/agent?job=' + encodeURIComponent(jobId) : '/agent';
+  for (const link of document.querySelectorAll('nav a[data-page="agent"]')) link.href = href;
+}
+
 function factsHTML(facts) {
   return '<dl>' + facts.filter(([, value]) => value).map(([label, value]) =>
     `<div><dt>${safe(label)}</dt><dd>${safe(value)}</dd></div>`
@@ -524,6 +529,7 @@ async function loadDetail({focus = false} = {}) {
     const listing = listJobs.find(candidate => candidate.id === id);
     detailJob = {...job, match_reasons: job.match_reasons?.length ? job.match_reasons : listing?.match_reasons};
     detail.innerHTML = detailHTML(detailJob);
+    updateAgentNavigation(job.id);
     document.title = `${job.title} · RoleTrail`;
     if (focus) detail.querySelector('h1').focus({preventScroll: true});
   } catch (error) {
@@ -539,6 +545,7 @@ async function loadDetail({focus = false} = {}) {
 }
 
 function render(options) {
+  updateAgentNavigation();
   $('#browse').hidden = Boolean(state.job);
   $('#detail').hidden = !state.job;
   if (state.job) {
@@ -737,7 +744,7 @@ document.addEventListener('click', event => {
     render({focus: true});
   } else if ('scan' in data) {
     scanSources();
-  } else if (data.page) {
+  } else if (action.tagName === 'BUTTON' && data.page) {
     setState({page: state.page + Number(data.page)}, {focus: true});
   }
 });

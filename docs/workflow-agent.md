@@ -16,6 +16,8 @@ flowchart TD
   H --> T["Record confirmed application"]
 ```
 
+The [agent team](agent-team.md) coordinates six specialists and records review-cycle results. The sequence below describes the employer web-form path. Email applications have a separate reviewed flow when the employer explicitly provides an application mailbox.
+
 ## What crosses each boundary
 
 | Step | What RoleTrail can do | What the candidate controls |

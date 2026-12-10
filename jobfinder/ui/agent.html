@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agent · RoleTrail</title>
+  <title>Agent team · RoleTrail</title>
   <style>{{AGENT_CSS}}</style>
 </head>
 <body>
@@ -12,8 +12,8 @@
   <main id="agent" tabindex="-1">
     <header class="agent-header">
       <div>
-        <h1>Agent</h1>
-        <p>Pick up a job in progress or find the next step in your search.</p>
+        <h1>Agent team</h1>
+        <p>Choose a job, delegate a task and review the result.</p>
       </div>
       <a class="button secondary" href="/jobs">Browse jobs <span aria-hidden="true">↗</span></a>
     </header>
@@ -25,6 +25,70 @@
       <a id="clear-invalid-job" href="/agent" hidden>Clear job selection</a>
     </div>
 
+    <div class="team-top">
+      <section class="manager-panel" aria-labelledby="manager-heading">
+        <h2 id="manager-heading">Team manager</h2>
+        <p id="manager-recommendation" role="status">Checking the next task…</p>
+        <p id="manager-detail"></p>
+        <div class="manager-actions">
+          <button id="manager-run" class="button" type="button" disabled>Delegate next task</button>
+          <button id="manager-cycle" class="button secondary" type="button" disabled aria-describedby="cycle-help">Run review cycle</button>
+          <a href="#specialists">Choose a specialist</a>
+        </div>
+        <p class="cycle-help" id="cycle-help">The cycle checks progress after each task and stops when it needs your review.</p>
+      </section>
+      <section class="panel job-panel" id="choose-job" aria-labelledby="job-heading">
+        <h2 id="job-heading">Current job</h2>
+        <p id="current-empty" class="help" hidden>Choose a job to see where you left off and what it needs next.</p>
+        <div id="current-job" hidden>
+          <h3 id="job-title"></h3>
+          <p id="job-company" class="help"></p>
+          <dl id="job-facts"></dl>
+          <div class="job-actions">
+            <button id="start-job" class="button primary" type="button" hidden>Start working on this job</button>
+            <a id="job-detail" href="/jobs">View posting</a>
+            <a id="job-autofill" href="/autofill">Open autofill</a>
+            <a href="/agent">Clear selection</a>
+          </div>
+        </div>
+        <form id="job-search">
+          <label for="job-query">Find a job in the catalog</label>
+          <div class="input-row">
+            <input id="job-query" type="search" placeholder="Company or job title" maxlength="150" required>
+            <button class="button secondary" type="submit">Search</button>
+          </div>
+        </form>
+        <p id="search-status" class="help" role="status" hidden></p>
+        <ul id="search-results" class="job-list" hidden></ul>
+      </section>
+    </div>
+
+    <section id="team-result" class="team-result panel" aria-labelledby="team-result-title" tabindex="-1" hidden>
+      <h2 id="team-result-title">Run result</h2>
+      <p id="team-result-message" role="status"></p>
+      <ol id="team-steps" hidden></ol>
+      <a id="team-result-link" hidden>Continue in workspace →</a>
+      <button id="team-run-retry" type="button" class="button secondary" hidden>Check this request again</button>
+    </section>
+
+    <section id="specialists" aria-labelledby="team-heading" tabindex="-1">
+      <div class="team-section-head"><h2 id="team-heading">Specialists</h2><a href="#team-history">Run history</a></div>
+      <div id="team-error" class="notice error" hidden>
+        <p id="team-error-message" role="alert"></p>
+        <button id="team-reload" class="button secondary" type="button">Reload team</button>
+      </div>
+      <ul id="agent-cards" class="agent-cards"></ul>
+    </section>
+
+    <section id="team-history" class="panel team-history" aria-labelledby="history-heading" tabindex="-1">
+      <div class="team-section-head">
+        <h2 id="history-heading">Run history</h2>
+        <button id="team-refresh" class="text-button" type="button">Refresh</button>
+      </div>
+      <p id="history-empty" class="help">Loading recent runs…</p>
+      <ol id="team-receipts"></ol>
+    </section>
+
     <div class="agent-grid">
       <div class="stack">
         <section id="next-panel" class="next-panel" aria-labelledby="next-heading" hidden>
@@ -34,6 +98,13 @@
           <button id="next-command" class="button next-link" type="button" hidden></button>
           <a id="next-link" class="button next-link" hidden><span id="next-link-label"></span> <span aria-hidden="true">→</span></a>
         </section>
+        <section id="recent-panel" class="panel" aria-labelledby="recent-heading" hidden>
+          <h2 id="recent-heading">Recent jobs</h2>
+          <ul id="recent-jobs" class="job-list"></ul>
+        </section>
+      </div>
+
+      <div class="stack">
         <section class="panel" aria-labelledby="command-heading">
           <h2 id="command-heading">Ask Agent</h2>
           <form id="command-form">
@@ -75,37 +146,6 @@
           </div>
         </section>
       </div>
-
-      <div class="stack">
-        <section class="panel" aria-labelledby="job-heading">
-          <h2 id="job-heading">Current job</h2>
-          <p id="current-empty" class="help" hidden>Choose a job to see where you left off and what it needs next.</p>
-          <div id="current-job" hidden>
-            <h3 id="job-title"></h3>
-            <p id="job-company" class="help"></p>
-            <dl id="job-facts"></dl>
-            <div class="job-actions">
-              <button id="start-job" class="button primary" type="button" hidden>Start working on this job</button>
-              <a id="job-detail" href="/jobs">View posting</a>
-              <a id="job-autofill" href="/autofill">Open autofill</a>
-              <a href="/agent">Clear selection</a>
-            </div>
-          </div>
-          <form id="job-search">
-            <label for="job-query">Find a job in the catalog</label>
-            <div class="input-row">
-              <input id="job-query" type="search" placeholder="Company or job title" maxlength="150" required>
-              <button class="button secondary" type="submit">Search</button>
-            </div>
-          </form>
-          <p id="search-status" class="help" role="status" hidden></p>
-          <ul id="search-results" class="job-list" hidden></ul>
-        </section>
-        <section id="recent-panel" class="panel" aria-labelledby="recent-heading" hidden>
-          <h2 id="recent-heading">Recent jobs</h2>
-          <ul id="recent-jobs" class="job-list"></ul>
-        </section>
-      </div>
     </div>
 
     <section id="queues-panel" aria-labelledby="queues-heading" hidden>
@@ -115,5 +155,6 @@
     <noscript><p class="notice">Enable JavaScript to use Agent, or visit <a href="/jobs">Jobs</a> and <a href="/tracker">Applications</a> directly.</p></noscript>
   </main>
   <script>{{AGENT_JS}}</script>
+  <script>{{TEAM_JS}}</script>
 </body>
 </html>

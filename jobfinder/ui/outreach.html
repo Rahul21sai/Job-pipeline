@@ -99,6 +99,7 @@
     .actions label.review { display: flex; align-items: center; gap: 6px; }
     .row { border-top: 1px solid var(--rule); padding-top: 12px; overflow-wrap: anywhere; }
     .row select, .row input { width: auto; }
+    #delivery-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
     output { color: var(--accent); }
     output:not(:empty) { display: block; margin-top: 8px; }
     .tracker-fields { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--rule); }
@@ -111,11 +112,24 @@
 <!-- WORKSPACE -->
 <main>
 <h1>Outreach and follow-ups</h1>
-<p>Draft a personal note about one role, or update your LinkedIn profile. Drafts and contact names stay in this tab.</p>
-<div class="secondary-nav"><a href="/leads">Research inbox</a></div>
+<p>Choose one person for a role, review your message, then send it from your account. The tracker keeps the role, channel and follow-up status.</p>
+<div class="secondary-nav"><a href="/agent">Agent team</a><a href="/leads">Research inbox</a></div>
 
 <section aria-labelledby="message-heading">
 <h2 id="message-heading">Recruiter messages and referrals</h2>
+<p id="job-context" class="sub" role="status"></p>
+<div id="connections-picker" hidden>
+  <h3>Find someone in your connections</h3>
+  <label>Choose your LinkedIn Connections.csv<input type="file" id="connections-file" accept=".csv,text/csv"></label>
+  <p class="sub">Your export stays in this tab. RoleTrail reads First Name, Last Name and Company. Position and URL are optional. Up to 5 MiB and 30,000 contacts.</p>
+  <div id="connections-controls" hidden>
+    <label>Search all your connections (optional)<input id="connections-query" type="search" maxlength="150" autocomplete="off" placeholder="Name, company or position"></label>
+    <p class="sub">Leave search empty for an exact employer match. “Who to find” below prioritizes relevant positions.</p>
+    <button id="connections-clear" type="button">Clear imported connections</button>
+  </div>
+  <output id="connections-status" role="status"></output>
+  <ul id="connections-results" aria-label="Matching connections"></ul>
+</div>
 <form id="message-form" autocomplete="off">
 <div class="fields">
   <label>Template<select id="channel" required></select></label>
@@ -128,6 +142,10 @@
   <label>GitHub or project proof URL (optional)<input id="proof-url" type="url" placeholder="https://github.com/…"></label>
   <label>Why this team or role (optional)<input id="reason" maxlength="500" placeholder="A detail you have checked"></label>
 </div>
+<div id="people-search" hidden>
+  <label>Who to find on LinkedIn<input id="contact-role" maxlength="120" value="Engineering Manager"></label>
+  <a id="search-people" rel="noopener noreferrer" target="_blank">Search people on LinkedIn</a>
+</div>
 <p class="sub">Choose one example and share a link the recipient has permission to open.</p>
 <p><button id="build" disabled>Build message draft</button></p>
 </form>
@@ -137,6 +155,23 @@
 <div class="actions">
   <label class="review"><input id="message-reviewed" type="checkbox" disabled>I checked the details, link and ask.</label>
   <button id="copy-message" type="button" disabled>Copy message</button>
+</div>
+<div id="email-handoff" class="tracker-fields">
+  <label>Recipient’s email address<input id="recipient" type="email" autocomplete="off" maxlength="254"></label>
+  <div class="actions">
+    <a id="open-mail" hidden>Compose in email app</a>
+    <button id="preview-email" type="button" hidden disabled>Preview SMTP email</button>
+  </div>
+  <p id="smtp-help" class="sub">To send here, configure your personal SMTP account in <a href="/settings/connections#email">Account settings</a> and set JF_OUTREACH_SMTP_ENABLED=true in your local .env.</p>
+  <div id="delivery-review" hidden>
+    <p id="envelope" class="sub"></p><pre id="delivery-text"></pre>
+    <button id="send-email" type="button">Send this email via SMTP</button>
+  </div>
+</div>
+<div id="linkedin-handoff" class="tracker-fields" hidden>
+  <label>Selected person’s LinkedIn profile<input id="linkedin-profile" type="url" placeholder="https://www.linkedin.com/in/…" autocomplete="off" maxlength="300"></label>
+  <p class="sub">Copy your reviewed note, open the person’s profile, and choose Connect or Message. After sending, update the tracker.</p>
+  <a id="open-person" target="_blank" rel="noopener noreferrer" hidden>Open selected LinkedIn profile</a>
 </div>
 <output id="message-status" role="status"></output>
 <div class="tracker-fields">
@@ -193,6 +228,12 @@ const node = (tag, text) => {
 const sentence = text => /[.!?]$/.test(text) ? text : text + '.';
 const status = (id, text) => { el(id).textContent = text; };
 let templates = {}, messageDraft = null, profileDraftCurrent = false;
+let emailPreview = null, logId = null, smtpEnabled = false, deliveryBusy = false, previewVersion = 0;
+let attemptedEnvelope = null;
+const params = new URLSearchParams(location.search);
+const catalogKey = params.get('job');
+let contextReady = !catalogKey;
+
 const stages = {
   'Drafted': ['Drafted', 'Sent by me', 'Closed'],
   'Sent by me': ['Sent by me', 'Replied', 'Closed'],
@@ -241,13 +282,67 @@ function composeProfile() {
   return {headline, about};
 }
 
+function clearPreview() {
+  previewVersion++;
+  emailPreview = null;
+  el('delivery-review').hidden = true;
+  el('envelope').textContent = el('delivery-text').textContent = '';
+}
+
+function profileLink(raw = value('linkedin-profile')) {
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'https:' && ['www.linkedin.com','linkedin.com'].includes(url.host) &&
+        !url.username && !url.password && /^\/in\/[\p{L}\p{M}\p{N}_-]+\/?$/u.test(decodeURIComponent(url.pathname)))
+      return 'https://www.linkedin.com' + url.pathname;
+  } catch {}
+  return '';
+}
+
+function emailFields() {
+  const text = value('draft');
+  const match = /^Subject:[ \t]*([^\r\n]+)\r?\n+([\s\S]*)$/i.exec(text);
+  return {subject: match ? match[1].trim() : value('role') + ' at ' + value('company'),
+          body: match ? match[2].trim() : text};
+}
+
+function updateHandoff(ready) {
+  const linkedin = value('channel') === 'LinkedIn connection';
+  el('connections-picker').hidden = el('people-search').hidden = el('linkedin-handoff').hidden = !linkedin;
+  el('email-handoff').hidden = linkedin;
+  const company = value('company');
+  const search = el('search-people');
+  if (company) {
+    const url = new URL('https://www.linkedin.com/search/results/people/');
+    url.searchParams.set('keywords', [company, value('contact-role')].filter(Boolean).join(' '));
+    search.href = url.href;
+  } else search.removeAttribute('href');
+  const profile = profileLink(), openPerson = el('open-person');
+  openPerson.hidden = !ready || !linkedin || !profile;
+  if (!openPerson.hidden) openPerson.href = profile;
+  else openPerson.removeAttribute('href');
+  const recipient = value('recipient'), openMail = el('open-mail');
+  const fields = emailFields();
+  const envelope = JSON.stringify([recipient, fields.subject, fields.body]);
+  const mailReady = ready && !deliveryBusy && attemptedEnvelope !== envelope && !linkedin && /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(recipient);
+  openMail.hidden = !mailReady;
+  if (mailReady) {
+    openMail.href = 'mailto:' + encodeURIComponent(recipient) + '?subject=' +
+      encodeURIComponent(fields.subject) + '&body=' + encodeURIComponent(fields.body);
+  } else openMail.removeAttribute('href');
+  el('preview-email').hidden = !smtpEnabled || linkedin;
+  el('smtp-help').hidden = smtpEnabled || linkedin;
+  el('preview-email').disabled = !mailReady || deliveryBusy;
+}
+
 function messageReview() {
   const draft = value('draft');
   const review = el('message-reviewed');
   review.disabled = !messageDraft || !draft;
   const ready = !review.disabled && review.checked;
   el('copy-message').disabled = !ready;
-  el('record').disabled = !ready;
+  el('record').disabled = !ready || logId !== null || deliveryBusy;
+  updateHandoff(ready);
   const count = el('message-length');
   count.hidden = messageDraft?.channel !== 'LinkedIn connection' || !draft;
   count.textContent = draft.length + ' characters. Check the limit in LinkedIn before sending.';
@@ -293,9 +388,25 @@ async function load() {
   if (!response.ok) throw Error('Could not load outreach.');
   const result = await response.json();
   templates = result.templates;
+  smtpEnabled = result.smtp_enabled;
   if (!el('channel').options.length) {
     Object.keys(templates).forEach(channel => el('channel').append(new Option(channel, channel)));
-    el('build').disabled = false;
+    if (params.get('channel') === 'linkedin') el('channel').value = 'LinkedIn connection';
+    if (catalogKey) {
+      const detail = await fetch('/api/catalog/jobs/' + encodeURIComponent(catalogKey));
+      if (!detail.ok) throw Error('The selected job is unavailable. Reopen outreach from the catalog.');
+      const {job} = await detail.json();
+      for (const [id, field] of [['company','company'], ['role','title'], ['link','url']]) {
+        el(id).value = job[field] || '';
+        el(id).readOnly = true;
+      }
+      el('job-context').textContent = job.company + ' · ' + job.title;
+      el('jobid').closest('label').hidden = true;
+      contextReady = true;
+      el('company').dispatchEvent(new Event('input'));
+    }
+    el('build').disabled = !contextReady;
+    messageReview();
   }
   el('rows').replaceChildren();
   if (!result.rows.length) el('rows').textContent = 'No outreach logged yet.';
@@ -304,6 +415,20 @@ async function load() {
     item.className = 'row';
     item.append(node('strong', row.company + ' · ' + row.role),
       node('div', [row.channel, row.state, row.due && 'Follow up ' + row.due].filter(Boolean).join(' · ')));
+    const delivery = result.email_receipts?.[row.id];
+    if (delivery) {
+      const labels = {ready: 'SMTP preview ready', sending: 'SMTP attempt reserved. Check the mailbox before any further action.',
+        accepted: 'Accepted by SMTP', refused: 'SMTP refused. Review settings before retrying.',
+        uncertain: 'SMTP acknowledgement missing. Check the mailbox before any further action.'};
+      item.append(node('div', labels[delivery] || ''));
+      const attempt = result.latest_email_attempts?.[row.id];
+      if (attempt) {
+        item.append(node('div', 'Last attempt ' + attempt.attempted_at + ' · Message-ID ' + attempt.message_id));
+        if (['sending', 'uncertain'].includes(attempt.status)) {
+          item.append(node('div', 'Use this ID to check your provider’s delivery logs. Mark Sent by me only after confirming acceptance.'));
+        }
+      }
+    }
     if (stages[row.state]) {
       const controls = node('div', '');
       controls.className = 'actions';
@@ -330,6 +455,8 @@ async function load() {
 el('message-form').onsubmit = event => {
   event.preventDefault();
   act('message-status', () => {
+    clearPreview();
+    logId = null;
     messageDraft = composeMessage();
     el('draft').value = messageDraft.draft;
     el('message-reviewed').checked = false;
@@ -337,18 +464,67 @@ el('message-form').onsubmit = event => {
     status('message-status', 'Draft ready to review.');
   });
 };
-el('message-form').oninput = () => {
+el('message-form').oninput = event => {
+  if (event.target.id === 'contact-role') {
+    updateHandoff(!!messageDraft && el('message-reviewed').checked);
+    return;
+  }
+  clearPreview();
+  logId = null;
   if (messageDraft) status('message-status', 'Build a new draft to use the updated details.');
   messageDraft = null;
   el('message-reviewed').checked = false;
   messageReview();
 };
 el('draft').oninput = () => {
-  // A draft edited in the text area can be reviewed and copied again.
+  clearPreview();
   el('message-reviewed').checked = false;
   messageReview();
 };
-el('message-reviewed').onchange = messageReview;
+el('message-reviewed').onchange = () => { clearPreview(); messageReview(); };
+for (const id of ['recipient','linkedin-profile']) el(id).oninput = () => {
+  clearPreview();
+  el('message-reviewed').checked = false;
+  messageReview();
+};
+el('preview-email').onclick = () => act('message-status', async () => {
+  if (deliveryBusy || !messageDraft || !el('message-reviewed').checked) return;
+  deliveryBusy = true;
+  clearPreview();
+  messageReview();
+  const version = previewVersion;
+  const fields = {...emailFields(), recipient: value('recipient'), company: messageDraft.company,
+    role: messageDraft.role, channel: messageDraft.channel, catalog_key: catalogKey, log_id: logId};
+  try {
+    const result = await post('/api/outreach/email/preview', fields);
+    if (version !== previewVersion) return;
+    logId = result.log_id;
+    emailPreview = {...fields, ticket: result.ticket, confirmed: true};
+    el('envelope').textContent = 'From ' + result.sender + ' · To ' + result.recipient;
+    el('delivery-text').textContent = result.subject + '\n\n' + result.body;
+    el('delivery-review').hidden = false;
+    status('message-status', 'Review the addressed email before sending.');
+  } finally { deliveryBusy = false; messageReview(); }
+});
+el('send-email').onclick = () => act('message-status', async () => {
+  if (deliveryBusy || !emailPreview || !el('message-reviewed').checked) return;
+  const approved = emailPreview;
+  attemptedEnvelope = JSON.stringify([approved.recipient, approved.subject, approved.body]);
+  clearPreview();
+  deliveryBusy = true;
+  messageReview();
+  try {
+    const result = await post('/api/outreach/email/send', approved);
+    const messages = {accepted: 'SMTP accepted your email. The tracker records it as sent.',
+      refused: 'SMTP refused the email. Check account settings, then preview again.',
+      uncertain: 'Delivery is uncertain. Check your sending account before taking further action.'};
+    if (result.status === 'refused') attemptedEnvelope = null;
+    status('message-status', messages[result.status]);
+    await load();
+  } catch {
+    status('message-status', 'Could not confirm the send. Check the outreach tracker and sending mailbox before retrying.');
+  } finally { deliveryBusy = false; messageReview(); }
+});
 el('copy-message').onclick = () => copy('draft', 'message-status', 'Message');
 el('record').onclick = () => act('message-status', async () => {
   const job = el('jobid');
@@ -359,7 +535,8 @@ el('record').onclick = () => act('message-status', async () => {
   const {company, role, channel} = messageDraft;
   el('record').disabled = true;
   try {
-    await post('/api/outreach', {job_id: job.value ? Number(job.value) : null, company, role, channel});
+    const result = await post('/api/outreach', {job_id: job.value ? Number(job.value) : null, catalog_key: catalogKey, company, role, channel});
+    logId = result.id;
     status('message-status', 'Reviewed draft logged.');
     await load();
   } finally { messageReview(); }
@@ -394,6 +571,7 @@ for (const id of ['headline', 'about']) {
 el('profile-reviewed').onchange = profileReview;
 el('copy-headline').onclick = () => copy('headline', 'profile-status', 'Headline');
 el('copy-about').onclick = () => copy('about', 'profile-status', 'About');
+{{CONNECTION_SEARCH_JS}}
 act('tracker-status', load);
 </script>
 </body>

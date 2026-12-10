@@ -1,6 +1,6 @@
 # Owner connections
 
-Open **Connections** on the RoleTrail dashboard at [/connections](http://127.0.0.1:8765/connections) to check setup and the latest local receipts. The page and its status endpoint read local settings. The terminal handles all writes to providers. Run the commands from the project directory using the project virtual environment. On Windows, use `.\.venv\Scripts\python.exe` in place of `python` if the environment is inactive.
+Open **Connections** on the RoleTrail dashboard at [/connections](http://127.0.0.1:8765/connections) to check setup and the latest local receipts. The page and its status endpoint read local settings. The terminal handles the tracker sync and digest operations on this page. Applicant-reviewed mail uses the separate [agent team workflow](agent-team.md). Run the commands from the project directory using the project virtual environment. On Windows, use `.\.venv\Scripts\python.exe` in place of `python` if the environment is inactive.
 
 ```shell
 python -m jobfinder.connections

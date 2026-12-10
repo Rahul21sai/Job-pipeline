@@ -168,11 +168,13 @@ async function runCommand(command, {reveal = false} = {}) {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({...command, ...(job ? {job} : {})}),
     });
-    if (data.vacancy && data.vacancy.job_id !== selectedJob) {
+    const changedJob = data.vacancy && data.vacancy.job_id !== selectedJob;
+    if (changedJob) {
       selectedJob = data.vacancy.job_id;
       history.replaceState(null, '', jobURL('/agent', selectedJob));
     }
     render(data);
+    if (command.confirmed || changedJob) window.dispatchEvent(new Event('workflow-updated'));
     feedback(data.result?.message || 'Workspace updated.', {
       href: data.result?.href, confirm: data.result?.confirm_command,
     });

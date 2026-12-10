@@ -366,7 +366,7 @@ def _collect_private(path, row, run_id, clock):
         return _finish(path, row, run_id, batch, int(clock()), cursor_owner=owner)
 
 
-def run_due(*, path=None, clock=time, collector=collect, stop=None):
+def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOURCES):
     path = Path(path or config.DB_PATH)
     if collector is collect and not config.is_owner_database(path):
         raise ValueError("Live collection uses this checkout's owner database.")
@@ -386,7 +386,7 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None):
     for (source,) in due:
         if stop is not None and stop.is_set():
             break
-        if source not in SOURCES:
+        if source not in SOURCES or source not in sources:
             continue
         try:
             # A SQLite lock on a separate file holds across network I/O without locking the app DB.

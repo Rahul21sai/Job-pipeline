@@ -1,6 +1,7 @@
 """Local pages for editing and reviewing applicant-approved contact fields."""
 
 from functools import lru_cache
+import json
 from html import escape
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
@@ -8,10 +9,11 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 
-from . import autofill, catalog, resume_workspace, store
+from . import application_email, autofill, catalog, resume_workspace, store
 from .workspace_ui import workspace
 
 router = APIRouter(dependencies=[Depends(resume_workspace._local)])
+router.include_router(application_email.router)
 _UI = Path(__file__).with_name("ui")
 
 
@@ -79,7 +81,21 @@ def page(job: str = Query("", max_length=512)):
             row = catalog._lookup(conn, job)
             target, reason, posting = autofill.job_destination(row)
             version = _approved_version(conn, row)
+            email = application_email.instructions(conn, row)
+            receipt = application_email.existing_receipt(conn, row)
         panel = _job_panel(job, row, target, reason, posting, version)
+        if email or receipt:
+            instruction = escape(email[1]) if email else ""
+            panel += f"""<section class="panel" id="email-application">
+              <h2>Apply by email</h2><p>{instruction}</p>
+              <button type="button" class="action secondary" id="preview-email">Preview email and résumé</button>
+              <div id="email-preview" hidden><dl id="email-details"></dl><pre id="email-body"></pre>
+              <a id="email-pdf">Review the attached PDF</a>
+              <p><label><input type="checkbox" id="email-confirm"> I checked the employer’s application instructions, sender, recipient, message and attached résumé.</label></p>
+              <button type="button" class="action primary" disabled id="send-email">Send this application</button></div>
+              <p role="status" id="email-status"></p><div id="email-recovery"></div></section>"""
+            if receipt:
+                panel += '<script type="application/json" id="email-receipt">' + json.dumps(receipt).replace("<", r"\u003c") + '</script>'
     back = _link("/jobs", view="all", job=job) if job else "/jobs?view=all"
     intro = ("Review your contact details before using them on this employer’s application."
              if job else "Save contact details once, then open Autofill from a captured job to review them.")

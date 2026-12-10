@@ -32,15 +32,21 @@ def test_overview_links_and_role_sections_are_available_without_profile_request(
 @pytest.fixture(scope="module")
 def chromium():
     explicit = os.environ.get("CHROMIUM")
-    candidates = [explicit] if explicit else [shutil.which(name) for name in (
-        "google-chrome", "chromium", "chromium-browser",
-    )]
-    for candidate in filter(None, candidates):
-        result = subprocess.run([candidate, "--version"], capture_output=True, timeout=5)
-        if result.returncode == 0:
-            return candidate
     if explicit:
-        pytest.fail(f"CHROMIUM could not run: {explicit}")
+        executable = shutil.which(explicit)
+        if executable is None:
+            pytest.fail(f"CHROMIUM executable not found: {explicit}")
+        # The browser tests themselves exercise the configured executable.
+        return executable
+    for candidate in ("google-chrome", "chromium", "chromium-browser"):
+        executable = shutil.which(candidate)
+        if executable:
+            try:
+                version = subprocess.run([executable, "--version"], capture_output=True, timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if version.returncode == 0:
+                return executable
     pytest.skip("Set CHROMIUM to run the dashboard DOM fixture")
 
 

@@ -177,3 +177,85 @@
   addEventListener("pagehide", clearPacket);
   loadProfile();
 })();
+
+(() => {
+  const el = id => document.getElementById(id);
+  if (!el("email-application")) return;
+  let packet;
+  const button = el("preview-email");
+  const send = el("send-email");
+  const check = el("email-confirm");
+  const feedback = el("email-status");
+  async function post(path, payload) {
+    const response = await fetch("/api/application-email/" + path, {
+      method: "POST", headers: {"Content-Type": "application/json", "X-RoleTrail": "local"},
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Check the application details.");
+    return result;
+  }
+  function receipt(item) {
+    el("email-preview").hidden = true;
+    button.hidden = item.status !== "refused";
+    const status = {accepted: "The sending provider accepted your application. An employer response is tracked separately.",
+      accepted_review: "The provider accepted the email. Another submission already exists. Review both records in Applications.",
+      reserved: "Delivery is pending.", uncertain: "The mail provider did not acknowledge delivery.",
+      refused: "The sending provider refused the message. Check your SMTP settings, then preview again."};
+    feedback.textContent = [status[item.status], item.message_id, item.recovery].filter(Boolean).join(" ");
+    const actions = el("email-recovery");
+    actions.replaceChildren();
+    const link = document.createElement("a");
+    link.href = "/tracker?id=" + item.app;
+    link.textContent = "Open application record";
+    actions.append(link);
+    if (!item.recovery) return;
+    const confirm = document.createElement("button");
+    confirm.type = "button";
+    confirm.className = "action secondary";
+    confirm.textContent = "I verified provider acceptance for this Message-ID";
+    actions.append(confirm);
+    confirm.addEventListener("click", async () => {
+      confirm.disabled = true;
+      try {
+        receipt(await post("confirm-acceptance", {app:item.app, message_id:item.message_id, provider_confirmed:true}));
+      } catch (error) { feedback.textContent = error.message; confirm.disabled = false; }
+    });
+  }
+  const prior = el("email-receipt");
+  if (prior) receipt(JSON.parse(prior.textContent));
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    check.checked = false;
+    send.disabled = true;
+    el("email-preview").hidden = true;
+    try {
+      packet = await post("preview", {job:document.querySelector(".opening").dataset.job});
+      const fields = el("email-details");
+      fields.replaceChildren();
+      for (const [label, value] of Object.entries({From:packet.sender || "Configure application SMTP", To:packet.recipient, Subject:packet.subject, Attachment:packet.filename})) {
+        const dt = document.createElement("dt");
+        dt.textContent = label;
+        const dd = document.createElement("dd");
+        dd.textContent = value;
+        fields.append(dt, dd);
+      }
+      el("email-body").textContent = packet.body;
+      el("email-pdf").href = "/api/resume/versions/" + packet.version + "/download/pdf";
+      el("email-preview").hidden = false;
+      feedback.textContent = packet.sender ? "" : "Preview only. Enable application SMTP and configure your sender to send.";
+    } catch (error) { feedback.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  check.addEventListener("change", () => { send.disabled = !check.checked || !packet?.sender; });
+  send.addEventListener("click", async () => {
+    if (!check.checked || !packet?.sender) return;
+    send.disabled = check.disabled = button.disabled = true;
+    try {
+      receipt(await post("send", {job:document.querySelector(".opening").dataset.job, preview_id:packet.preview_id, confirmed:true}));
+    } catch (error) {
+      feedback.textContent = error.message + " Reopen this vacancy to check its delivery receipt before trying again.";
+      el("email-preview").hidden = true;
+    } finally { check.disabled = button.disabled = false; }
+  });
+})();

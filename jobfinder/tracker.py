@@ -18,6 +18,7 @@ from .eligibility import is_qa_title
 
 CHANNELS = (
     "careers_page",
+    "email_application",
     "referral",
     "recruiter_inbound",
     "hiring_manager_email",
@@ -243,6 +244,9 @@ def record_sent(
     conn, app, *, at, channel, receipt="", source="prepared", uploaded=None, name="", posting=""
 ):
     r = row(conn, app)
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='application_email_receipts'").fetchone():
+        if conn.execute("SELECT 1 FROM application_email_receipts WHERE app=? AND state IN ('reserved','uncertain')", (app,)).fetchone():
+            raise ValueError("An email application is awaiting delivery confirmation. Check its delivery receipt in Application autofill.")
     if r["applied_at"] or r["outcome"] != "prepared":
         raise ValueError(
             "This record is already marked as sent. Its original details are preserved."

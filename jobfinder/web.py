@@ -24,7 +24,9 @@ from . import (collection, compiler, config, eligibility, llm, market, notify, r
                store, tailor, workbench)
 from .advisor import router as advisor_router
 from .advisor_review import ZONE, freshness, inactive
+from .agent_cycle import router as agent_cycle_router
 from .agent_screen import router as agent_screen_router
+from .agent_team import router as agent_team_router
 from .autofill import router as autofill_router
 from .autofill_screen import router as autofill_screen_router
 from .browser_assistant import router as browser_assistant_router
@@ -58,6 +60,8 @@ async def lifespan(_app):
 app = FastAPI(title="RoleTrail", lifespan=lifespan)
 app.include_router(workflow_agent_router)
 app.include_router(agent_screen_router)
+app.include_router(agent_cycle_router)
+app.include_router(agent_team_router)
 app.include_router(autofill_router)
 app.include_router(autofill_screen_router)
 app.include_router(browser_assistant_router)

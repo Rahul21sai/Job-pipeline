@@ -114,6 +114,10 @@ HARNESS = """
     check(select('#detail h1').textContent.includes('<strong data-fixture>'), 'detail title remains literal');
     check(select('#detail [href^="https://jobs.lever.co/fixture/"]'), 'official posting link');
     check(select('#detail [href^="/workbench?job_id="]'), 'résumé workbench link');
+    const teamLink = [...document.querySelectorAll('nav a[data-page="agent"]')]
+      .find(link => link.getClientRects().length);
+    check(teamLink && new URL(teamLink.href).searchParams.get('job') === parameter('job'),
+      'visible agent navigation keeps the selected vacancy');
     check(parameter('job') && parameter('q') === 'Backend Python', 'detail keeps search context');
     checkViewport('job details');
 
@@ -121,6 +125,7 @@ HARNESS = """
     await until('bookmark saved', () => select('#detail [data-bookmark]').getAttribute('aria-pressed') === 'true');
     select('#detail [data-back]').click();
     await until('back link restores searched list', () => !select('#browse').hidden && settled() && count() === 1);
+    check(teamLink.getAttribute('href') === '/agent', 'browsing the catalog clears the previous vacancy');
     check(document.activeElement === select('#cards h3 a'), 'focus returns to the job');
     check(parameter('job') === null && parameter('q') === 'Backend Python', 'search restored');
     history.forward();

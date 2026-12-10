@@ -16,6 +16,8 @@ import reportlab
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -207,6 +209,25 @@ def _pdf(rows):
     return buffer.getvalue()
 
 
+def _reviewed_pdf(draft):
+    """Render the actual export and verify its words survive extraction in draft order."""
+    rows, problem = _layout(draft)
+    if problem:
+        return b"", problem
+    content = _pdf(rows)
+    try:
+        pages = PdfReader(io.BytesIO(content)).pages
+        if len(pages) != 1:
+            return b"", "The exported PDF must contain exactly one page. Use the UTF-8 text download."
+        extracted = pages[0].extract_text() or ""
+    except (PyPdfError, ValueError, KeyError, OSError):
+        return b"", "The exported PDF could not be read. Use the UTF-8 text download."
+    # Wrapping and layout whitespace do not change words, punctuation or their order.
+    if extracted.split() != draft.split():
+        return b"", "The exported PDF did not preserve every word in draft order. Use the UTF-8 text download."
+    return content, ""
+
+
 def _metrics(row):
     terms = json.loads(row["terms_json"])
     before, before_hits, _ = scoring.ats_coverage(row["master"], terms)
@@ -214,7 +235,7 @@ def _metrics(row):
     lines = row["draft"].splitlines()
     evidence = {word: next((i for i, line in enumerate(lines, start=1)
                             if scoring.ats_coverage(line, [word])[1]), None) for word in hits}
-    _, problem = _layout(row["draft"])
+    _, problem = _reviewed_pdf(row["draft"])
     return {
         "terms": terms, "before": before if terms else None, "after": after if terms else None,
         "before_count": len(before_hits), "after_count": len(hits), "missing": missing,
@@ -306,10 +327,10 @@ def download(version: int, kind: str):
     if not row["approved_at"]:
         raise HTTPException(409, "Review and approve this exact version before downloading.")
     if kind == "pdf":
-        rows, problem = _layout(row["draft"])
+        content, problem = _reviewed_pdf(row["draft"])
         if problem:
             raise HTTPException(422, problem)
-        content, mime = _pdf(rows), "application/pdf"
+        mime = "application/pdf"
     elif kind == "txt":
         content, mime = row["draft"].encode(), "text/plain; charset=utf-8"
     else:

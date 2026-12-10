@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
 
-from jobfinder import config, private_pack, store
+from jobfinder import config, private_pack, resume_workspace, store
 from jobfinder.web import app
 
 MASTER = "Zoë Vale\nzoe@example.test\nExperience\nTeam Fern · 2024–2025\n- Built Python APIs.\n- Maintained conference schedules."
@@ -126,6 +126,45 @@ def test_unsupported_layout_preserves_facts_in_text(studio, master):
     base = f"{BASE}/{version['id']}/download/"
     assert client.get(base+"pdf").status_code == 422
     assert client.get(base+"txt").content == master.encode()
+
+
+def test_pdf_readback_preserves_wrapped_words_and_contact_details(studio):
+    client, job = studio
+    master = ("Zoë Vale\nzoe@example.test\t+1 202 555 0100\n\n"
+              "- Built Python services for support teams and improved recovery time "
+              "with repeatable integration tests for C++ and .NET adapters.")
+    version = prepare(client, job, master=master).json()
+    assert not version["pdf_problem"]
+    approve(client, version["id"]).raise_for_status()
+    pdf = client.get(f"{BASE}/{version['id']}/download/pdf")
+    page = PdfReader(io.BytesIO(pdf.content)).pages[0]
+    recovered = page.extract_text()
+    assert len(recovered.strip().splitlines()) > len(master.splitlines()) - 1
+    assert recovered.split() == master.split()
+
+
+@pytest.mark.parametrize("fault", ["reordered", "missing", "unreadable"])
+def test_export_with_corrupt_reading_order_preserves_approved_text(studio, monkeypatch, fault):
+    client, job = studio
+    version = prepare(client, job).json()
+    assert not approve(client, version["id"]).json()["pdf_problem"]
+    render = resume_workspace._pdf
+
+    def broken_render(rows):
+        if fault == "unreadable":
+            return b"%PDF-1.4\nbroken"
+        if fault == "missing":
+            return render(rows[1:])
+        return render([rows[1], rows[0], *rows[2:]])
+
+    monkeypatch.setattr(resume_workspace, "_pdf", broken_render)
+    review = client.get(f"{BASE}/{version['id']}").json()
+    assert review["pdf_problem"] and review["approved_at"]
+    base = f"{BASE}/{version['id']}/download/"
+    blocked = client.get(base + "pdf")
+    assert blocked.status_code == 422
+    assert blocked.json()["detail"] == review["pdf_problem"]
+    assert client.get(base + "txt").content == version["draft"].encode()
 
 
 def test_concurrent_edits_have_one_winner(studio):

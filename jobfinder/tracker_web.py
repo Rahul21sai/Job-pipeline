@@ -16,6 +16,7 @@ MEDIA = {
 }
 OPTIONS = {
     "careers_page": "Company careers page",
+    "email_application": "Employer application mailbox",
     "hiring_manager_email": "Hiring manager email",
     "recruiter_inbound": "Recruiter contacted me",
     "cold_apply": "Cold application",
@@ -158,6 +159,12 @@ def detail(conn, r):
             f' · <a href="{esc(link)}" target="_blank" rel="noopener noreferrer">Open posting ↗</a>'
         )
     desc += "</p>"
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='application_email_receipts'").fetchone():
+        delivery = conn.execute("""SELECT state, message_id, job_key FROM application_email_receipts e
+            JOIN resume_versions v ON e.version=v.id WHERE app=?""", (app,)).fetchone()
+        if delivery:
+            href = "/autofill?" + urlencode({"job": delivery["job_key"]}) + "#email-application"
+            desc += f'<p class="meta">Application email · {esc(delivery["state"])} · <a href="{esc(href)}">View delivery receipt</a></p>'
     if r["applied_at"] or stage != "prepared":
         desc += (
             f'<p class="facts">Submitted <b>{esc(r["applied_at"] or "date unavailable")}</b>'

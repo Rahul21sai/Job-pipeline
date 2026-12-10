@@ -40,7 +40,7 @@ flowchart TD
   M["Confirmed interview notice"] --> N["Review time and calendar import"]
 ```
 
-The human step is intentional. The dashboard has no job-submission endpoint. No applicant account passwords or signed-in browser sessions are needed to collect employer feeds. A saved link, a drafted message, an exported PDF and a submitted application are different events.
+The [agent team](agent-team.md) supports applicant-approved SMTP applications to explicitly advertised employer application mailboxes. Employer web forms have an assisted browser handoff. No applicant account passwords or signed-in browser sessions are needed to collect employer feeds. A saved link, a drafted message, an exported PDF and a submitted application are different events.
 
 ## Operating responsibilities
 
@@ -50,7 +50,7 @@ The human step is intentional. The dashboard has no job-submission endpoint. No 
 | Triage | Email links, candidate-saved social posts, startup lists, funding news and imported role snapshots. | Keep a lead separate until its employer and specific role can be checked. Limit raw message handling and discard contact or tracking data. |
 | Assess | Compare title, seniority, country, required years, candidate facts, dates, employer evidence and base pay. | Distinguish pass, check and skip. Neither a guessed experience band nor an unsupported salary claim should qualify a role. |
 | Prepare | Compare résumé terms, detect gaps, tailor one approved master and show PDF checks. | Unsupported facts and structural changes can block generation. Warnings such as page overflow require human correction. |
-| Contact | Draft a short email, referral request, connection note or follow-up from the applicant's own proof. | Keep content in the browser. An outreach record becomes sent only on the applicant's report. |
+| Contact | Draft a short email, referral request, connection note or follow-up from the applicant's own proof. | Applicant-reviewed SMTP outreach records provider acceptance. A native mail or LinkedIn handoff is recorded as sent after the applicant confirms it. |
 | Track | Store exact applications, status, history, due dates and responses. Project selected fields into external views. | Keep local history if a provider is unavailable. Resolve ambiguous delivery before retrying. |
 | Coordinate | The daily brief identifies priorities, checks, due follow-ups and scanning gaps. | An interrupted scan is visible. No configured delivery means a preview can still be read. |
 

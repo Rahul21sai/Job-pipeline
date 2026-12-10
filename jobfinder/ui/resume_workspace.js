@@ -11,6 +11,7 @@
   const jobLink = (key) => "/resume?" + new URLSearchParams({job: key});
   const date = (value) => new Date(value).toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"});
   const download = (version, kind) => "/api/resume/versions/" + version + "/download/" + kind;
+  const pdfStatus = (item) => item.pdf_problem || "One A4 page. All draft words were recovered from the PDF in reading order.";
   let version = state.latest;
   let busy = false;
   function notice(text, error = false) {
@@ -39,6 +40,7 @@
         el("archive-source").textContent = data.source.company + " · " + data.source.title + " · " + date(data.created_at);
         el("archive-draft").textContent = data.draft;
         el("archive-jd").textContent = data.jd;
+        el("archive-pdf").textContent = pdfStatus(data);
         const downloads = el("archive-downloads");
         downloads.replaceChildren();
         if (data.approved_at) {
@@ -80,6 +82,8 @@
     el("reviewed").disabled = busy || changed || !version || !!version.approved_at;
     el("approve").disabled = el("reviewed").disabled || !el("reviewed").checked;
     el("downloads").hidden = changed;
+    if (version) el("layout").textContent = changed
+      ? "Save your changes to check PDF readability." : pdfStatus(version);
     if (changed) el("reviewed").checked = false;
   }
   function show(next) {
@@ -102,7 +106,6 @@
     }
     if (!list.childElementCount) list.textContent = "No matching terms.";
     el("missing").textContent = next.missing.join(", ") || (number ? "None." : "Unscored.");
-    el("layout").textContent = next.pdf_problem || "Fits one A4 page.";
     el("reviewed").checked = !!next.approved_at;
     const downloads = el("downloads");
     downloads.replaceChildren();
