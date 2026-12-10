@@ -6,6 +6,8 @@ See the [product mind map, review findings and proposed shared service](product-
 
 See the [implemented collector, identity, account and résumé architecture](collection-architecture.md) for component boundaries, diagrams, failure behavior and a reproducible pilot.
 
+See the [workflow agent and form autofill architecture](workflow-agent.md) for the connection from a vacancy and approved résumé to an employer form and the application ledger.
+
 ## One role from discovery to interview
 
 Imagine a founder posts a hiring link on X, a job alert arrives by mail, and the same opening appears on a company board.

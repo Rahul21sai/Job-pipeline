@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent · RoleTrail</title>
+  <style>{{AGENT_CSS}}</style>
+</head>
+<body>
+  <a class="skip-link" href="#agent">Skip to content</a>
+  <!-- WORKSPACE -->
+  <main id="agent" tabindex="-1">
+    <header class="agent-header">
+      <div>
+        <h1>Agent</h1>
+        <p>Pick up a job in progress or find the next step in your search.</p>
+      </div>
+      <a class="button secondary" href="/jobs">Browse jobs <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <p id="state-status" class="notice" role="status">Loading your workspace…</p>
+    <div id="state-error" class="notice error" hidden>
+      <p id="state-error-message" role="alert"></p>
+      <button id="retry-state" class="button secondary" type="button">Retry</button>
+      <a id="clear-invalid-job" href="/agent" hidden>Clear job selection</a>
+    </div>
+
+    <div class="agent-grid">
+      <div class="stack">
+        <section id="next-panel" class="next-panel" aria-labelledby="next-heading" hidden>
+          <h2 id="next-heading">Recommended next step</h2>
+          <h3 id="next-title"></h3>
+          <p id="next-detail"></p>
+          <button id="next-command" class="button next-link" type="button" hidden></button>
+          <a id="next-link" class="button next-link" hidden><span id="next-link-label"></span> <span aria-hidden="true">→</span></a>
+        </section>
+        <section class="panel" aria-labelledby="command-heading">
+          <h2 id="command-heading">Ask Agent</h2>
+          <form id="command-form">
+            <label class="visually-hidden" for="command-text">Workflow command</label>
+            <div class="input-row">
+              <input id="command-text" type="text" required maxlength="300" autocomplete="off" placeholder="What should I do next?" aria-describedby="command-help" disabled>
+              <button class="button primary" type="submit" disabled>Run command</button>
+            </div>
+          </form>
+          <p id="command-help" class="help">Choose a supported command to get a next step or open a workspace. You review and send any application or message yourself.</p>
+          <div class="examples" aria-label="Example commands">
+            <button type="button" class="example" disabled>What should I do next?</button>
+            <button type="button" class="example" disabled>Resume my last job</button>
+            <button type="button" class="example" disabled>Show my shortlist</button>
+          </div>
+          <details>
+            <summary>More commands</summary>
+            <div class="examples">
+              <button type="button" class="example" disabled>Start working on this job</button>
+              <button type="button" class="example" disabled>Configure collection</button>
+              <button type="button" class="example" disabled>Find new jobs</button>
+              <button type="button" class="example" disabled>Review research</button>
+              <button type="button" class="example" disabled>Prepare my résumé</button>
+              <button type="button" class="example" disabled>Draft my résumé</button>
+              <button type="button" class="example" disabled>Open autofill</button>
+              <button type="button" class="example" disabled>Log an application</button>
+              <button type="button" class="example" disabled>Follow up</button>
+              <button type="button" class="example" disabled>Draft outreach</button>
+              <button type="button" class="example" disabled>Show alerts</button>
+              <button type="button" class="example" disabled>Connect Gmail</button>
+            </div>
+          </details>
+          <div id="command-feedback" class="notice" hidden>
+            <p id="command-result" role="status"></p>
+            <p id="command-error" role="alert" hidden></p>
+            <button id="confirm-command" class="button primary" type="button" hidden></button>
+            <button id="cancel-command" class="button secondary" type="button" hidden>Cancel</button>
+            <a id="command-link" hidden>Continue <span aria-hidden="true">→</span></a>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="panel" aria-labelledby="job-heading">
+          <h2 id="job-heading">Current job</h2>
+          <p id="current-empty" class="help" hidden>Choose a job to see where you left off and what it needs next.</p>
+          <div id="current-job" hidden>
+            <h3 id="job-title"></h3>
+            <p id="job-company" class="help"></p>
+            <dl id="job-facts"></dl>
+            <div class="job-actions">
+              <button id="start-job" class="button primary" type="button" hidden>Start working on this job</button>
+              <a id="job-detail" href="/jobs">View posting</a>
+              <a id="job-autofill" href="/autofill">Open autofill</a>
+              <a href="/agent">Clear selection</a>
+            </div>
+          </div>
+          <form id="job-search">
+            <label for="job-query">Find a job in the catalog</label>
+            <div class="input-row">
+              <input id="job-query" type="search" placeholder="Company or job title" maxlength="150" required>
+              <button class="button secondary" type="submit">Search</button>
+            </div>
+          </form>
+          <p id="search-status" class="help" role="status" hidden></p>
+          <ul id="search-results" class="job-list" hidden></ul>
+        </section>
+        <section id="recent-panel" class="panel" aria-labelledby="recent-heading" hidden>
+          <h2 id="recent-heading">Recent jobs</h2>
+          <ul id="recent-jobs" class="job-list"></ul>
+        </section>
+      </div>
+    </div>
+
+    <section id="queues-panel" aria-labelledby="queues-heading" hidden>
+      <h2 id="queues-heading">Your queues</h2>
+      <ul id="queues" class="queues"></ul>
+    </section>
+    <noscript><p class="notice">Enable JavaScript to use Agent, or visit <a href="/jobs">Jobs</a> and <a href="/tracker">Applications</a> directly.</p></noscript>
+  </main>
+  <script>{{AGENT_JS}}</script>
+</body>
+</html>

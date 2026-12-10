@@ -1,16 +1,29 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Job Finder application assistant</title><link rel="stylesheet" href="popup.css"></head>
-<body><header>JOB FINDER</header><h1>Fill contact details</h1>
+<html lang="en"><head><meta charset="utf-8"><title>RoleTrail application assistant</title><link rel="stylesheet" href="popup.css"></head>
+<body><header>ROLETRAIL</header><h1>Application assistant</h1>
 <p id="site" role="status">Checking this tab…</p>
+<section id="source" hidden>
+<button id="import" type="button">Use prepared application</button>
+<button id="open" type="button" hidden disabled>Open employer application</button>
+</section>
+<p id="job" hidden></p><p id="posting" hidden></p>
+<button id="forget" type="button" hidden>Forget prepared details</button>
 <div id="details" hidden>
-<p>Enter only details you want to place on this application. The site may save edits as you type or fill.</p>
+<p id="guidance">Enter the details you want to place on this application. The site may save edits as you fill.</p>
+<details id="profile"><summary>Candidate details</summary>
 <label>First name<input id="first" maxlength="100" autocomplete="off"></label>
 <label>Last name<input id="last" maxlength="100" autocomplete="off"></label>
 <label>Full name<input id="full" maxlength="200" autocomplete="off"></label>
 <label>Email<input id="email" type="email" maxlength="254" autocomplete="off"></label>
 <label>Phone<input id="phone" type="tel" maxlength="64" autocomplete="off"></label>
+<label>LinkedIn profile<input id="linkedin" type="url" maxlength="254" autocomplete="off"></label>
+<label>GitHub profile<input id="github" type="url" maxlength="254" autocomplete="off"></label>
+<label>Portfolio<input id="portfolio" type="url" maxlength="254" autocomplete="off"></label>
+<label>City<input id="city" maxlength="100" autocomplete="off"></label>
+</details>
 <div class="buttons"><button id="preview" type="button">Preview</button><button id="fill" type="button" disabled>Fill reviewed fields</button></div>
-<p id="summary" aria-live="polite"></p><ul id="results" aria-live="polite"></ul>
+<ul id="results"></ul>
 </div>
-<footer>The extension keeps no profile. Review every answer, attach your chosen PDF, and submit on the employer page.</footer>
+<p id="summary" aria-live="polite"></p>
+<footer>Review the employer form, attach your chosen PDF, answer screening questions and submit it yourself.</footer>
 <script type="module" src="popup.mjs"></script></body></html>

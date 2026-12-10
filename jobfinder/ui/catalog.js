@@ -477,6 +477,7 @@ function detailHTML(job) {
       ${badges(job, true)}
       <div class="detail-actions">
         ${original ? `<a class="button dark posting-link" href="${safe(original)}" target="_blank" rel="noopener noreferrer"><span>Open posting site <small>${safe(hostname)}</small></span>${icon('external')}</a>` : ''}
+        <a class="button" href="/agent?job=${encodeURIComponent(job.id)}">Work on this job ${icon('arrow')}</a>
         <a class="button" href="${safe(resumeUrl)}">Prepare résumé ${icon('arrow')}</a>
         ${bookmarkButton(job, true)}
       </div>

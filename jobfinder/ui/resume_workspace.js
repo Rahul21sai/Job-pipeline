@@ -109,6 +109,7 @@
     if (next.approved_at) {
       if (!next.pdf_problem) downloads.append(link(download(next.id, "pdf"), "Download one-page PDF"));
       downloads.append(link(download(next.id, "txt"), "Download UTF-8 text"));
+      downloads.append(link("/autofill?" + new URLSearchParams({job:job.catalog_id}), "Prepare application autofill"));
       downloads.append(link("/tracker?" + new URLSearchParams({catalog_key:job.catalog_id}), "Open application tracker"));
     }
     const history = state.history.filter((entry) => entry.id !== next.id);

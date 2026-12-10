@@ -24,6 +24,10 @@ from . import (collection, compiler, config, eligibility, llm, market, notify, r
                store, tailor, workbench)
 from .advisor import router as advisor_router
 from .advisor_review import ZONE, freshness, inactive
+from .agent_screen import router as agent_screen_router
+from .autofill import router as autofill_router
+from .autofill_screen import router as autofill_screen_router
+from .browser_assistant import router as browser_assistant_router
 from .blr_import import router as blr_import_router
 from .catalog import router as catalog_router
 from .collection_web import router as collection_router
@@ -38,6 +42,7 @@ from .market_web import router as market_router
 from .onboarding import build_profile_router
 from .profile import load_profile, search_preferences_path, search_settings
 from .source_status import router as source_status_router
+from .workflow_agent import router as workflow_agent_router
 from .workspace_ui import workspace
 from .tracker_web import router as tracker_router
 
@@ -51,6 +56,11 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="RoleTrail", lifespan=lifespan)
+app.include_router(workflow_agent_router)
+app.include_router(agent_screen_router)
+app.include_router(autofill_router)
+app.include_router(autofill_screen_router)
+app.include_router(browser_assistant_router)
 app.include_router(collection_router)
 app.include_router(schedule_screen_router)
 app.include_router(connector_setup_router)

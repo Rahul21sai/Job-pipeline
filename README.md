@@ -12,6 +12,8 @@ Open **Sources** to preview links from WhatsApp, LinkedIn, Telegram, Gmail, Inst
 
 Open **Account setup** to configure and check a provider. Use **Schedules** to opt into recurring checks, then choose **Prepare résumé** from a captured job. The résumé studio runs locally, shows which terms your master supports and exports the reviewed version. [Architecture, first-run walkthrough and verification](docs/collection-architecture.md)
 
+Open **Workflow agent** from the dashboard or **Work on this job** from a posting. It remembers which vacancy you are working on and uses the saved job, résumé approval and tracker to suggest your next action. **Application autofill** lets you save your contact details once and review the fields for one employer application. [Agent and autofill guide](docs/workflow-agent.md)
+
 ## Browse jobs
 
 [See the product map and backend architecture](docs/job-catalog.md). After starting the app, open [For you](http://127.0.0.1:8765/jobs) for software, backend, AI and agentic engineering matches, or [All jobs](http://127.0.0.1:8765/jobs?view=all) for the complete locally collected inventory across disciplines. Search, filter, inspect source links and save a role without changing application status. A previous search profile stays in effect until you update it.

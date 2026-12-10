@@ -25,9 +25,9 @@ test("only supported top-level hosted application paths are accepted", () => {
     "https://www.linkedin.com/jobs/view/123", "file:///some/form", undefined
   ]) assert.equal(supportedPage(url),false,String(url));
 });
-test("extension requests no persistent host, storage or background access", () => {
+test("extension requests no persistent host or background access", () => {
   const m = JSON.parse(readFileSync(new URL("../extension/manifest.json",import.meta.url)));
-  assert.deepEqual(m.permissions,["activeTab","scripting"]);
+  assert.deepEqual(m.permissions,["activeTab","scripting","storage"]);
   for (const k of ["host_permissions","content_scripts","background","externally_connectable","web_accessible_resources"]) assert.equal(m[k],undefined);
   assert.match(m.content_security_policy.extension_pages,/connect-src 'none'/);
 });
@@ -40,9 +40,14 @@ test("Chromium renders forms, protects existing data and never submits", {skip: 
   <form id="candidate">
     <label>First name *<input id="given"></label>
     <label for="surname">Last name</label><input id="surname" value="Keep">
-    <label>Full name<input type="text" id="full"></label>
-    <label>Email address<input type="email" id="email"></label>
-    <label>Phone number<input type="tel" id="phone"></label>
+    <label>Full name<span class="required">✱</span><input type="text" id="full" name="name"></label>
+    <label>Email<span class="required">✱</span><input type="email" id="email" name="email"></label>
+    <label>Phone<input type="text" id="phone" name="phone"></label>
+    <label>LinkedIn URL<input type="text" id="linkedin" name="urls[LinkedIn]"></label>
+    <label>GitHub URL<input type="text" id="github" name="urls[GitHub]"></label>
+    <label>Portfolio URL<input type="text" id="portfolio" name="urls[Portfolio]"></label>
+    <label>Current city<input id="city" autocomplete="address-level2"></label>
+    <label>City<input id="preferred-city" role="combobox" aria-autocomplete="list"></label>
     <label>Why this company?<input id="essay" autocomplete="given-name"></label>
     <fieldset><legend>Reference details</legend><label>First name<input id="someone"></label></fieldset>
     <label hidden>Email<input id="hidden-email" type="email"></label>
@@ -74,6 +79,26 @@ test("Chromium renders forms, protects existing data and never submits", {skip: 
     for(const id of ["essay","someone","hidden-email","invisible","locked","disabled","upload"])
       check("untouched "+id,$(id).value==="");
     check("no consent and no submission",!$("consent").checked && submit===0);
+    const profile = {linkedin:"https://www.linkedin.com/in/ada", github:"https://github.com/ada",
+      portfolio:"https://ada.example", city:"London"};
+    const ready = fn(location.href, profile, false, "review-1");
+    check("profile fields ready", Object.keys(profile).every(key => ready.fields[key] === "ready"));
+    check("no profile mutation before opt-in", Object.keys(profile).every(key => $(key).value === ""));
+    const oldCity = $("city");
+    oldCity.replaceWith(oldCity.cloneNode());
+    const selected = fn(location.href, {linkedin:profile.linkedin, city:profile.city}, true, "review-1");
+    check("fill opted-in profile", $("linkedin").value === profile.linkedin);
+    check("do not fill moved field", selected.fields.city === "field changed — preview again" && $("city").value === "");
+    check("do not fill unreviewed profile", $("github").value === "" && $("portfolio").value === "" && $("preferred-city").value === "");
+    check("review token cannot be reused", Boolean(fn(location.href, {city:profile.city}, true, "review-1").error));
+    const invalid = fn(location.href, {portfolio:"javascript:alert(0)"}, false, "review-2");
+    check("invalid portfolio rejected", invalid.fields.portfolio === "enter a profile or portfolio URL");
+    check("expired packet cannot fill", Boolean(fn(location.href, profile, true, "review-2", Date.now()-1).error));
+    fn(location.href, profile, false, "review-3");
+    fn(location.href, {github:profile.github}, true, "review-3");
+    check("GitHub filled", $("github").value === profile.github);
+    check("idempotency", fn(location.href, profile, false, "review-4").fields.github === "already filled — unchanged");
+    check("no submission or attachments after profile fill", submit === 0 && $("upload").value === "" && !$("consent").checked);
     $("candidate").insertAdjacentHTML("beforeend",'<label>Phone<input type="tel" id="phone2"></label>');
     check("ambiguous",fn(location.href,data,true).fields.phone==="ambiguous — skipped" && $("phone2").value==="");
     const copy=$("candidate").cloneNode(true);document.body.append(copy);

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Application autofill · RoleTrail</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+<!-- WORKSPACE -->
+<main id="autofill">
+  <a class="back" href="<!-- BACK -->">← Back to jobs</a>
+  <header class="heading">
+    <h1>Application autofill</h1>
+    <p><!-- INTRO --></p>
+  </header>
+  <!-- OPENING -->
+  <div class="columns">
+    <section class="panel profile" aria-labelledby="profile-heading">
+      <h2 id="profile-heading">Contact profile</h2>
+      <p class="muted" id="profile-note">Enter only the optional details you want to reuse. RoleTrail saves them on this computer. Clear a field and save to remove it.</p>
+      <form id="profile-form" method="post" autocomplete="off" aria-describedby="profile-note">
+        <fieldset id="profile-fields" disabled>
+          <legend class="sr-only">Contact fields</legend>
+          <div class="fields">
+            <label>First name <input name="first" type="text"></label>
+            <label>Last name <input name="last" type="text"></label>
+            <label>Full name <input name="full" type="text"></label>
+            <label>Email <input name="email" type="email"></label>
+            <label>Phone <input name="phone" type="tel"></label>
+            <label>City <input name="city" type="text"></label>
+            <label>LinkedIn URL <input name="linkedin" type="url"></label>
+            <label>GitHub URL <input name="github" type="url"></label>
+            <label>Portfolio URL <input name="portfolio" type="url"></label>
+          </div>
+          <button type="submit" class="action secondary">Save contact profile</button>
+        </fieldset>
+      </form>
+      <p role="status" id="profile-status" class="feedback"></p>
+    </section>
+    <section class="panel review" aria-labelledby="review-heading">
+      <h2 id="review-heading">Review and fill</h2>
+      <div id="review-steps">
+        <p class="muted">Eligible jobs show a <strong>Prepare autofill</strong> action. Review the specific job before preparing contact fields for the browser extension.</p>
+        <a href="/jobs?view=all">Browse all jobs</a>
+      </div>
+      <div id="job-review" hidden>
+        <p class="muted">Prepare your saved details for this posting, then use the extension to review the fields it can fill.</p>
+        <button id="prepare" type="button" class="action primary" disabled>Prepare autofill</button>
+        <p role="status" id="packet-status" class="feedback"></p>
+        <div id="prepared" hidden>
+          <h3>Prepared details</h3>
+          <p id="packet-job" class="muted"></p>
+          <dl id="packet-fields"></dl>
+          <ol>
+            <li>On this tab, open the RoleTrail extension and choose <strong>Use prepared application</strong>.</li>
+            <li>Check the employer and destination, then choose <strong>Open employer application</strong>.</li>
+            <li>On the employer tab, open RoleTrail again. Preview the form, select the fields, and choose <strong>Fill reviewed fields</strong>.</li>
+          </ol>
+        </div>
+      </div>
+      <p id="manual-review" class="muted" hidden>Open the original posting and use Copy beside each saved field to complete the form manually.</p>
+      <p class="boundary">Attach your résumé, answer questions, and submit on the employer’s site yourself.</p>
+      <details id="install">
+        <summary>Install the Chrome or Edge extension</summary>
+        <ol>
+          <li><a href="/autofill/extension.zip">Download the extension ZIP</a> and extract it. If you have the RoleTrail checkout, use <code>tools/apply-assist/extension</code>.</li>
+          <li>On the browser’s Extensions page, enable <strong>Developer mode</strong>, choose <strong>Load unpacked</strong>, and select the extension folder containing <code>manifest.json</code>.</li>
+          <li>Pin the RoleTrail extension so it’s easy to open on both tabs.</li>
+        </ol>
+      </details>
+    </section>
+  </div>
+  <noscript><p class="feedback error">Enable JavaScript to save your contact profile and prepare autofill.</p></noscript>
+</main>
+<script id="roletrail-autofill-packet" type="application/json"></script>
+<script>/* SCRIPT */</script>
+</body>
+</html>
