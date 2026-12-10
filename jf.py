@@ -1198,7 +1198,7 @@ def cmd_serve(args) -> int:
     print("  Ctrl-C to stop.")
     report.hr("=")
     print()
-    uvicorn.run(app, host=str(address), port=args.port, log_level="warning",
+    uvicorn.run(app, host=str(address), port=args.port, log_level="warning", access_log=False,
                 proxy_headers=True, forwarded_allow_ips="127.0.0.1,::1")
     return 0
 

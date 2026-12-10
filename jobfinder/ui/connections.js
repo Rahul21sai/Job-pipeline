@@ -7,17 +7,16 @@ const sources = {
   whatsapp: {title:'WhatsApp', help:'Copy public posting links from the messages you choose. RoleTrail cannot read your WhatsApp inbox or group history.'},
   eml: {title:'Email file', help:'Select one saved .eml alert. The app extracts supported job URLs locally and discards the email content.'},
   gmail: {title:'Gmail', help:'Read up to 10 messages from a custom label you apply to job alerts. The read-only permission covers your whole mailbox.',
-    setup:'Point this setting to a private Gmail read-only OAuth JSON file outside your project. See docs/inbox.md for the credential format.',
-    keys:['JOBFINDER_GMAIL_OAUTH_FILE'], field:'Custom Gmail label', example:'RoleTrail'},
+    setup:'Connect a Google Desktop app from Account setup, then choose the job-alert label to preview here.',
+    field:'Custom Gmail label', example:'RoleTrail'},
   telegram: {title:'Telegram', help:'Read links forwarded to a dedicated bot from your own private chat. This checks up to 100 updates without acknowledging them.',
-    setup:'Use a dedicated intake bot with your numeric Telegram user ID. Forward a post to this bot before previewing.',
-    keys:['JOBFINDER_TELEGRAM_INTAKE_TOKEN','JOBFINDER_TELEGRAM_OWNER_ID']},
+    setup:'Add your dedicated intake bot and Telegram user ID in Account setup. Forward a link to the bot to preview it here.'},
   instagram: {title:'Instagram', help:'Look up one hashtag and review up to 10 public post links. Private feeds and direct messages stay outside this search.',
-    setup:'Use your authorized Instagram Graph app, a user ID and its access token. For individual posts or reels, use Paste links.',
-    keys:['JOBFINDER_INSTAGRAM_USER_ID','JOBFINDER_INSTAGRAM_ACCESS_TOKEN'], field:'Hashtag', example:'bangalorejobs'},
+    setup:'Add your professional account ID and authorized Meta token in Account setup. You can also paste individual post or reel links.',
+    field:'Hashtag', example:'bangalorejobs'},
   x: {title:'X / Twitter', help:'Search 10 recent posts for original post links and supported job links. Your X developer plan may charge for this request.',
-    setup:'Use an X API bearer token with recent search access. Check the quota and pricing on your account before running a search.',
-    keys:['JOBFINDER_X_BEARER_TOKEN'], field:'Search query', example:'"backend engineer" hiring Bengaluru -is:retweet'}
+    setup:'Add your app bearer token in Account setup. Check that your X plan includes recent search.',
+    field:'Search query', example:'"backend engineer" hiring Bengaluru -is:retweet'}
 };
 let selected, overview, review, busy = false, version = 0;
 
@@ -63,10 +62,10 @@ function allowPreview() {
 function drawInput() {
   const info = sources[selected];
   const state = overview?.intake[selected]?.state;
-  const needsSetup = info.keys && state !== 'configured';
+  const needsSetup = info.setup && state !== 'configured';
   $('#intake-title').textContent = info.title;
   $('#help').textContent = info.help;
-  $('#intake-state').textContent = !info.keys ? 'Local import' :
+  $('#intake-state').textContent = !info.setup ? 'Local import' :
     !overview ? 'Checking settings' : needsSetup ? 'Setup needed' : 'Settings present';
   $('#intake-state').className = 'state ' + (state || '');
   $('#setup').hidden = !needsSetup;
@@ -74,9 +73,9 @@ function drawInput() {
   $('#intake-form .form-actions').hidden = Boolean(needsSetup);
   $('#inputs').replaceChildren();
   if (needsSetup) {
+    $('#configure-source').href = '/settings/connections#' + selected;
     $('#preview').disabled = true;
     $('#setup-note').textContent = info.setup;
-    $('#keys').replaceChildren(...info.keys.map(k => node('code',k)));
     return;
   }
   if (selected !== 'telegram') {
@@ -95,11 +94,11 @@ function drawInput() {
     const label = node('label',info.field || (isFile ? 'Saved email · 2 MB maximum' : 'Public job or post links'));
     label.htmlFor = field.id;
     $('#inputs').append(label, field);
-    if (!info.keys) $('#inputs').append(node('p',isFile ?
+    if (!info.setup) $('#inputs').append(node('p',isFile ?
       'Only supported direct posting links are saved. Tracking redirects are skipped.' :
       'Supports LinkedIn, Indeed, X, Instagram, Telegram, Naukri and common employer boards.'));
   }
-  if (info.keys) {
+  if (info.setup) {
     const consent = node('input');
     consent.type = 'checkbox';
     consent.id = 'consent';
@@ -107,8 +106,8 @@ function drawInput() {
     label.append(consent,document.createTextNode('Allow this one request to ' + info.title + '. It may use provider quota.'));
     $('#inputs').append(label);
   }
-  $('#preview').textContent = info.keys ? 'Fetch preview' : 'Preview links';
-  $('#local-note').textContent = info.keys ? 'Only selected links will be saved' : 'No account required';
+  $('#preview').textContent = info.setup ? 'Fetch preview' : 'Preview links';
+  $('#local-note').textContent = info.setup ? 'Only selected links will be saved' : 'No account required';
   allowPreview();
 }
 function route() {
@@ -176,13 +175,13 @@ async function readOverview() {
     if (!data.recent.length) $('#recent').append(node('p', data.pending ?
       'Open the inbox to review other saved leads.' : 'Links you save will appear here for employer review.'));
     listBoards(overview);
-    if (selected && sources[selected].keys && !before) drawInput();
+    if (selected && sources[selected].setup && !before) drawInput();
   } catch {
     $('#health').hidden = false;
     $('#health').textContent = 'Source settings could not be loaded. Reload to retry. You can still preview pasted links.';
     $('#last-check').textContent = 'Scan history unavailable.';
     $('#recent').textContent = 'Recent links unavailable.';
-    if (selected && sources[selected].keys) $('#intake-state').textContent = 'Status unavailable';
+    if (selected && sources[selected].setup) $('#intake-state').textContent = 'Status unavailable';
   }
 }
 function updateSelection() {

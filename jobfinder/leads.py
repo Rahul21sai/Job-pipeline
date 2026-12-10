@@ -46,6 +46,10 @@ def prepare(conn):
       company TEXT NOT NULL DEFAULT '', source TEXT NOT NULL, published TEXT, first_seen TEXT NOT NULL,
       reviewed INTEGER NOT NULL DEFAULT 0)""")
 
+    conn.execute("""CREATE TABLE IF NOT EXISTS research_signal_sources(
+      signal_id INTEGER NOT NULL REFERENCES research_signals(id) ON DELETE CASCADE, source TEXT NOT NULL,
+      first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, PRIMARY KEY(signal_id, source))""")
+
     conn.execute("""CREATE TABLE IF NOT EXISTS research_catalog_links(
       signal_id INTEGER NOT NULL REFERENCES research_signals(id), catalog_id TEXT NOT NULL,
       company TEXT NOT NULL, title TEXT NOT NULL, linked_at TEXT NOT NULL,
@@ -158,11 +162,25 @@ def add_signal(conn, *, kind, title, url, company="", source="Saved by you", pub
     if not url or not title.strip() or kind not in SIGNALS:
         raise ValueError("Provide a title, a web link and a recognised category.")
     prepare(conn)
-    return conn.execute(
+    seen = store.now()
+    added = conn.execute(
         """INSERT INTO research_signals(kind,title,url,company,source,published,first_seen)
       VALUES (?,?,?,?,?,?,?) ON CONFLICT(url) DO NOTHING""",
-        (kind, title.strip()[:420], url, company.strip()[:200], source, published, store.now()),
+        (kind, title.strip()[:420], url, company.strip()[:200], source, published, seen),
     ).rowcount
+    if not added:
+        # A pre-upgrade row knows its first channel, even if it has no observation history.
+        conn.execute("""
+            INSERT OR IGNORE INTO research_signal_sources(signal_id,source,first_seen,last_seen)
+            SELECT id,source,first_seen,first_seen FROM research_signals WHERE url=?
+        """, (url,))
+    conn.execute("""
+        INSERT INTO research_signal_sources(signal_id,source,first_seen,last_seen)
+        SELECT id,?,?,? FROM research_signals WHERE url=?
+        ON CONFLICT(signal_id,source) DO UPDATE SET
+            last_seen=excluded.last_seen WHERE last_seen<excluded.last_seen
+    """, (source, seen, seen, url))
+    return added
 
 
 def fetch_feed(url):
@@ -295,9 +313,16 @@ def research(q: str = "", offset: int = 0, signal_offset: int = 0):
 
         opening_proofs = evidence_for(conn, signals)
         linked = {}
+        observations = {}
         if signals:
             ids = [signal["id"] for signal in signals]
             marks = ",".join("?" for _ in ids)
+            for row in conn.execute(
+                "SELECT signal_id,source,first_seen,last_seen FROM research_signal_sources "
+                f"WHERE signal_id IN ({marks}) ORDER BY first_seen,source", ids,
+            ):
+                observation = dict(row)
+                observations.setdefault(observation.pop("signal_id"), []).append(observation)
             for row in conn.execute(
                 f"SELECT * FROM research_catalog_links WHERE signal_id IN ({marks}) ORDER BY linked_at",
                 ids,
@@ -305,6 +330,8 @@ def research(q: str = "", offset: int = 0, signal_offset: int = 0):
                 linked.setdefault(row["signal_id"], []).append(dict(row))
         items = [
             dict(x, openings=opening_proofs.get(x["id"], []),
+                 observations=observations.get(x["id"]) or [
+                     {"source": x["source"], "first_seen": x["first_seen"], "last_seen": x["first_seen"]}],
                  employer_url=(_posting(x["url"]) or ("",))[0],
                  catalog_links=linked.get(x["id"], []))
             for x in signals

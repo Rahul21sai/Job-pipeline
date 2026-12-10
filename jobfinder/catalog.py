@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 import re
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, defaultdict
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -18,8 +18,8 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictBool
 
 from .workspace_ui import workspace
-from . import config, eligibility, market, scoring, store
-from .discover.base import html_to_text, posting_url_alias
+from . import config, eligibility, market, scoring, store, vacancy_identity
+from .discover.base import html_to_text
 from .profile import load_profile
 
 router = APIRouter()
@@ -259,28 +259,21 @@ def _pay(row):
     return ""
 
 
-def _rows(conn, *, fingerprint=None, imported=None):
+def _raw_rows(conn, company=None):
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    captures, personal, authoritative = {}, [], set()
-    if imported is None:
-        where, params = (" WHERE fingerprint=?", (fingerprint,)) if fingerprint is not None else ("", ())
-        for row in conn.execute("SELECT * FROM market_catalog" + where, params):
-            captures[row["fingerprint"]] = dict(row)
-        personal = [dict(row) for row in conn.execute("SELECT * FROM jobs" + where, params)]
-        if fingerprint is None:
-            authoritative = {row["identity_url"] for row in personal
-                             if row["fingerprint"].startswith("board:") and row["identity_url"]}
-        elif not fingerprint.startswith("board:"):
-            candidates = {row["identity_url"] for row in personal if row["identity_url"]}
-            candidates.update(alias for row in captures.values() if (alias := posting_url_alias(row.get("url"))))
-            for alias in candidates:
-                if conn.execute("SELECT 1 FROM jobs WHERE identity_url=? AND fingerprint LIKE 'board:%'",
-                                (alias,)).fetchone():
-                    authoritative.add(alias)
-    for job in personal:
+    clause, args = "", ()
+    if company is not None:
+        conn.create_function("vacancy_company", 1, vacancy_identity.company_key, deterministic=True)
+        clause, args = " WHERE vacancy_company(company)=?", (vacancy_identity.company_key(company),)
+    history = defaultdict(list)
+    for record in conn.execute("SELECT * FROM vacancy_source_history" + clause, args):
+        item = dict(record)
+        history[item.pop("fingerprint"), vacancy_identity.company_key(item.pop("company"))].append(item)
+    captures = {row["fingerprint"]: dict(row) for row in conn.execute("SELECT * FROM market_catalog" + clause, args)}
+    for record in conn.execute("SELECT * FROM jobs" + clause, args):
+        job = dict(record)
         fp = job["fingerprint"]
-        if fp.startswith("historical:") or (not fp.startswith("board:")
-                                           and job["identity_url"] in authoritative):
+        if fp.startswith("historical:"):
             continue
         if (fp not in captures and job["source"].split(":", 1)[0] in ("manual", "history")
                 and not market.public_link(job["url"])):
@@ -294,25 +287,25 @@ def _rows(conn, *, fingerprint=None, imported=None):
                         "workplace_type", "annual_base_min", "annual_base_currency"):
                 if not job.get(key) and capture["source"] == job["source"]:
                     job[key] = capture[key]
-            for key in ("req_id", "employment_type"):
-                job[key] = capture[key]
+            if capture["source"] == job["source"]:
+                job["req_id"] = job.get("req_id") or capture["req_id"]
+                job["employment_type"] = capture["employment_type"]
             job["first_seen"] = min(job["first_seen"], capture["first_seen"])
             job["last_seen"] = max(job["last_seen"], capture["last_seen"])
         job["catalog_id"] = _catalog_id(fp)
         job["job_id"] = job["id"]
+        job["source_history"] = history[fp, vacancy_identity.company_key(job["company"])]
         yield job
     for fp, row in captures.items():
-        if (not fp.startswith("board:") and authoritative
-                and posting_url_alias(row.get("url")) in authoritative):
-            continue
         row["catalog_id"] = _catalog_id(fp)
+        row["source_history"] = history[fp, vacancy_identity.company_key(row["company"])]
         yield row
-    if fingerprint is None and "private_opening_evidence" in tables:
-        where, params = (" WHERE e.signal_id=? AND e.role_key=?", imported) if imported else ("", ())
+    if "private_opening_evidence" in tables:
+        private_clause = " WHERE vacancy_company(e.company)=?" if company is not None else ""
         for row in conn.execute("""
             SELECT e.*, s.url, s.reviewed FROM private_opening_evidence e
             JOIN research_signals s ON s.id = e.signal_id
-        """ + where, params):
+        """ + private_clause, args):
             evidence = json.loads(row["evidence"])
             url = row["url"]
             if evidence.get("job_fragment"):
@@ -324,6 +317,18 @@ def _rows(conn, *, fingerprint=None, imported=None):
                 "first_seen": row["first_observed"], "last_seen": row["last_observed"],
                 "review_status": "Reviewed in research inbox" if row["reviewed"] else "Needs review",
             }
+
+
+def _rows(conn, company=None):
+    return vacancy_identity.project(_raw_rows(conn, company))
+
+
+def vacancy_alias_index(conn):
+    return vacancy_identity.AliasIndex(_rows(conn))
+
+
+def vacancy_aliases(conn, company, url):
+    return vacancy_alias_index(conn).lookup(company, url)
 
 
 def _personalize(row, profile, now):
@@ -445,7 +450,9 @@ def _item(row, presentation, status, saved, personal, *, detail=False):
     _, priority, reasons = personal if personal else (False, 0, [])
     return {
         **presentation, "status": status, "status_label": _STATUS_LABELS[status],
-        "saved": row["catalog_id"] in saved, "_priority": priority, "match_reasons": reasons,
+        "saved": not saved.isdisjoint(row["alias_ids"]),
+        "identity_review": row["identity_review"], "source_count": len({s["source"] for s in row["provenance"]}),
+        **({"provenance": row["provenance"], "alias_ids": row["alias_ids"]} if detail else {}), "_priority": priority, "match_reasons": reasons,
         "description": (row.get("description") or "") if detail else "",
         "requirements": (row.get("requirements") or "") if detail else "",
         "workbench_url": presentation["workbench_url"] if status not in _INACTIVE else "",
@@ -501,12 +508,15 @@ def catalog_jobs(
         conn.execute("BEGIN")
         bookmarks = _saved_ids(conn)
         for row in _rows(conn):
-            if saved and row["catalog_id"] not in bookmarks:
+            if saved and bookmarks.isdisjoint(row["alias_ids"]):
                 continue
             if terms:
-                searchable = scoring._normalise(" ".join(str(row.get(key) or "") for key in (
+                fields = [str(row.get(key) or "") for key in (
                     "title", "company", "location", "description", "requirements", "req_id", "source",
-                )))
+                )]
+                for observation in row["provenance"]:
+                    fields.extend((observation["source"], observation["posting_id"], observation["url"]))
+                searchable = scoring._normalise(" ".join(fields))
                 if not all(term in searchable for term in terms):
                     continue
             status = _status(row, timestamp)
@@ -547,18 +557,30 @@ def catalog_jobs(
 
 
 def _lookup(conn, job_id):
-    match = re.fullmatch(r"import:(\d{1,19}):([0-9a-f]{64})", job_id)
-    if match and int(match[1]) < 2**63:
-        rows = _rows(conn, imported=(int(match[1]), match[2]))
+    if not _SAFE_ID.fullmatch(job_id):
+        raise HTTPException(404, "Captured posting was not found.")
+    # Projection edges cannot cross employers. Retrieve only the affected
+    # company's observations for a detail, bookmark or preparation request.
+    company = None
+    if imported := re.fullmatch(r"import:(\d{1,19}):([0-9a-f]{64})", job_id):
+        if int(imported[1]) >= 2**63 or not conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='private_opening_evidence'").fetchone():
+            raise HTTPException(404, "Captured posting was not found.")
+        record = conn.execute("SELECT company FROM private_opening_evidence WHERE signal_id=? AND role_key=?",
+                              (int(imported[1]), imported[2])).fetchone()
+    elif not job_id.startswith("opaque-"):
+        record = conn.execute("SELECT company FROM jobs WHERE fingerprint=? UNION ALL "
+                              "SELECT company FROM market_catalog WHERE fingerprint=? LIMIT 1",
+                              (job_id, job_id)).fetchone()
     elif re.fullmatch(r"opaque-[0-9a-f]{64}", job_id):
-        # A small set of legacy fingerprints held literal URLs. New postings
-        # already have route-safe fingerprints and use the indexed path below.
-        rows = _rows(conn)
-    elif _SAFE_ID.fullmatch(job_id):
-        rows = _rows(conn, fingerprint=job_id)
+        record = None  # Legacy fingerprints may contain URLs and must be hashed locally.
     else:
-        rows = ()
-    row = next((row for row in rows if row["catalog_id"] == job_id), None)
+        raise HTTPException(404, "Captured posting was not found.")
+    if record:
+        company = record[0]
+    elif not job_id.startswith("opaque-"):
+        raise HTTPException(404, "Captured posting was not found.")
+    row = next((item for item in _rows(conn, company) if job_id in item["alias_ids"]), None)
     if row is None:
         raise HTTPException(404, "Captured posting was not found.")
     return row
@@ -588,8 +610,8 @@ def catalog_job(job_id: str):
     with store.session() as conn:
         conn.execute("BEGIN")
         row = _lookup(conn, job_id)
-        saved = conn.execute("SELECT 1 FROM catalog_bookmarks WHERE catalog_id=?", (job_id,)).fetchone()
-    return _single(row, {job_id} if saved else set())
+        saved = _saved_ids(conn)
+    return _single(row, saved)
 
 
 @router.post("/api/catalog/jobs/{job_id}/bookmark")
@@ -598,7 +620,9 @@ def set_bookmark(job_id: str, change: Bookmark):
         conn.execute("BEGIN IMMEDIATE")
         row = _lookup(conn, job_id)
         if change.saved:
-            conn.execute("INSERT OR IGNORE INTO catalog_bookmarks VALUES (?,?)", (job_id, store.now()))
+            if _saved_ids(conn).isdisjoint(row["alias_ids"]):
+                conn.execute("INSERT INTO catalog_bookmarks VALUES (?,?)", (row["catalog_id"], store.now()))
         else:
-            conn.execute("DELETE FROM catalog_bookmarks WHERE catalog_id=?", (job_id,))
+            conn.executemany("DELETE FROM catalog_bookmarks WHERE catalog_id=?",
+                             ((key,) for key in row["alias_ids"]))
     return _single(row, {job_id} if change.saved else set())

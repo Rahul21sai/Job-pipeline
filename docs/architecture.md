@@ -4,6 +4,8 @@
 
 See the [product mind map, review findings and proposed shared service](product-design.md). The implementation today serves a single applicant per installation.
 
+See the [implemented collector, identity, account and résumé architecture](collection-architecture.md) for component boundaries, diagrams, failure behavior and a reproducible pilot.
+
 ## One role from discovery to interview
 
 Imagine a founder posts a hiring link on X, a job alert arrives by mail, and the same opening appears on a company board.

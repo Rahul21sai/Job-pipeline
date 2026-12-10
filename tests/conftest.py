@@ -9,7 +9,7 @@ import pytest
 
 # Aliased: pytest requires the pytest_configure hook parameter to be named
 # exactly "config", which would otherwise shadow this import.
-from jobfinder import config as jf_config
+from jobfinder import config as jf_config, connector_vault
 
 
 # A frozen synthetic master résumé for parser and pipeline regression tests. The
@@ -27,6 +27,12 @@ def master_tex() -> str:
     """A representative master resume (frozen fixture), so the guards are tested
     against real markup that does not change when the user edits their own."""
     return FIXTURE_MASTER.read_text(encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_connector_accounts(tmp_path, monkeypatch):
+    """Regression tests must never read or replace a real user's saved accounts."""
+    monkeypatch.setattr(connector_vault, "directory", lambda: tmp_path / "connector-accounts")
 
 
 @pytest.fixture(autouse=True)

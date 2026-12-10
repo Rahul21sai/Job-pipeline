@@ -214,7 +214,7 @@ function paintNext(data) {
   actions.push(nextItem('Check company leads', counts.research_leads
     ? plural(counts.research_leads, 'research lead') : 'Open the research inbox', '/leads', 'research', 'sage'));
   actions.push(counts.research_leads
-    ? nextItem('Prepare a résumé', 'Start from a job description', '/workbench#tailor', 'file', 'blue')
+    ? nextItem('Prepare a résumé', 'Choose a job and review your evidence', '/resume', 'file', 'blue')
     : nextItem('Import a research ZIP', 'Preview companies and openings', '/leads#import-pack', 'file', 'blue'));
   $('#next-list').innerHTML = actions.slice(0, 3).join('');
 }

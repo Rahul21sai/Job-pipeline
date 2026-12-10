@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collection schedules · RoleTrail</title>
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('roletrail-theme') || 'light';} catch {}</script>
+<style>/* SHARED */
+main{max-width:1100px}.schedules{margin:26px 0;border-block:1px solid var(--line)}
+.schedule{display:grid;grid-template-columns:minmax(110px,1fr) minmax(100px,1fr) auto;gap:18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.schedule:last-child{border:0}.schedule strong,.schedule small{display:block}.schedule small{font-size:13px;color:var(--hint)}
+form{padding:20px;background:var(--wash);border-radius:8px}.fields{display:flex;align-items:end;gap:15px;flex-wrap:wrap}
+.fields label{display:grid;gap:4px;font-weight:600;font-size:14px}.fields input{max-width:100%;padding:8px 11px;border:1px solid var(--border);border-radius:5px;color:var(--ink);background:var(--surface);font:inherit}.fields label:last-child{flex:1}
+#history{margin-top:32px}.receipt{display:grid;grid-template-columns:minmax(130px,1fr) minmax(120px,1fr) minmax(120px,1fr);gap:12px;border-bottom:1px solid var(--line);padding:10px 0}.receipt span,.receipt time{font-size:13px;color:var(--muted)}
+@media(max-width:600px){.schedule{grid-template-columns:minmax(0,1fr) auto;gap:7px}.schedule .timing{grid-column:1;grid-row:auto}.schedule button{grid-column:2;grid-row:span 2;align-self:center}.receipt{grid-template-columns:1fr auto;gap:3px 8px}.receipt time{grid-column:1/-1}.fields{display:grid;align-items:start}}
+</style></head><body>
+<a class="skip" href="#main">Skip to schedules</a><!-- WORKSPACE -->
+<main id="main">
+<header class="heading"><div><h1>Collection schedules</h1><p>Choose which sources RoleTrail checks while your computer is running.</p></div><a class="action" href="/settings/connections">Account setup</a></header>
+<p id="status" role="status">Reading schedules…</p><button id="retry" type="button" hidden>Retry</button>
+<div id="schedules" class="schedules" aria-label="Sources"></div>
+<form id="editor" hidden><h2 id="title" tabindex="-1"></h2><p id="help"></p>
+<div class="fields"><label>Interval in minutes<input id="interval" type="number" min="15" max="10080" step="1" required></label>
+<label id="scope"><span id="scope-label"></span><input id="value" maxlength="512" autocomplete="off"></label></div>
+<div class="form-actions"><button class="primary" id="save" type="submit">Enable schedule</button><button id="pause" type="button">Pause collection</button><button id="cancel" type="button">Cancel</button></div>
+<p id="form-status" role="status"></p></form>
+<section id="history"><h2>Recent runs</h2><p>Employer scans update the catalog. Links from accounts go to the <a href="/leads#signals">research inbox</a> for review.</p><div id="receipts"></div></section>
+</main><script>/* LOGIC */</script></body></html>

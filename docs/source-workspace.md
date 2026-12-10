@@ -16,21 +16,21 @@ Run [the Windows app](desktop.md) or the existing FastAPI server. Open **Sources
 | Greenhouse, Lever, Ashby, Workday and other configured sources | Review **Job boards**, then use **Scan sources** in Discover | The existing scanner writes captured listings. Endpoints, successful requests and open positions are different measures. |
 | Jobs in BLR | Open the saved-page importer from Job boards | A confirmed local import goes to All jobs. Confirm availability on the employer site. |
 
-Review the provider-specific permissions in [inbox setup](inbox.md). Use your private project .env and restart the server. Configured means that local settings passed validation. A successful provider response is a separate check. No provider is contacted by opening the window. Remote API requests are on demand. Do not enter secrets, private email text, or chat histories into the public links box.
+Review the provider-specific permissions in [inbox setup](inbox.md). Open **Account setup** to save credentials and run a read-only check. **Schedules** controls which sources may be polled automatically. The manual preview remains available. Do not enter secrets, private email text, or chat histories into the public links box.
 
 ## Verify a lead
 
 1. Preview one source, inspect the sanitized destinations, uncheck irrelevant links and save the selection to the research inbox. The preview is kept in server memory for up to 15 minutes. Restarting the server or starting many previews can invalidate it. Preview again if needed.
 2. Open **Research inbox**, inspect the original post and find the official job. Choose **Add to All jobs** and confirm the specific employer URL, company, title and work location. Use a Greenhouse, Lever, Ashby, Workday or Amazon Jobs URL with a posting ID. If no supported destination is available, keep the lead for review.
-3. Use **View job** to inspect the captured snapshot. Save interesting roles. A reviewed snapshot is evidence of a listing at one point in time. The same vacancy may still appear from a subsequent board scan. Resolve conflicting identities before submitting anything.
-4. The Bengaluru preset prioritizes software, backend, applied AI and agentic roles locally or explicitly open to remote work in India. Use **All jobs** to examine worldwide remote, uncertain country, QA and other listings. Existing custom searches remain in effect. An imported-only posting may still need manual preparation until a workbench job exists.
+3. Use **View job** to inspect the captured snapshot. Save interesting roles. A reviewed snapshot is evidence of a listing at one point in time. The catalog groups verified copies and flags conflicting identities for review.
+4. The Bengaluru preset prioritizes software, backend, applied AI and agentic roles locally or explicitly open to remote work in India. Use **All jobs** to examine worldwide remote, uncertain country, QA and other listings. Existing custom searches remain in effect. Choose **Prepare résumé** from any captured posting, including an imported one.
 5. Submit on the employer site only after reviewing your résumé. Log the actual submission separately in Applications. An import, bookmark or résumé draft never counts as a submission.
 
 ## Owner notifications
 
 Open **Alerts & sync** and select **Preview today's alerts**. WhatsApp uses a rolling count window, email uses unsent results and Telegram uses eligible and review candidates before message length limits. The three totals can differ. Setup and receipts are shown separately. This workspace has no send or sync action.
 
-Use [personal email](email-digest.md), [Telegram and intake](inbox.md), and [WhatsApp and Notion](connections.md) for separate opt-in setup. Only send to an account you control. No integration or recurring task is enabled by the launcher. The separate scheduled ChatGPT shortlist does not have direct access to this computer's database.
+Use [personal email](email-digest.md), [Telegram and intake](inbox.md), and [WhatsApp and Notion](connections.md) for separate opt-in setup. Only send to an account you control. New installations start with all collection schedules paused. Existing enabled schedules resume when the app runs. The separate scheduled ChatGPT shortlist does not have direct access to this computer's database.
 
 ## Data flow
 

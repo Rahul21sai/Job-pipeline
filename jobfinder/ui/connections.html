@@ -44,8 +44,8 @@
       <form id="intake-form" autocomplete="off">
         <div class="line"><h2 id="intake-title">Paste links</h2><span class="state" id="intake-state">Local import</span></div>
         <p id="help">Use a public post or job URL. Review each link before saving.</p>
-        <div id="setup" hidden><h3>Set up on this computer</h3><p id="setup-note"></p><div id="keys"></div>
-          <p>Keep credentials in your private <code>.env</code> file. Restart RoleTrail after changes. <a href="#links">Paste a link instead</a></p>
+        <div id="setup" hidden><h3>Set up on this computer</h3><p id="setup-note"></p>
+          <p><a id="configure-source" href="/settings/connections">Open account setup</a> · <a href="#links">Paste a link</a></p>
         </div>
         <div id="inputs" hidden></div>
         <div class="form-actions"><button type="submit" class="primary" id="preview" disabled>Preview links</button><span id="local-note">No account required</span></div>
@@ -74,33 +74,37 @@
   </section>
   <section id="panel-delivery" hidden>
     <div class="line"><h2>Personal notifications</h2><button type="button" id="digest">Preview today's alerts</button></div>
-    <p>Setup reflects local settings. Only a provider receipt indicates acceptance. Delivery runs separately from imports.</p>
+    <p><a href="/settings/connections">Manage accounts</a> · <a href="/collection">Collection schedules</a></p>
+    <p>Preview uses your saved results. Check account access in Account setup. Delivery history records provider acknowledgements when available.</p>
     <div id="digest-body" class="summary" role="status" hidden></div>
     <details>
       <summary><span class="entry"><strong>WhatsApp</strong><span>Daily counts for your own number</span><span class="state {whatsapp_class}">{whatsapp_state}</span></span></summary>
       <p>{whatsapp_history}</p>
-      <p>For a WhatsApp Business sender, configure the approved template and your opted-in number. Set JF_WHATSAPP_TOKEN, JF_WHATSAPP_PHONE_NUMBER_ID, JF_WHATSAPP_OWNER_NUMBER and JF_WHATSAPP_ENABLED. See docs/connections.md for the exact template.</p>
+      <p>Use your WhatsApp Business sender, approved template and opted-in number. <a href="/settings/connections#whatsapp">Set up WhatsApp</a></p>
+      <p>To enable delivery, set <code>JF_WHATSAPP_ENABLED=true</code> in your private environment and run the send command described in <code>docs/connections.md</code>.</p>
       <p>Preview in your local terminal</p>
       <div><code>python -m jobfinder.connections --preview-whatsapp</code></div>
     </details>
     <details>
       <summary><span class="entry"><strong>Telegram</strong><span>Personal shortlist and review alerts</span><span class="state {telegram_class}">{telegram_state}</span></span></summary>
 
-      <p>Configure TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID for your personal alerts. Keep the bot for incoming forwards separate.</p>
+      <p>Connect a delivery bot for your private chat. Keep a dedicated bot for incoming links. <a href="/settings/connections#telegram_alerts">Set up Telegram alerts</a></p>
       <p>Preview in your local terminal</p>
       <div><code>python jf.py digest</code></div>
     </details>
     <details>
       <summary><span class="entry"><strong>Email</strong><span>New results and follow-ups</span><span class="state {email_class}">{email_state}</span></span></summary>
       <p>{email_history}</p>
-      <p>Configure JF_OWNER_EMAIL, JF_SMTP_HOST, JF_SMTP_PORT, JF_SMTP_TLS, JF_SMTP_USER and JF_SMTP_PASSWORD. Use docs/email-digest.md to check transport settings.</p>
+      <p>Configure your provider and personal mailbox. <a href="/settings/connections#email">Set up email alerts</a></p>
+      <p>For a custom SMTP host, see <code>docs/email-digest.md</code>.</p>
       <p>Preview in your local terminal</p>
       <div><code>python -m jobfinder.mail_digest --dry-run</code></div>
     </details>
     <details>
       <summary><span class="entry"><strong>Notion</strong><span>Private application tracker mirror</span><span class="state {notion_class}">{notion_state}</span></span></summary>
       <p>{notion_history}</p>
-      <p>Set JF_NOTION_TOKEN and JF_NOTION_DATA_SOURCE_ID. Verify the schema and reconcile existing entries before enabling JF_NOTION_ENABLED. See docs/connections.md for details.</p>
+      <p>Connect your integration and check the tracker schema. <a href="/settings/connections#notion">Set up Notion</a></p>
+      <p>Before running a sync, review existing entries and set <code>JF_NOTION_ENABLED=true</code> in your private environment. See <code>docs/connections.md</code> for the sync command.</p>
       <p>Preview in your local terminal</p>
       <div><code>python -m jobfinder.connections --preview-notion</code></div>
     </details>

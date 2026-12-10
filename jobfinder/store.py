@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     fingerprint   TEXT UNIQUE NOT NULL,
     identity_url  TEXT,
+    req_id        TEXT,
     source        TEXT NOT NULL,
     company       TEXT NOT NULL,
     title         TEXT NOT NULL,
@@ -66,6 +67,17 @@ CREATE TABLE IF NOT EXISTS market_catalog (
     annual_base_currency TEXT,
     first_seen TEXT NOT NULL,
     last_seen TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vacancy_source_history (
+    fingerprint TEXT NOT NULL,
+    company TEXT NOT NULL,
+    source TEXT NOT NULL,
+    url TEXT NOT NULL,
+    posting_id TEXT NOT NULL,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    PRIMARY KEY(fingerprint, company, source, url)
 );
 
 CREATE TABLE IF NOT EXISTS catalog_bookmarks (
@@ -128,6 +140,7 @@ ELIGIBILITY_BUCKETS = ("eligible", "needs_eyeball", "rejected")
 NEW_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
     "jobs": (
         ("identity_url", "TEXT"),
+        ("req_id", "TEXT"),
         ("description_is_summary", "INTEGER NOT NULL DEFAULT 0"),
         ("source_expires_at", "INTEGER"),
         ("first_published", "TEXT"),
@@ -191,6 +204,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
         existing = _table_columns(conn, table)
         if not existing:            # table absent; SCHEMA above just made it
             continue
+        if any(name not in existing for name, _ in columns) and not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = _table_columns(conn, table)
         for name, declaration in columns:
             if name not in existing:
                 conn.execute(
@@ -232,9 +248,31 @@ def session(db_path: str | Path | None = None):
         conn.close()
 
 
+def _remember_posting_sources(conn, postings, stamp):
+    from .vacancy_identity import public_alias_url
+
+    def observations():
+        for posting in postings:
+            fingerprint = posting.fingerprint
+            if not fingerprint.startswith("board:"):
+                continue
+            if url := public_alias_url(posting.url):
+                yield (fingerprint, posting.company, posting.source, url,
+                       str(getattr(posting, "req_id", "") or getattr(posting, "board_posting_id", "") or ""), stamp, stamp)
+
+    conn.executemany("""
+        INSERT INTO vacancy_source_history VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(fingerprint, company, source, url) DO UPDATE SET
+            last_seen=MAX(last_seen, excluded.last_seen),
+            posting_id=COALESCE(NULLIF(excluded.posting_id, ''), posting_id)
+    """, observations())
+
+
 def save_market_catalog(conn, postings, *, personal_fingerprints) -> None:
     """Retain board results for browsing using only information from the scan."""
     stamp = now()
+    postings = list(postings)
+    _remember_posting_sources(conn, postings, stamp)
     conn.executemany(
         """INSERT INTO market_catalog (
             fingerprint, source, company, title, location, url, description,
@@ -271,6 +309,7 @@ def upsert_job(conn: sqlite3.Connection, job) -> tuple[int, bool]:
 def _upsert_job(conn, job):
     stamp = now()
     fp = job.fingerprint
+    _remember_posting_sources(conn, (job,), stamp)
     alias = posting_url_alias(job.url)
     existing = conn.execute("SELECT * FROM jobs WHERE fingerprint=?", (fp,)).fetchone()
     # A title-only row from an old database might already carry a provable
@@ -306,6 +345,7 @@ def _upsert_job(conn, job):
     expires = getattr(job, "source_expires_at", None)
     description = job.description
     summary = bool(getattr(job, "description_is_summary", False))
+    req = (getattr(job, "req_id", "") or None) if from_employer(job.source) else None
     if existing:
         # The active URL, source and source-derived dates/compensation travel
         # together. Fingerprints may join a career board and an aggregator.
@@ -324,6 +364,8 @@ def _upsert_job(conn, job):
         elif source == existing["source"] and url == existing["url"]:
             published = published or existing["first_published"]
             expires = expires if expires is not None else existing["source_expires_at"]
+        if not req and source == existing["source"]:
+            req = existing["req_id"]
         location = job.location
         same_version = (source, url, stamp_source) == (
             existing["source"], existing["url"], existing["posted_at"])
@@ -338,13 +380,13 @@ def _upsert_job(conn, job):
             """UPDATE jobs SET last_seen = ?, url = ?, identity_url = ?, source = ?, posted_at = ?,
                first_published = ?, annual_base_min = ?, annual_base_currency = ?, workplace_type = ?,
                source_expires_at = ?, company = ?, title = ?, location = ?,
-               description = ?, description_is_summary = ?,
+               description = ?, description_is_summary = ?, req_id = ?,
                fit_score = COALESCE(?, fit_score),
                fit_reasons = COALESCE(?, fit_reasons)
                WHERE id = ?""",
             (stamp, url, posting_url_alias(url) or None, source, stamp_source, published, base_min,
              currency, workplace, expires, job.company, job.title, location,
-             description, summary, job.fit_score,
+             description, summary, req, job.fit_score,
              json.dumps(job.fit_reasons) if job.fit_reasons else None,
              existing["id"]),
         )
@@ -355,12 +397,12 @@ def _upsert_job(conn, job):
                              description, description_is_summary, posted_at, source_expires_at,
                              fit_score, fit_reasons,
                              first_seen, last_seen, first_published,
-                             annual_base_min, annual_base_currency, workplace_type)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                             annual_base_min, annual_base_currency, workplace_type, req_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (fp, alias or None, job.source, job.company, job.title, job.location,
          job.url, description, summary, job.posted_at, expires, job.fit_score,
          json.dumps(job.fit_reasons) if job.fit_reasons else None,
-         stamp, stamp, published, base_min, currency, workplace),
+         stamp, stamp, published, base_min, currency, workplace, req),
     )
     return cursor.lastrowid, None
 

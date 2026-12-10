@@ -11,7 +11,7 @@ from uuid import UUID
 
 import requests
 
-from . import config, store
+from . import config, connector_vault, store
 from .discover.base import canonical_job_url
 
 NOTION_VERSION = "2026-12-01"
@@ -76,6 +76,7 @@ class NotionSettings:
     source: str = field(repr=False)
 
     @classmethod
+    @connector_vault.snapshot("notion")
     def load(cls):
         try:
             source = _uuid(_env("JF_NOTION_DATA_SOURCE_ID"))
@@ -94,6 +95,7 @@ class WhatsAppSettings:
     graph_version: str
 
     @classmethod
+    @connector_vault.snapshot("whatsapp")
     def load(cls):
         return cls(
             _token("JF_WHATSAPP_TOKEN"),
@@ -272,7 +274,7 @@ class NotionClient:
         if missing:
             raise IntegrationError("Add the missing Notion Stage options: " + ", ".join(missing) + ".")
 
-    def pages(self, prefix):
+    def pages(self, prefix, *, include_other_ledgers=False):
         path = f"/data_sources/{self.source}/query"
         params = [("filter_properties", field) for field in NOTION_FIELDS]
         data = {
@@ -284,6 +286,10 @@ class NotionClient:
             "result_type": "page",
             "archive_status": "all",
         }
+        # An alternate link may already belong to an earlier ledger in the same
+        # private data source. Inspect only the mirror properties in that case.
+        if include_other_ledgers:
+            del data["filter"]
         pages, candidates, cursors = {}, {}, set()
         while True:
             response = self._call("POST", path, data=data, params=params)
@@ -294,7 +300,7 @@ class NotionClient:
             for item in response["results"]:
                 page = self._page(item)
                 key = page.values["RoleTrail ID"]
-                if not key:
+                if not key or (include_other_ledgers and not key.startswith(prefix)):
                     if canonical := posting_match(page.values["Posting"]):
                         candidates.setdefault(canonical, {})[page.id] = page
                     continue

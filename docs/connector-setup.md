@@ -1,0 +1,24 @@
+# Connect accounts on this computer
+
+Start RoleTrail and open **Connections → Account settings**. For the default install the direct link is [Account settings](http://127.0.0.1:8765/settings/connections). Open the dashboard from the same computer as the app. The free pilot works offline with fictional data while all eight accounts are disconnected.
+
+Choose one account, enter its settings and save. Saving uses local storage. **Run read-only check** makes the provider request described in the form. Each check has its own result and timestamp. A successful identity probe says which account resource RoleTrail could read at that time. Quotas, grants and service availability can change afterward. Configure collection separately from the [collection schedule](collection.md).
+
+| Account | What to prepare | What the check proves |
+| --- | --- | --- |
+| X | An app bearer token entitled to recent post search | One recent search for “hiring” succeeds. This consumes provider read quota. [X recent search](https://docs.x.com/x-api/posts/search-recent-posts) |
+| Instagram | An authorized Meta token and the numerical professional Instagram account ID | Meta returns the selected account ID. An actual hashtag scan additionally requires hashtag-search access. |
+| Telegram intake | A dedicated bot token and your numeric Telegram user ID | Telegram identifies the selected bot via getMe. Intake admits eligible links only from your private conversation. [Telegram Bot API](https://core.telegram.org/bots/api#getme) |
+| Telegram alerts | A second bot token and your positive private chat ID. Start that bot first. | Telegram identifies the bot and the selected private chat. |
+| WhatsApp owner digest | A Meta token, business phone ID, owner number with country code, approved template and language | Meta returns the selected business phone resource. Template approval, recipient eligibility and actual delivery require a separate delivery workflow. |
+| Gmail | A Google Cloud Desktop OAuth client, its secret, the Gmail API enabled, and an eligible consent test user if your app is in Testing | Google's profile endpoint returns an account history ID using the read-only Gmail grant. The probe downloads no messages. [Google desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app) · [Gmail getProfile](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile) |
+| Email owner digest | Gmail or Microsoft 365 SMTP server, login email, supported SMTP password/app password and the owner mailbox | TLS login and SMTP NOOP succeed. Provider policies determine whether password-based SMTP can be used. Custom SMTP hosts remain configurable in the terminal. |
+| Notion | A token with access to the tracker and its data source UUID | The tracker exposes the expected property types and stage options. See the [tracker schema and sync contract](connections.md). |
+
+For Gmail, start with the app opened at the numeric loopback address above. Choose **Continue with Google**, check the account and read-only permission, then return to RoleTrail. The temporary state and PKCE challenge are tied to the original loopback origin. Restarting the app, beginning a new flow or forgetting Gmail cancels the previous pending grant. A denied or expired consent flow can be retried from the same screen. Once connected, select a custom Gmail label in Sources or in a collection schedule.
+
+Account settings saved here take precedence over that connector's terminal settings. Workers started from the same checkout and OS user read the same credentials. **Forget** removes the saved credential set and its local verification result. Any previously supplied environment settings then apply again. To revoke provider-side permission, remove the grant or rotate the token at the provider. Changing credentials starts fresh account-bound collection progress.
+
+The app stores credential records separately from the job database and the checkout. Windows uses a checkout-specific directory under the current user's LocalAppData and protects saved secret payloads with current-user DPAPI. Linux and macOS use a checkout-specific directory below `~/.local/share/RoleTrail/` with mode 0700 and a credential file with mode 0600. On POSIX the credentials are plaintext within that owner-only file. Configure scheduled tasks under the same OS identity. Moving the checkout creates a new settings location.
+
+The browser never receives saved field values. Saving or checking reads no contact list and sends no message. WhatsApp delivery and Notion sync retain their independent opt-in settings. An existing scheduled command with a delivery flag can use newly configured credentials on its next run. See [delivery controls](connections.md) before enabling such a task. LinkedIn and WhatsApp chat intake use explicit pasted links. Calendar consent and exports use the existing [inbox workflow](inbox.md).

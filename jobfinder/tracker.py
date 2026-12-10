@@ -13,6 +13,7 @@ from textwrap import wrap
 from urllib.parse import urlsplit
 
 from . import config, store
+from .discover.base import posting_url_alias
 from .eligibility import is_qa_title
 
 CHANNELS = (
@@ -176,18 +177,37 @@ def log(conn, app, event, detail):
     )
 
 
+def _shared_posting(conn, company, posting):
+    """A board may publish two distinct requisitions behind one posting URL."""
+    alias = posting_url_alias(posting)
+    strong = conn.execute("""
+        SELECT fingerprint FROM jobs
+        WHERE lower(company)=lower(?) AND (url=? OR (identity_url=? AND identity_url!=''))
+          AND fingerprint LIKE 'board:%'
+        UNION
+        SELECT fingerprint FROM market_catalog
+        WHERE lower(company)=lower(?) AND url=? AND fingerprint LIKE 'board:%'
+        LIMIT 2
+    """, (company, posting, alias, company, posting)).fetchall()
+    return len(strong) > 1
+
+
 def add_external(conn, company, role, posting):
     company, role, posting = clean(company, "company"), clean(role, "role"), url(posting)
     if not company or not role:
         raise ValueError("Enter the company and role.")
+    if _shared_posting(conn, company, posting):
+        raise ValueError("This link belongs to multiple requisitions. Save the specific posting from the catalog.")
     existing = conn.execute(
         "SELECT id FROM ("
         + QUERY
-        + ") WHERE job_url=? AND lower(company)=lower(?) ORDER BY id DESC LIMIT 1",
+        + ") WHERE job_url=? AND lower(company)=lower(?) LIMIT 2",
         (posting, company),
-    ).fetchone()
+    ).fetchall()
+    if len(existing) > 1:
+        raise ValueError("Several application records share this link. Open the intended record in the tracker.")
     if existing:
-        return existing["id"]
+        return existing[0]["id"]
     app = store.record_application(conn, company=company, role=role)
     conn.execute("INSERT INTO tracker_details(app, posting) VALUES(?,?)", (app, posting))
     log(conn, app, "Added manually", posting)
@@ -203,16 +223,17 @@ def add_discovered(conn, job_id):
     ).fetchone()
     if record:
         return record["id"]
-    if job["url"]:
+    if job["url"] and not _shared_posting(conn, job["company"], job["url"]):
         manual = conn.execute(
             "SELECT app FROM tracker_details d JOIN applications a ON a.id=d.app "
             "WHERE d.posting=? AND a.job_id IS NULL AND lower(a.company)=lower(?) "
-            "ORDER BY a.id DESC LIMIT 1",
+            "LIMIT 2",
             (job["url"], job["company"]),
-        ).fetchone()
-        if manual:
-            conn.execute("UPDATE applications SET job_id=? WHERE id=?", (job_id, manual["app"]))
-            return manual["app"]
+        ).fetchall()
+        if len(manual) == 1:
+            app = manual[0]["app"]
+            conn.execute("UPDATE applications SET job_id=? WHERE id=?", (job_id, app))
+            return app
     app = store.record_application(conn, job_id=job_id, company=job["company"], role=job["title"])
     log(conn, app, "Saved posting", f"Job {job_id}")
     return app

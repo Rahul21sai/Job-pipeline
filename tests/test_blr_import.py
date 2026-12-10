@@ -137,7 +137,7 @@ def test_saved_results_read_article_facts_around_title_only_links(client):
     assert design["description"] == "Design new products."
 
 
-def test_saved_detail_and_authoritative_duplicate(client):
+def test_saved_detail_with_same_display_as_employer_is_retained(client):
     with store.session() as conn:
         store.upsert_job(conn, JobPosting(
             "greenhouse:example", "Example Works", "Backend Engineer",
@@ -146,10 +146,13 @@ def test_saved_detail_and_authoritative_duplicate(client):
     html = "<main>" + "".join(f"<p>{line}</p>" for line in text.splitlines()) + "</main>"
     token = preview_token(client.post("/jobs/import/preview", data={"url": JOB_URL},
                                      files={"html": ("detail.html", html, "text/html")}))
-    assert "Imported 0 listing" in client.post("/jobs/import/commit", data={"token": token}).text
+    assert "Imported 1 listing" in client.post("/jobs/import/commit", data={"token": token}).text
     with store.session() as conn:
         assert len(store.list_jobs(conn)) == 1
-        assert not conn.execute("SELECT * FROM market_catalog").fetchall()
+        assert conn.execute("SELECT count(*) FROM market_catalog").fetchone()[0] == 1
+    jobs = client.get("/api/catalog/jobs?view=all").json()["jobs"]
+    assert len(jobs) == 2
+    assert next(j for j in jobs if j["source"] == "jobsinblr")["identity_review"]
 
 
 @pytest.mark.parametrize("url", [

@@ -11,6 +11,7 @@ import asyncio
 import json
 import re
 import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from ipaddress import ip_address
 from pathlib import Path
@@ -19,12 +20,17 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from . import (compiler, config, eligibility, llm, market, notify, referrals,
+from . import (collection, compiler, config, eligibility, llm, market, notify, referrals,
                store, tailor, workbench)
 from .advisor import router as advisor_router
 from .advisor_review import ZONE, freshness, inactive
 from .blr_import import router as blr_import_router
 from .catalog import router as catalog_router
+from .collection_web import router as collection_router
+from .connector_setup import callback as gmail_callback, gmail_return, router as connector_setup_router
+from .resume_workspace import router as resume_router
+from .schedule_ui import router as schedule_screen_router
+from .setup_web import router as setup_screen_router
 from .discover import details
 from .intake_web import router as intake_web_router
 from .leads import router as leads_router
@@ -35,7 +41,21 @@ from .source_status import router as source_status_router
 from .workspace_ui import workspace
 from .tracker_web import router as tracker_router
 
-app = FastAPI(title="RoleTrail")
+@asynccontextmanager
+async def lifespan(_app):
+    worker = collection.start_worker()
+    try:
+        yield
+    finally:
+        await asyncio.to_thread(collection.stop_worker, worker)
+
+
+app = FastAPI(title="RoleTrail", lifespan=lifespan)
+app.include_router(collection_router)
+app.include_router(schedule_screen_router)
+app.include_router(connector_setup_router)
+app.include_router(setup_screen_router)
+app.include_router(resume_router)
 app.include_router(advisor_router)
 app.include_router(blr_import_router)
 app.include_router(catalog_router)
@@ -89,17 +109,26 @@ async def private_workspace(request: Request, call_next):
     expected = _request_origin(request)
     origins = request.headers.getlist("origin")
     fetch_sites = request.headers.getlist("sec-fetch-site")
+    google_return = expected is not None and gmail_return(request)
+    top_level_return = (
+        google_return and fetch_sites == ["cross-site"]
+        and request.headers.getlist("sec-fetch-mode") == ["navigate"]
+        and request.headers.getlist("sec-fetch-dest") == ["document"]
+    )
     if expected is None:
         response = JSONResponse({"detail": "Unrecognized RoleTrail host."}, 400)
     elif ((origins and origins != [expected])
-          or (fetch_sites and fetch_sites not in (["none"], ["same-origin"]))):
+          or (fetch_sites and fetch_sites not in (["none"], ["same-origin"])
+              and not top_level_return)):
         response = JSONResponse({"detail": "Open RoleTrail directly to access this workspace."}, 403)
+    elif google_return:
+        response = gmail_callback(request)
     else:
         response = await call_next(request)
 
     response.headers["Cache-Control"] = "no-store"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
-    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers.setdefault("Referrer-Policy", "same-origin")
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"  # Workbench embeds its own PDF preview.
     return response

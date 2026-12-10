@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import zipfile
 import zlib
 
-from . import config, leads, store
+from . import config, leads, store, vacancy_identity
 
 WATCHLIST = "Company_Watchlist.csv"
 BASE_COMPANIES = "companies.csv"
@@ -156,6 +156,10 @@ def opening_line(r):
     )
     loc = text(r.get("location"), 1200)
     evidence = {k: text(r.get(k), 3000) for k in REPORT_FIELDS if r.get(k)}
+    original_posting = vacancy_identity.public_alias_url(r["official_url"])
+    if original_posting and original_posting == url:
+        evidence["official_identity_intact"] = True
+    evidence.update(vacancy_identity.imported_link_evidence(r["official_url"], r.get("application_url"), pid))
     if fragment:
         evidence["job_fragment"] = fragment
     parts = (company, title, pid, fragment, loc if not pid else "")
@@ -234,7 +238,10 @@ def opening_rows(conn, parsed):
                 first = min(existing["first_observed"], seen)
                 last = max(existing["last_observed"], seen)
                 # Repeating an older pack must not revert fresher evidence.
-                detail = encoded if seen > existing["last_observed"] else existing["evidence"]
+                previous = json.loads(existing["evidence"])
+                newest = evidence if seen > existing["last_observed"] else previous
+                detail = json.dumps(vacancy_identity.preserve_link_evidence(previous, evidence, newest),
+                                    ensure_ascii=False, sort_keys=True)
                 location = loc if seen > existing["last_observed"] else existing["location"]
                 if (first, last, detail, location) != tuple(existing):
                     conn.execute(

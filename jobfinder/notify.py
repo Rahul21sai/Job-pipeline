@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 
-from . import eligibility, market
+from . import config, connector_vault, eligibility, market
 from .profile import search_preferences_path, search_settings
 
 API_ROOT = "https://api.telegram.org"
@@ -273,6 +273,8 @@ def format_digest(eligible: list, needs_eyeball: list, *, when: str,
 def _setting(cfg, name: str) -> str:
     """Telegram keys are absent from config.py until they are wired in, so a
     missing attribute must read as unconfigured rather than raising."""
+    if cfg is config and (managed := connector_vault.setting(name)) is not None:
+        return managed
     return str(getattr(cfg, name, "") or "").strip()
 
 
@@ -307,11 +309,13 @@ def send(text: str, cfg) -> bool:
     retries; nothing is lost.
     """
     try:
-        if not configured(cfg):
+        with connector_vault.snapshot("telegram_alerts"):
+            token = _setting(cfg, "TELEGRAM_BOT_TOKEN")
+            chat = _setting(cfg, "TELEGRAM_CHAT_ID")
+        if not token or not chat:
             return False
-        token = _setting(cfg, "TELEGRAM_BOT_TOKEN")
         payload = {
-            "chat_id": _setting(cfg, "TELEGRAM_CHAT_ID"),
+            "chat_id": chat,
             "text": (text or "")[:TELEGRAM_LIMIT],
             "disable_web_page_preview": True,
         }

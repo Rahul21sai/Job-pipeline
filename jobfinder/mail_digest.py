@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import config, eligibility, market, store
+from . import config, connector_vault, eligibility, market, store
 from .profile import search_preferences_path, search_settings
 
 
@@ -43,6 +43,7 @@ class Settings:
     password: str = field(repr=False)
 
     @classmethod
+    @connector_vault.snapshot("email")
     def load(cls):
         owner = config.env("JF_OWNER_EMAIL").strip()
         try:

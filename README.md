@@ -10,6 +10,8 @@ On Windows, extract the project and double-click **Start RoleTrail.cmd**. It run
 
 Open **Sources** to preview links from WhatsApp, LinkedIn, Telegram, Gmail, Instagram, X or a saved email. Approve selected links for the research inbox. Confirm the employer posting before adding a snapshot to All jobs. **Alerts & sync** shows account setup, local delivery history and a preview of personal digests. [Source capabilities and permissions](docs/source-workspace.md)
 
+Open **Account setup** to configure and check a provider. Use **Schedules** to opt into recurring checks, then choose **Prepare résumé** from a captured job. The résumé studio runs locally, shows which terms your master supports and exports the reviewed version. [Architecture, first-run walkthrough and verification](docs/collection-architecture.md)
+
 ## Browse jobs
 
 [See the product map and backend architecture](docs/job-catalog.md). After starting the app, open [For you](http://127.0.0.1:8765/jobs) for software, backend, AI and agentic engineering matches, or [All jobs](http://127.0.0.1:8765/jobs?view=all) for the complete locally collected inventory across disciplines. Search, filter, inspect source links and save a role without changing application status. A previous search profile stays in effect until you update it.

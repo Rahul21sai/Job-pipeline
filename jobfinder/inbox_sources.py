@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from . import mail_import
+from . import config, connector_vault, mail_import
 from .inbox_calendar import InboxProblem
 
 GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me"
@@ -58,7 +58,11 @@ def _token(raw):
     return isinstance(raw, str) and re.fullmatch(r"[A-Za-z0-9._~+/=%-]{8,4096}", raw)
 
 
-def google_access_token(http, variable, scope):
+def google_credentials(variable):
+    if variable == "JOBFINDER_GMAIL_OAUTH_FILE":
+        managed = connector_vault.account("gmail")
+        if managed is not None:
+            return managed
     path = os.getenv(variable)
     if not path:
         raise InboxProblem(f"Set {variable} to a private OAuth credential JSON file.")
@@ -80,6 +84,11 @@ def google_access_token(http, variable, scope):
         raise
     except (OSError, ValueError, RecursionError):
         raise InboxProblem(f"Could not read valid private credential JSON from {variable}.") from None
+    return credentials
+
+
+def google_access_token(http, variable, scope):
+    credentials = google_credentials(variable)
     keys = ("client_id", "client_secret", "refresh_token")
     if not isinstance(credentials, dict) or not all(_token(credentials.get(key)) for key in keys):
         raise InboxProblem(f"{variable} needs a client ID, client secret and refresh token.")
@@ -213,7 +222,7 @@ def text_links(value):
 
 
 def x_signals(http, query, limit):
-    token = os.getenv("JOBFINDER_X_BEARER_TOKEN")
+    token = config.env("JOBFINDER_X_BEARER_TOKEN")
     if not _token(token):
         raise InboxProblem("Set JOBFINDER_X_BEARER_TOKEN to an authorized X API bearer token.")
     if not query.strip() or len(query) > 512 or any(ord(ch) < 32 or ord(ch) == 127 for ch in query):
@@ -236,9 +245,10 @@ def x_signals(http, query, limit):
     return collect(candidates)
 
 
+@connector_vault.snapshot("instagram")
 def instagram_signals(http, hashtag, limit):
-    token = os.getenv("JOBFINDER_INSTAGRAM_ACCESS_TOKEN")
-    user = os.getenv("JOBFINDER_INSTAGRAM_USER_ID", "")
+    token = config.env("JOBFINDER_INSTAGRAM_ACCESS_TOKEN")
+    user = config.env("JOBFINDER_INSTAGRAM_USER_ID", "")
     if not _token(token) or not re.fullmatch(r"[1-9][0-9]{0,29}", user):
         raise InboxProblem("Set JOBFINDER_INSTAGRAM_ACCESS_TOKEN and JOBFINDER_INSTAGRAM_USER_ID.")
     hashtag = hashtag.removeprefix("#")
@@ -263,9 +273,10 @@ def instagram_signals(http, hashtag, limit):
     return tuple(signal for signal in signals if signal.platform == "Instagram")
 
 
+@connector_vault.snapshot("telegram")
 def telegram_signals(http, limit):
-    token = os.getenv("JOBFINDER_TELEGRAM_INTAKE_TOKEN", "")
-    owner = os.getenv("JOBFINDER_TELEGRAM_OWNER_ID", "")
+    token = config.env("JOBFINDER_TELEGRAM_INTAKE_TOKEN", "")
+    owner = config.env("JOBFINDER_TELEGRAM_OWNER_ID", "")
     if not re.fullmatch(r"[0-9]{1,20}:[A-Za-z0-9_-]{10,100}", token):
         raise InboxProblem("Set JOBFINDER_TELEGRAM_INTAKE_TOKEN to a dedicated bot token.")
     if not re.fullmatch(r"[1-9][0-9]{0,19}", owner):

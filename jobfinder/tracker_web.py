@@ -6,7 +6,7 @@ from html import escape
 from urllib.parse import urlencode, quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
-from . import workspace_ui
+from . import catalog, workspace_ui
 from . import store, tracker as t
 
 router = APIRouter()
@@ -248,7 +248,7 @@ def detail(conn, r):
 
 
 @router.get("/tracker", response_class=HTMLResponse)
-def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = ""):
+def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "", catalog_key: str = ""):
     with t.session() as conn:
         d = t.dashboard(conn)
         rows = d["rows"]
@@ -277,6 +277,16 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
         focused = (
             '<div class="panel">' + detail(conn, t.row(conn, id)) + "</div>" if selected else ""
         )
+        if catalog_key:
+            vacancy = catalog._lookup(conn, catalog_key)
+            focused += (
+                '<section class="panel"><span class="tag">Selected opening</span>'
+                f"<h2>{esc(vacancy['title'])} · {esc(vacancy['company'])}</h2>"
+                + form("/api/tracker/from-catalog",
+                       f'<input type="hidden" name="catalog_key" value="{esc(catalog_key)}">',
+                       "Open or create tracking record")
+                + "<p>Record the submission date and résumé after applying.</p></section>"
+            )
         if job_id:
             job = store.get_job(conn, job_id)
             if job is None:
@@ -397,6 +407,27 @@ def write(app, fn):
 @router.post("/api/tracker/from-job", dependencies=[Depends(require_tracker_form)])
 def from_job(job_id: int = Form(...)):
     return write(None, lambda c: t.add_discovered(c, job_id))
+
+
+@router.post("/api/tracker/from-catalog", dependencies=[Depends(require_tracker_form)])
+def from_catalog(catalog_key: str = Form(...)):
+    def track(conn):
+        vacancy = catalog._lookup(conn, catalog_key)
+        aliases, conflict = catalog.vacancy_aliases(conn, vacancy["company"], vacancy["url"])
+        if aliases and not conflict:
+            placeholders = ",".join("?" for _ in aliases)
+            matched = conn.execute(
+                "SELECT id FROM (" + t.QUERY + ") WHERE lower(company)=lower(?) "
+                + f"AND job_url IN ({placeholders}) LIMIT 2", (vacancy["company"], *aliases),
+            ).fetchall()
+            if len(matched) > 1:
+                raise ValueError("Multiple tracking records exist for this vacancy. Review them in Applications.")
+            if matched:
+                return matched[0]["id"]
+        if vacancy.get("job_id"):
+            return t.add_discovered(conn, vacancy["job_id"])
+        return t.add_external(conn, vacancy["company"], vacancy["title"], vacancy["url"])
+    return write(None, track)
 
 
 @router.post("/api/tracker/add", dependencies=[Depends(require_tracker_form)])

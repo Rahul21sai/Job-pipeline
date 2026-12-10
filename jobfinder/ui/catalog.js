@@ -449,6 +449,7 @@ function factsHTML(facts) {
 function detailHTML(job) {
   const original = externalURL(job.url);
   const hostname = original ? new URL(original).hostname : '';
+  const resumeUrl = "/resume?job=" + encodeURIComponent(job.id);
   const workbench = /^\/workbench\?job_id=\d+#tailor$/.test(job.workbench_url || '') ? job.workbench_url : '';
   const sourceDate = dateLabel(job.source_date);
   const firstSeen = dateLabel(job.first_seen);
@@ -476,7 +477,7 @@ function detailHTML(job) {
       ${badges(job, true)}
       <div class="detail-actions">
         ${original ? `<a class="button dark posting-link" href="${safe(original)}" target="_blank" rel="noopener noreferrer"><span>Open posting site <small>${safe(hostname)}</small></span>${icon('external')}</a>` : ''}
-        ${workbench && !inactive.has(job.status) ? `<a class="button" href="${safe(workbench)}">Prepare résumé ${icon('arrow')}</a>` : ''}
+        <a class="button" href="${safe(resumeUrl)}">Prepare résumé ${icon('arrow')}</a>
         ${bookmarkButton(job, true)}
       </div>
     </header>
@@ -495,7 +496,14 @@ function detailHTML(job) {
           ${job.experience_evidence ? `<p>${safe(job.experience_evidence)}</p>` : ''}
           ${job.eligibility_review ? `<p>${safe(job.eligibility_review)}</p>` : ''}
         </section>
-        <section><h2>Source and history</h2>${factsHTML(history)}</section>
+        <section><h2>Source and history</h2>${factsHTML(history)}
+          ${job.identity_review ? `<p><strong>Identity needs review</strong> · ${safe(job.identity_review)}</p>` : ''}
+          ${job.provenance?.length > 1 ? `<h3>Seen across sources</h3><ul>${job.provenance.map(p => {
+            const url = externalURL(p.url);
+            return `<li>${url ? `<a href="${safe(url)}" target="_blank" rel="noopener noreferrer">${safe(p.source)}</a>` : safe(p.source)} · ${safe(dateLabel(p.last_seen) || 'Date unavailable')}</li>`;
+          }).join('')}</ul>` : ''}
+        </section>
+        ${workbench && !inactive.has(job.status) ? `<section><a href="${safe(workbench)}">Open model-assisted workbench</a></section>` : ''}
       </aside>
     </div>`;
 }

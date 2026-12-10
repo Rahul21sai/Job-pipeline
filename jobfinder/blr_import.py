@@ -17,7 +17,7 @@ from starlette.datastructures import UploadFile
 
 from .workspace_ui import workspace
 from . import store
-from .discover.base import _normalise_key, from_employer
+from .discover.base import _normalise_key
 
 router = APIRouter()
 _FORM = Path(__file__).with_name("ui") / "blr_import.html"
@@ -257,26 +257,12 @@ def _preview_token(listings):
     return token
 
 
-def _matching_employers(conn):
-    def key(row):
-        return tuple(_normalise_key(row[field]) for field in ("company", "title", "location"))
-
-    return {key(row) for row in conn.execute(
-        "SELECT source, company, title, location FROM market_catalog "
-        "UNION SELECT source, company, title, location FROM jobs"
-    ) if from_employer(row["source"])}
-
-
 def _save(listings):
     stamp = store.now()
     saved = 0
     with store.session() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        employers = _matching_employers(conn)
         for posting in listings:
-            key = tuple(map(_normalise_key, (posting.company, posting.title, posting.location)))
-            if all(key) and key in employers:
-                continue
             cursor = conn.execute("""
                 INSERT INTO market_catalog (
                     fingerprint, source, company, title, location, url, description,

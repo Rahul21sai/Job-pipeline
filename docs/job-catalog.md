@@ -74,7 +74,11 @@ The diagrams show logical boundaries inside one FastAPI application and SQLite d
 3. Review the preview and confirm the import. A preview expires after 15 minutes. The form accepts up to 2 MiB in total and 100 distinct postings per batch.
 4. Open **All jobs**, search by company and confirm the source link. A result page may contain only its current page of cards. Relative dates are left unset. If the page is incomplete or the board changes its markup, use one detail page at a time.
 
-The importer reads the supplied text locally. It never executes saved scripts, fetches the file's assets, requests browser cookies or submits to a third party. A listing's board ID protects repeat imports. An exact company/title/location match from a direct employer takes precedence when importing a board card. This conservative rule can suppress a separate opening with the same display fields. Check the employer's requisition when identity is ambiguous.
+The importer reads the supplied text locally. It never executes saved scripts, fetches the file's assets, requests browser cookies or submits to a third party. A listing's board ID protects repeat imports. A matching company, title and location triggers a review flag. Both listings stay visible until stronger evidence identifies a single vacancy.
+
+The catalog groups independently observed employer board records when the employer, native requisition and role agree. For a YC private import, a specific Ashby application URL must match a directly observed Ashby posting, including the tenant, posting ID, employer and role. An older import can supply missing link evidence without overwriting newer observations. Conflicting IDs or destinations keep separate cards and a reason for review. On job detail, each source retains its own dates and link. Saved links continue to resolve through either catalog ID.
+
+Identity is evaluated from the local database before filtering and pagination. A failed source scan supplies no new evidence. A bookmark, a prepared résumé and a confirmed application remain independent. Native employer requisition IDs and source sightings are retained on new scans. Earlier rows can acquire them on a subsequent successful observation.
 
 ### What the review established
 

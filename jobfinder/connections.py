@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta, timezone
 from html import escape
@@ -15,7 +16,7 @@ from uuid import uuid4
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import config, mail_digest, notify, store
+from . import catalog, config, mail_digest, notify, store
 from .workspace_ui import workspace
 from .connection_providers import (
     IntegrationError, NotionClient, NotionSettings, RequestRejected, WhatsAppSettings,
@@ -155,21 +156,89 @@ def _remove_or_verify_error(key):
     )
 
 
+def _notion_identities(index, rows):
+    """Identify collisions across the whole batch before writing even its first row."""
+    applications_by_url = defaultdict(set)
+    identities = {}
+    for row in rows:
+        canonical = posting_match(row["job_url"])
+        aliases, conflict = index.lookup(row["company"], row["job_url"]) if index else ((), False)
+        urls = {posting_match(url) for url in aliases} | {canonical}
+        urls.discard("")
+        for url in urls:
+            applications_by_url[url].add(row["id"])
+        identities[row["id"]] = (canonical, urls, conflict)
+    shared = {url for url, ids in applications_by_url.items() if len(ids) > 1}
+    return identities, shared
+
+
+def _reconciliation_reason(identity, shared, key, occupied, conflicting_pages):
+    canonical, urls, conflict = identity
+    if conflict:
+        return "The available posting evidence conflicts."
+    if conflicting_pages - {canonical}:
+        return "A Notion page for this employer and role has conflicting posting evidence."
+    if urls & shared:
+        return "Multiple local application records refer to this posting."
+    for url in sorted(urls):
+        keys = occupied.get(url, set())
+        if keys and url != canonical:
+            return "A Notion page already uses a verified alternate posting link."
+        if keys - {"", key}:
+            return "Another RoleTrail ID already uses this posting."
+        if key in keys and "" in keys:
+            return "Both linked and unlinked Notion pages use this posting."
+    return None
+
+
 def _notion_sync(conn, client):
     conn.executescript(NOTION_SCHEMA)
     conn.execute("INSERT OR IGNORE INTO notion_identity VALUES (1, ?)", (uuid4().hex,))
     conn.commit()
     prefix = _prefix(_ledger(conn))
     client.check_schema()
-    pages, candidates = client.pages(prefix)
+    rows = _application_rows(conn)
+    index = None
+    if any(row["job_url"] for row in rows):
+        tables = _tables(conn)
+        if {"jobs", "market_catalog"} <= tables:
+            index = catalog.vacancy_alias_index(conn)
+        elif "private_opening_evidence" in tables:
+            raise IntegrationError("Open the tracker to upgrade its vacancy catalog before syncing.")
+    identities, shared = _notion_identities(index, rows)
+    cross_source = any(len(urls) > 1 for _, urls, _ in identities.values())
+    pages, candidates = client.pages(prefix, include_other_ledgers=cross_source)
+    occupied = defaultdict(set)
+    for key, page in pages.items():
+        occupied[posting_match(page.values["Posting"])].add(key)
+    for url, matches in candidates.items():
+        occupied[url].update(page.values["RoleTrail ID"] for page in matches.values())
+    # Weak employer/title agreement can hold a write for review, never link two records.
+    conflicting_pages = defaultdict(set)
+    if index:
+        remote = list(pages.values()) + [p for matches in candidates.values() for p in matches.values()]
+        for page in remote:
+            values = page.values
+            if index.lookup(values["Company"], values["Posting"])[1]:
+                company_role = (values["Company"].strip().casefold(), values["Role"].strip().casefold())
+                conflicting_pages[company_role].add(posting_match(values["Posting"]))
+    reconciliation = []
     counts = dict(created=0, updated=0, adopted=0, unchanged=0, protected=0)
     receipts = {
         row["item_key"]: row
         for row in conn.execute("SELECT * FROM notion_sync_items WHERE target=?", (client.source,))
     }
 
-    for row in _application_rows(conn):
+    for row in rows:
         key = f"{prefix}{row['id']}"
+        company_role = ((row["company"] or "").strip().casefold(), (row["role"] or "").strip().casefold())
+        reason = _reconciliation_reason(
+            identities[row["id"]], shared, key, occupied, conflicting_pages.get(company_role, set()),
+        )
+        if reason:
+            counts["protected"] += 1
+            reconciliation.append({"application_id": row["id"], "reason": reason})
+            continue
         desired = notion_values(row, key)
         receipt = receipts.get(key)
         if existing := pages.get(key):
@@ -206,7 +275,7 @@ def _notion_sync(conn, client):
             raise _remove_or_verify_error(key)
         if receipt and receipt["state"] == "linked":
             raise _remove_or_verify_error(key)
-        if len(review) == 1:
+        if len(matching) == 1 and len(review) == 1:
             page = client.get_page(review[0].id)
             if (
                 page.archived or page.values["RoleTrail ID"] or page.values["Stage"] != "Review"
@@ -236,6 +305,8 @@ def _notion_sync(conn, client):
                 raise
             _associate(conn, client.source, key, page_id, "linked", desired["Stage"])
             counts["created"] += 1
+    if reconciliation:
+        counts["reconciliation"] = reconciliation
     return counts
 
 
@@ -455,7 +526,10 @@ def main(argv=None):
             output = "Notion can read the configured data source and the tracker schema is ready."
         elif args.sync_notion:
             counts = sync_notion(args.db)
+            reconciliation = counts.pop("reconciliation", [])
             output = "Notion sync · " + ", ".join(f"{value} {name}" for name, value in counts.items())
+            for item in reconciliation:
+                output += f"\nApplication {item['application_id']} requires review. {item['reason']}"
         elif args.send_whatsapp:
             output = send_digest(args.db)
         elif args.release_notion_create:

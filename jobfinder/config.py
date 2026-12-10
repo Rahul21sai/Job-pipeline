@@ -7,6 +7,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from . import connector_vault
+
 # ── Paths ────────────────────────────────────────────────────────────────────
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -62,7 +64,8 @@ _load_dotenv()
 
 
 def env(key: str, default: str = "") -> str:
-    return os.environ.get(key, default) or default
+    managed = connector_vault.setting(key)
+    return managed if managed is not None else os.environ.get(key, default) or default
 
 
 # ── Owner defaults ───────────────────────────────────────────────────────────
@@ -124,8 +127,8 @@ ELIGIBILITY = {
 # opened. Telegram over SMTP: nothing to configure, free, instant push.
 # Create a bot by messaging @BotFather; get the chat id from
 # https://api.telegram.org/bot<token>/getUpdates after sending it one message.
-TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID = env("TELEGRAM_CHAT_ID", "")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
 # Call 1 sends only the JD, so it is small. Call 2 must echo the whole resume
 # back, so it needs headroom above the master's own token count.

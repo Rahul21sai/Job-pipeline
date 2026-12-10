@@ -280,6 +280,10 @@ function leadRow(x) {
   let host = '';
   try { host = new URL(x.url).hostname; } catch { source.removeAttribute('href'); }
   copy.append(source, node('small', [x.company, x.source, host, x.published, x.reviewed ? 'Reviewed' : 'To review'].filter(Boolean).join(' · ')));
+  const otherSources = x.observations.filter(item => item.source !== x.source);
+  if (otherSources.length) {
+    copy.append(node('small', 'Also seen via ' + otherSources.map(item => item.source).join(' · ')));
+  }
   if (x.openings.length) copy.append(showEvidence(x));
   for (const record of x.catalog_links) {
     copy.append(jobLink(record.catalog_id, record.company + ' · ' + record.title + ' →'));
