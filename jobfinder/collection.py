@@ -15,6 +15,7 @@ from time import time
 
 from . import (
     config,
+    database,
     connections,
     connector_vault,
     inbox_sources,
@@ -48,9 +49,7 @@ CREATE TABLE IF NOT EXISTS collection_runs(
 
 
 def _open(path, *, read=False):
-    target = Path(path).resolve()
-    uri = target.as_uri() + "?mode=ro" if read else str(target)
-    conn = sqlite3.connect(uri, uri=read, timeout=10)
+    conn = database.connect(path, read_only=read, timeout=10)
     conn.row_factory = sqlite3.Row
     return closing(conn)
 
@@ -81,7 +80,7 @@ def status(path=None):
     path = Path(path or config.DB_PATH)
     schedules = {source: _default(source) for source in SOURCES}
     runs = []
-    if path.is_file():
+    if database.exists(path):
         with _open(path, read=True) as conn:
             conn.execute("BEGIN")
             if conn.execute(
@@ -134,7 +133,7 @@ def configure(source, enabled, interval_minutes=DEFAULT_INTERVAL, value="", *, p
         raise ValueError("Check the custom label, search query or hashtag for this source.")
     now = int(time() if now is None else now)
     path = Path(path or config.DB_PATH)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    database.prepare_parent(path)
     with _open(path) as conn, conn:
         conn.executescript(SCHEMA)
         conn.execute("BEGIN IMMEDIATE")
@@ -169,6 +168,11 @@ class Batch:
 
 
 def _boards():
+    if database.hosted():
+        from .hosted_collection import run_scan
+        result = run_scan()
+        return Batch(result["scan_state"], received=result.get("unique", 0),
+                     added=result.get("new", 0))
     from jf import _sweep
     from . import workbench
     from .profile import load_profile
@@ -370,7 +374,7 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
     path = Path(path or config.DB_PATH)
     if collector is collect and not config.is_owner_database(path):
         raise ValueError("Live collection uses this checkout's owner database.")
-    if not path.is_file():
+    if not database.exists(path):
         return {}
     with _open(path, read=True) as conn:
         if not conn.execute(

@@ -45,6 +45,19 @@ def _card(agent, status, detail, href):
 
 
 def _source_card(agent, schedules, research):
+    if config.hosted():
+        if agent == "boards":
+            from .hosted_collection import BOARDS
+
+            names = ", ".join(board.company for board in BOARDS)
+            return {**_card(agent, "ready", f"Check {names} now. The deployment also schedules one daily check.", "/collection"),
+                    "description": "Check the official employer boards enabled for this hosted workspace.",
+                    "action": "Check employer boards"}
+        if research:
+            return {**_card(agent, "ready", f"{research} research {'lead awaits' if research == 1 else 'leads await'} verification. Account intake is manual in this workspace.", "/leads#signals"),
+                    "description": "Review imported links and captured research.", "action": "Review research"}
+        return {**_card(agent, "needs_input", "Import links or run a manual account preview in Sources. This deployment does not poll social accounts in the background.", "/connections"),
+                "description": "Import and review research links.", "action": "Open Sources"}
     relevant = [s for s in schedules if (s["source"] == "boards") == (agent == "boards") and s["enabled"]]
     now = datetime.now(timezone.utc)
     due = sum(1 for s in relevant if not s["running"] and s["next_run_at"]
@@ -104,7 +117,7 @@ def _job_cards(vacancy):
 def _plan(job):
     state = workflow_agent._state(job)
     research = next(q["count"] for q in state["queues"] if q["id"] == "research")
-    schedules = collection.status()["schedules"]
+    schedules = [] if config.hosted() else collection.status()["schedules"]
     cards = [_source_card(agent, schedules, research) for agent in ("boards", "social")]
     vacancy = state["vacancy"]
     cards.extend(_job_cards(vacancy))
@@ -117,8 +130,21 @@ def _plan(job):
 
 
 def _collect(agent, card):
+    if config.hosted() and agent == "boards":
+        from . import hosted_collection
+
+        result = hosted_collection.run_scan()
+        state = result["scan_state"]
+        if state == "busy":
+            return "review", "An employer scan is already running. Review its receipt in Collection.", "/collection"
+        details = ", ".join(f"{source['source']}: {source['state']}" for source in result["sources"])
+        if state == "ok":
+            return "completed", f"Employer boards checked: {details}. Review the saved openings in Jobs.", "/jobs"
+        if state == "partial":
+            return "review", f"Some employer boards could not be checked: {details}. Review source coverage before retrying.", "/collection"
+        return "failed", "The employer scan did not finish. Review its receipt before retrying.", "/collection"
     sources = ("boards",) if agent == "boards" else tuple(collection.PROVENANCE)
-    result = collection.run_due(sources=sources)
+    result = {} if config.hosted() else collection.run_due(sources=sources)
     if result:
         details = ", ".join(f"{source}: {state}" for source, state in sorted(result.items()))
         status = "completed" if all(state == "ok" for state in result.values()) else "review"
@@ -132,6 +158,8 @@ def _collect(agent, card):
         if groups:
             counts = ", ".join(f"{row[0]}: {row[1]}" for row in groups)
             return "review", "Unverified leads by source type — " + counts + ".", "/leads#signals"
+    if config.hosted():
+        return "blocked", "No research links are waiting. Import links or run a manual preview in Sources.", "/connections"
     return "blocked", "No enabled source was due or available. Check the schedule and latest run.", card["href"]
 
 

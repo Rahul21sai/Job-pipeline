@@ -12,14 +12,22 @@ from . import connector_vault
 # ── Paths ────────────────────────────────────────────────────────────────────
 ROOT = Path(__file__).resolve().parent.parent
 
+
+def hosted() -> bool:
+    """Hosting is explicit; a developer checkout always remains local by default."""
+    return os.environ.get("JF_HOSTED", "").strip().lower() in {"1", "true", "yes"}
+
+
+_WRITABLE_ROOT = Path("/tmp/roletrail") if hosted() else ROOT
+
 MASTER_DIR = ROOT / "master"
-OUTPUT_DIR = ROOT / "output"
-DATA_DIR = ROOT / "data"
-JDS_DIR = ROOT / "jds"
-BIN_DIR = ROOT / "bin"
+OUTPUT_DIR = _WRITABLE_ROOT / "output"
+DATA_DIR = ROOT / "data"  # Public registry files ship with the immutable application.
+JDS_DIR = _WRITABLE_ROOT / "jds"
+BIN_DIR = _WRITABLE_ROOT / "bin"
 TESTS_DIR = ROOT / "tests"
 
-DB_PATH = DATA_DIR / "jobfinder.db"
+DB_PATH = _WRITABLE_ROOT / "data" / "jobfinder.db"
 
 
 def is_owner_database(path: Path) -> bool:
@@ -29,6 +37,7 @@ def is_owner_database(path: Path) -> bool:
 #: Names of variables .env replaced because the OS environment already held a
 #: *different* value. Names only - never values. `jf doctor` prints these.
 ENV_OVERRIDDEN: list[str] = []
+_BOOTSTRAPPING = True
 
 
 def _load_dotenv() -> None:
@@ -46,6 +55,8 @@ def _load_dotenv() -> None:
     delete: another tool on the machine may read it (Codex CLI's ICA provider
     config is a plausible one), and removing it is not this tool's call.
     """
+    if hosted():
+        return  # Deployment secrets must never be overridden by checkout files.
     try:
         from dotenv import dotenv_values, load_dotenv
     except ImportError:
@@ -64,6 +75,20 @@ _load_dotenv()
 
 
 def env(key: str, default: str = "") -> str:
+    if hosted():
+        # Infrastructure is configured by the deployment, not by its own database.
+        # Importing the app without provisioned storage must still be possible so
+        # middleware can return an honest, closed setup response.
+        value = os.environ.get(key)
+        if value is not None:
+            return value or default
+        if (_BOOTSTRAPPING
+                or key in {"JF_HOSTED", "JF_ALLOWED_ORIGINS", "JF_AUTH_MODE",
+                           "JF_VERCEL_PROTECTION", "JF_CREDENTIALS_KEY"}
+                or key.startswith(("TURSO_", "BLOB_", "VERCEL_", "CRON_"))
+                or not os.environ.get("TURSO_DATABASE_URL")
+                or not os.environ.get("TURSO_AUTH_TOKEN")):
+            return default
     managed = connector_vault.setting(key)
     return managed if managed is not None else os.environ.get(key, default) or default
 
@@ -349,3 +374,6 @@ BOARD_COMPANY_NAMES: dict[str, str] = {
 def company_name(token: str) -> str:
     """Display name for a board token, falling back to the token itself."""
     return BOARD_COMPANY_NAMES.get(token.lower(), token)
+
+
+_BOOTSTRAPPING = False

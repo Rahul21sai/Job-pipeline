@@ -9,7 +9,6 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from functools import lru_cache
-from ipaddress import ip_address
 from pathlib import Path
 
 import reportlab
@@ -25,18 +24,12 @@ from reportlab.pdfgen import canvas
 from starlette.concurrency import run_in_threadpool
 
 from . import catalog, leads, scoring, store
+from .hosted_access import is_hosted, require_owner
 from .workspace_ui import workspace
 
 
 def _local(request: Request):
-    host = request.url.hostname or ""
-    try:
-        if (request.client and ip_address(request.client.host).is_loopback
-                and (host == "localhost" or ip_address(host).is_loopback)):
-            return
-    except ValueError:
-        pass
-    raise HTTPException(403, "Open the résumé workspace on this computer.")
+    require_owner(request)
 
 
 router = APIRouter(dependencies=[Depends(_local)])
@@ -368,6 +361,8 @@ def page(job: str | None = None):
             state = {"recent": [{key: row[key] for key in ("id", "job_key", "created_at", "approved_at")}
                                 | {"source": json.loads(row["source_json"])} for row in recent]}
     html = workspace((_UI / "resume_workspace.html").read_text(encoding="utf-8"), "resume")
+    if is_hosted():
+        html = html.replace("saved privately on this computer", "saved in your private workspace")
     html = html.replace("/* STYLE */", (_UI / "resume_workspace.css").read_text(encoding="utf-8"))
     html = html.replace("/* SCRIPT */", (_UI / "resume_workspace.js").read_text(encoding="utf-8"))
     # JSON data is never interpolated into executable JavaScript or HTML fragments.

@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import zipfile
 import zlib
 
-from . import config, leads, store, vacancy_identity
+from . import config, database, leads, store, vacancy_identity
 
 WATCHLIST = "Company_Watchlist.csv"
 BASE_COMPANIES = "companies.csv"
@@ -27,6 +27,7 @@ MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_ENTRIES = 4096
 MAX_MEMBER = leads.MAX_CSV
 MAX_ROWS = 12000
+MAX_PREVIEW_EXISTING = 50000
 SCHEMA = """CREATE TABLE IF NOT EXISTS private_opening_evidence(
     signal_id INTEGER NOT NULL REFERENCES research_signals(id),
     role_key TEXT NOT NULL, company TEXT NOT NULL, title TEXT NOT NULL,
@@ -300,7 +301,7 @@ def tables(conn, db="main"):
 
 
 @contextmanager
-def connection(db, commit):
+def connection(db, commit, *, company_keys=(), opening_urls=()):
     if commit:
         with store.session(db) as c:
             c.execute("BEGIN IMMEDIATE")
@@ -312,7 +313,9 @@ def connection(db, commit):
     with closing(sqlite3.connect(":memory:", uri=True)) as c:
         c.row_factory = sqlite3.Row
         prepare(c)
-        if db.is_file():
+        if database.hosted():
+            _copy_hosted_preview(c, db, company_keys, opening_urls)
+        elif db.is_file():
             c.execute("ATTACH DATABASE ? AS prior", (db.resolve().as_uri() + "?mode=ro",))
             old = tables(c, "prior")
             c.execute("BEGIN")
@@ -325,13 +328,66 @@ def connection(db, commit):
         yield c
 
 
+def _copy_hosted_preview(target, db, company_keys, opening_urls):
+    """Read only matching research rows, never a remote database/file snapshot.
+
+    The in-memory tables let the ordinary import code compute the exact proposed
+    updates without touching the remote database. They exclude unrelated research
+    rows, credentials, documents, applications and messages. A read failure aborts
+    the preview rather than presenting existing records as new.
+    """
+    with closing(database.connect(db, read_only=True, must_exist=True, timeout=10)) as prior:
+        prior.row_factory = sqlite3.Row
+        prior.execute("BEGIN")
+        old = tables(prior)
+        scopes = (
+            ("research_employers", "name_key IN (SELECT value FROM json_each(?))", company_keys),
+            ("research_signals", "url IN (SELECT value FROM json_each(?))", opening_urls),
+            ("private_opening_evidence", "signal_id IN (SELECT id FROM research_signals "
+             "WHERE url IN (SELECT value FROM json_each(?)))", opening_urls),
+        )
+        copied = 0
+        for table, condition, values in scopes:
+            if not values or table not in old:
+                continue
+            if table == "private_opening_evidence" and "research_signals" not in old:
+                raise PackError("Opening evidence is inconsistent. Repair workspace storage before previewing this ZIP.")
+            columns = ",".join(row[1] for row in target.execute(f"PRAGMA table_info({table})"))
+            selected = prior.execute(f"SELECT {columns} FROM {table} WHERE {condition}",
+                                     (json.dumps(sorted(values)),))
+            marks = ",".join("?" for _ in selected.description)
+            while batch := selected.fetchmany(500):
+                copied += len(batch)
+                if copied > MAX_PREVIEW_EXISTING:
+                    raise PackError("This preview matches too much existing research. Split the ZIP into smaller batches.")
+                target.executemany(f"INSERT INTO {table}({columns}) VALUES({marks})",
+                                   [tuple(row) for row in batch])
+        prior.rollback()
+
+
+def _preview_scope(company_input, opening_input):
+    company_keys = set()
+    for _, row in company_input or ():
+        name = " ".join((row.get("company") or "").split())
+        if name and len(name) <= 200 and "@" not in name and name[0] not in "=+-@":
+            company_keys.add(name.casefold())
+    opening_urls = set()
+    for _, row in opening_input or ():
+        try:
+            opening_urls.add(opening_line(row)[0])
+        except ValueError:
+            continue
+    return company_keys, opening_urls
+
+
 def import_pack(path, *, db=None, commit=False):
     contents = read_pack(path)
     company = next((n for n in (WATCHLIST, BASE_COMPANIES) if n in contents), None)
-    if company:
-        rows(contents[company], company, {"company"})
+    company_input = rows(contents[company], company, {"company"}) if company else None
     opening_input = parse_openings(contents[OPENINGS]) if OPENINGS in contents else None
-    with connection(Path(db or config.DB_PATH), commit) as conn:
+    company_keys, opening_urls = _preview_scope(company_input, opening_input)
+    with connection(Path(db or config.DB_PATH), commit,
+                    company_keys=company_keys, opening_urls=opening_urls) as conn:
         output = {"mode": "committed" if commit else "preview", "selected_files": list(contents)}
         if company:
             output["companies"] = leads.import_companies(conn, contents[company])

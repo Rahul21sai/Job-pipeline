@@ -17,7 +17,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import compiler, config, guards, llm, pdfmeta, prompts, report, scoring
+from . import compiler, config, guards, hosted_files, llm, pdfmeta, prompts, report, scoring
 from .profile import Profile
 
 
@@ -223,7 +223,7 @@ def _attempt_directory(output_root: Path) -> Path:
 
 
 # ── Full pipeline ────────────────────────────────────────────────────────────
-def run(
+def _run(
     profile: Profile,
     jd: str,
     company: str,
@@ -234,6 +234,7 @@ def run(
     allow_new_claims: bool = False,
     install_engine: bool = False,
     quiet: bool = False,
+    _artifact_sink=None,
 ) -> TailorResult:
     output_root = Path(output_dir or config.DEFAULT_OUTPUT)
     output_root.mkdir(parents=True, exist_ok=True)
@@ -268,6 +269,8 @@ def run(
     result.meta_path = str(output_dir / meta_name)
     meta_json = json.dumps(meta, indent=2)
     Path(result.meta_path).write_text(meta_json, encoding="utf-8")
+    if _artifact_sink:
+        _artifact_sink(result.meta_path)
 
     # ── 2. tailored LaTeX ────────────────────────────────────────────────────
     say(2, "Tailoring resume content...")
@@ -290,6 +293,8 @@ def run(
     # survive every failure below it.
     result.tex_path = str(output_dir / f"{base}.tex")
     Path(result.tex_path).write_text(tailored, encoding="utf-8")
+    if _artifact_sink:
+        _artifact_sink(result.tex_path)
 
     # ── 3. guards ────────────────────────────────────────────────────────────
     say(3, "Verifying against the master resume...")
@@ -333,6 +338,8 @@ def run(
     say(4, "Injecting ATS metadata and compiling...")
     with_meta = _write_metadata_tex(tailored, Path(result.tex_path), profile,
                                     result)
+    if _artifact_sink:
+        _artifact_sink(result.tex_path)
     result.tailored_tex = with_meta
 
     engine = compiler.find_engine()
@@ -348,6 +355,8 @@ def run(
 
     pdfmeta.write_info(result.pdf_path, profile.author, company,
                        result.subject, result.keywords)
+    if _artifact_sink:
+        _artifact_sink(result.pdf_path)
     if not quiet:
         report.ok("/Info dictionary written")
 
@@ -384,17 +393,25 @@ def run(
             retry_dir = _attempt_directory(output_root)
             retry_tex_path = retry_dir / f"{base}.tex"
             retry_tex_path.write_text(shorter, encoding="utf-8")
+            if _artifact_sink:
+                _artifact_sink(str(retry_tex_path))
             retry_meta_path = retry_dir / meta_name
             retry_meta_path.write_text(meta_json, encoding="utf-8")
+            if _artifact_sink:
+                _artifact_sink(str(retry_meta_path))
             checks = _precompile_guards(profile, shorter, result, allow_new_claims)
             if not any(check.blocked for check in checks):
                 retry_tex = _write_metadata_tex(shorter, retry_tex_path, profile,
                                                 result)
+                if _artifact_sink:
+                    _artifact_sink(str(retry_tex_path))
                 retry_pdf = compiler.compile_tex(retry_tex, retry_dir, base,
                                                  engine=engine)
                 if pdfmeta.page_count(retry_pdf) <= expected:
                     pdfmeta.write_info(retry_pdf, profile.author, company,
                                        result.subject, result.keywords)
+                    if _artifact_sink:
+                        _artifact_sink(retry_pdf)
                     result.tex_path = str(retry_tex_path)
                     result.meta_path = str(retry_meta_path)
                     result.tailored_tex = retry_tex
@@ -410,6 +427,8 @@ def run(
                             "keeping the first")
         except (TailorAborted, compiler.CompileError, llm.LLMError,
                 OSError, PdfReadError) as exc:
+            if isinstance(exc, hosted_files.ArtifactError):
+                raise
             if not quiet:
                 report.warn(f"could not shorten ({type(exc).__name__}); "
                             f"keeping the first")
@@ -435,3 +454,53 @@ def run(
             report.warn(note)
 
     return result
+
+
+def run(
+    profile: Profile,
+    jd: str,
+    company: str,
+    role: str,
+    output_dir: str | Path | None = None,
+    provider: str | None = None,
+    skip_compile: bool = False,
+    allow_new_claims: bool = False,
+    install_engine: bool = False,
+    quiet: bool = False,
+) -> TailorResult:
+    """Run locally as before, or publish hosted artifacts before reporting success.
+
+    Hosted workers compile in an isolated temporary directory. Every expensive
+    source and final PDF is checkpointed to immutable private storage while the
+    pipeline still uses local paths for the six checks. Only durable references
+    leave this wrapper, including a rejected draft's source reference.
+    """
+    options = dict(provider=provider, skip_compile=skip_compile,
+                   allow_new_claims=allow_new_claims, install_engine=install_engine, quiet=quiet)
+    if not hosted_files.hosted():
+        return _run(profile, jd, company, role, output_dir=output_dir, **options)
+
+    saved: dict[str, str] = {}
+
+    def checkpoint(path):
+        saved[str(path)] = hosted_files.save_artifact(path)
+
+    with tempfile.TemporaryDirectory(prefix="roletrail-tailor-") as cache:
+        try:
+            result = _run(profile, jd, company, role, output_dir=cache,
+                          _artifact_sink=checkpoint, **options)
+        except (TailorAborted, compiler.CompileError) as exc:
+            if exc.tex_path:
+                old = exc.tex_path
+                if old not in saved:
+                    checkpoint(old)
+                exc.tex_path = saved[old]
+                exc.args = (str(exc).replace(old, exc.tex_path),)
+            raise
+        for field_name in ("tex_path", "meta_path", "pdf_path"):
+            path = getattr(result, field_name)
+            if path:
+                if path not in saved:
+                    checkpoint(path)
+                setattr(result, field_name, saved[path])
+        return result

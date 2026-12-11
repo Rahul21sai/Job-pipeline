@@ -16,7 +16,7 @@ from uuid import uuid4
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import catalog, config, mail_digest, notify, store
+from . import catalog, config, database, mail_digest, notify, store
 from .workspace_ui import workspace
 from .connection_providers import (
     IntegrationError, NotionClient, NotionSettings, RequestRejected, WhatsAppSettings,
@@ -55,8 +55,7 @@ WHATSAPP_TEMPLATE = (
 
 
 def _open(path, *, writable=False):
-    mode = "rw" if writable else "ro"
-    conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=" + mode, uri=True, timeout=10)
+    conn = database.connect(path, read_only=not writable, must_exist=True, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -112,6 +111,17 @@ def _notion_preview(conn):
 
 @contextmanager
 def _run_lock(path, name):
+    if database.hosted():
+        database.exists(path)
+        try:
+            with database.operation_lock(name):
+                yield
+        except sqlite3.OperationalError:
+            raise IntegrationError(
+                f"The {name} operation could not acquire or release its hosted lock. "
+                "Check for an active or interrupted operation before retrying."
+            ) from None
+        return
     # An independent SQLite lock lets the tracker keep writing while an
     # integration waits on the network. The OS releases it on process exit.
     resolved = Path(path).resolve()
@@ -429,7 +439,7 @@ def connection_status(path):
         "email": {"state": _config_status(mail_digest.Settings.load), "last_run": None},
         "telegram": {"state": "configured" if notify.configured(config) else "needs_setup"},
     }
-    if not Path(path).is_file():
+    if not database.exists(path):
         return status
     try:
         with closing(_open(path)) as conn:
@@ -489,7 +499,7 @@ def connections_page():
 def preview(path, *, notion=True, whatsapp=True, now=None):
     now = now or datetime.now(timezone.utc)
     lines = []
-    exists = Path(path).is_file()
+    exists = database.exists(path)
     if not exists:
         lines.append("No local RoleTrail database yet.")
     with closing(_open(path) if exists else sqlite3.connect(":memory:")) as conn:

@@ -70,14 +70,15 @@ The example creates a quiet local baseline and exits; later invocations report c
 
 The watcher detects title matches; it does not run the full applicant eligibility gate. It can surface a US-restricted or otherwise unsuitable role. Read the market label and employer requirements before acting. A remote label alone does not establish permission to work from India. The broad scan and catalog expose more eligibility evidence, but missing country, experience or sponsorship information still needs review. Keep employer publication dates separate from first observation times. No polling setup guarantees that you see a listing before every other candidate.
 
-## Local application versus Vercel preview
+## Local and hosted application
 
 | Surface | What runs there | Data and limits |
 | --- | --- | --- |
 | Local RoleTrail | Dashboard, SQLite history, configured collection, résumé workflow, agents and reviewed handoffs | Your own installation and account settings; keep the server on loopback |
+| [Private Vercel application](vercel-hosting.md) | The same dashboard, remote database, live bounded employer scans, saved jobs, Résumé Studio, tracker and reviewed workflow | Requires provisioned libSQL, protected deployments and private storage; initial hosted scans cover three named official boards |
 | [Static Vercel example](../examples/vercel-preview/README.md) | Browser-side search, market/source filters and listing detail | Five explicitly fictional examples; no live collector, database, account login or application submission |
 
-Deploy only the `examples/vercel-preview` folder for that demo. It contains its own setup instructions. Publishing the demo does not deploy the operational application. A shared live service needs account authentication, per-user data isolation, managed background workers and private credential/document storage before it can replace the local workflow.
+Deploy the repository root with `app.py` for the operational private application, following [the hosting guide](vercel-hosting.md). The static example is excluded from that deployment. Existing local data is not uploaded automatically. A shared service for multiple job seekers still needs separate authenticated accounts and per-user isolation.
 
 ## Priorities for the next release
 

@@ -12,7 +12,7 @@ from pathlib import Path
 from textwrap import wrap
 from urllib.parse import urlsplit
 
-from . import config, store
+from . import config, hosted_files, store
 from .discover.base import posting_url_alias
 from .eligibility import is_qa_title
 
@@ -262,17 +262,25 @@ def record_sent(
                 0
             ]
             try:
-                resolved = Path(path).resolve(strict=True)
-                if (
-                    not resolved.is_relative_to(config.OUTPUT_DIR.resolve())
-                    or resolved.suffix.lower() != ".pdf"
-                ):
-                    raise ValueError(
-                        "The file is outside the generated PDF directory. Choose the actual PDF to attach a copy."
-                    )
-                with resolved.open("rb") as handle:
-                    uploaded = handle.read(MAX_PDF + 1)
-                name = Path(path).name
+                if hosted_files.is_artifact_ref(path):
+                    artifact = hosted_files.read_artifact(path, max_bytes=MAX_PDF, conn=conn)
+                    if not artifact.filename.lower().endswith(".pdf"):
+                        raise ValueError("Choose a generated PDF to attach a copy.")
+                    uploaded, name = artifact.data, artifact.filename
+                else:
+                    if hosted_files.hosted():
+                        raise ValueError("The prepared PDF is not in private hosted storage. Upload the actual PDF.")
+                    resolved = Path(path).resolve(strict=True)
+                    if (
+                        not resolved.is_relative_to(config.OUTPUT_DIR.resolve())
+                        or resolved.suffix.lower() != ".pdf"
+                    ):
+                        raise ValueError(
+                            "The file is outside the generated PDF directory. Choose the actual PDF to attach a copy."
+                        )
+                    with resolved.open("rb") as handle:
+                        uploaded = handle.read(MAX_PDF + 1)
+                    name = Path(path).name
             except (OSError, TypeError):
                 raise ValueError(
                     "The prepared PDF is unavailable. Choose the actual file or record that no copy is available."

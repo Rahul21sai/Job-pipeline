@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import config, latex
+from .hosted_access import is_hosted
 
 
 @dataclass
@@ -30,6 +31,14 @@ class Profile:
     @property
     def master_tex(self) -> str:
         if self._master_tex is None:
+            if is_hosted():
+                from . import hosted_state
+
+                saved = hosted_state.read("master_resume_tex")
+                if not isinstance(saved, str) or not saved.strip():
+                    raise FileNotFoundError("No LaTeX master has been saved in this workspace.")
+                self._master_tex = saved
+                return saved
             path = Path(self.master_tex_path)
             if not path.exists():
                 raise FileNotFoundError(
@@ -124,10 +133,15 @@ def search_preferences_path() -> Path:
 
 
 def read_search_preferences(path: Path) -> dict:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
+    if is_hosted():
+        from . import hosted_state
+
+        data = hosted_state.read("search_preferences", {})
+    else:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
     if not isinstance(data, dict):
         raise ValueError("Search preferences must be an object.")
     for key in ("target_titles", "skills", "locations"):
@@ -138,6 +152,12 @@ def read_search_preferences(path: Path) -> dict:
             data["years_experience_start"], str):
         raise ValueError("The professional start date must be text.")
     return data
+
+
+def save_hosted_preferences(edits: dict) -> None:
+    from . import hosted_state
+
+    hosted_state.write("search_preferences", edits, merge=True)
 
 
 def _text_list(data: dict, key: str) -> list[str]:

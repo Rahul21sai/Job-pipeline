@@ -16,8 +16,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .workspace_ui import workspace
 from . import config
+from .hosted_access import is_hosted
 from .profile import (load_profile, read_search_preferences, search_preferences_path,
-                      search_settings)
+                      search_settings, save_hosted_preferences)
 
 _LOCK = Lock()
 _PAGE = Template(workspace(Path(__file__).with_name("ui").joinpath("profile.html").read_text(encoding="utf-8"), "profile"))
@@ -58,6 +59,9 @@ def _start_date(value: str) -> str:
 
 
 def _save(path: Path, data: dict) -> None:
+    if is_hosted():
+        save_hosted_preferences(data)
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = None
     try:
@@ -113,9 +117,10 @@ def build_profile_router(profile_path: Path | None = None) -> APIRouter:
     def render_saved(message: str = "", code: int = 200) -> HTMLResponse:
         try:
             settings, _ = search_settings(path())
-        except (OSError, ValueError):
+        except (OSError, ValueError, sqlite3.Error):
             return _render({}, message="RoleTrail could not read your saved search preferences. "
-                           "Check private/search-profile.json and reload this page.",
+                           + ("Try again after storage is available." if is_hosted() else
+                              "Check private/search-profile.json and reload this page."),
                            code=409, editable=False)
         return _render(_inputs(settings), message=message, code=code)
 
@@ -123,7 +128,7 @@ def build_profile_router(profile_path: Path | None = None) -> APIRouter:
     def profile_status():
         try:
             _, configured = search_settings(path())
-        except (OSError, ValueError):
+        except (OSError, ValueError, sqlite3.Error):
             return JSONResponse({"detail": "Could not load search preferences."}, 409)
         return JSONResponse({"configured": configured}, headers={"Cache-Control": "no-store"})
 
@@ -147,11 +152,15 @@ def build_profile_router(profile_path: Path | None = None) -> APIRouter:
             return _render(fields, message=str(exc), code=422)
         with _LOCK:
             try:
-                current = read_search_preferences(path())
-                _save(path(), current | edits)
-            except (OSError, ValueError):
+                if is_hosted():
+                    save_hosted_preferences(edits)
+                else:
+                    current = read_search_preferences(path())
+                    _save(path(), current | edits)
+            except (OSError, ValueError, sqlite3.Error):
                 return _render(fields, message="Could not save your search preferences. "
-                               "Check your local profile file and permissions, then try again.",
+                               + ("Try again after storage is available." if is_hosted() else
+                                  "Check your local profile file and permissions, then try again."),
                                code=409)
         return RedirectResponse("/profile?saved=true", status_code=303)
 

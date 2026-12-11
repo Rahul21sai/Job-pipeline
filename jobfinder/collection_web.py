@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import collection
+from . import collection, config
 from .connector_setup import _origin
 from .intake_web import _payload
 
@@ -25,6 +25,16 @@ class Schedule(BaseModel):
 def collection_status(request: Request):
     _origin(request)
     try:
+        if config.hosted():
+            from . import hosted_collection
+
+            return {
+                "mode": "hosted",
+                "schedule": {"cron": "30 1 * * *", "timezone": "UTC", "managed_by": "deployment"},
+                "boards": [{"source": board.source, "company": board.company}
+                           for board in hosted_collection.BOARDS],
+                "latest_run": hosted_collection.status(),
+            }
         return collection.status()
     except (sqlite3.Error, OSError):
         raise HTTPException(503, "Could not read local collection history.") from None
@@ -33,6 +43,8 @@ def collection_status(request: Request):
 @router.post("/{source}")
 async def update_schedule(source: str, request: Request):
     _origin(request)
+    if config.hosted():
+        raise HTTPException(422, "The daily hosted schedule is managed by the deployment. Run an employer check now or use Sources for manual account intake.")
     if source not in collection.SOURCES:
         raise HTTPException(404, "Unknown collection source.")
     settings = await _payload(request, Schedule, 4096)

@@ -128,8 +128,8 @@ def send_to_mailbox(settings, message, mailbox):
 
 
 def _open(path, writable):
-    uri = Path(path).resolve().as_uri() + ("?mode=rw" if writable else "?mode=ro")
-    conn = sqlite3.connect(uri, uri=True, timeout=10)
+    from . import database
+    conn = database.connect(path, read_only=not writable, must_exist=True, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
