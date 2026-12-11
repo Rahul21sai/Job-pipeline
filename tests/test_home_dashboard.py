@@ -51,9 +51,12 @@ def chromium():
 
 
 def brief_fixture(case):
-    imported = case in {"imported", "catalog_imported", "returning"}
-    returning = case == "returning"
+    imported = case in {"imported", "catalog_imported", "returning", "failed"}
+    returning = case in {"returning", "failed"}
     receipt = {"finished": "2026-12-09T04:00:00Z", "successful": 1, "failures": 1, "scan_state": "partial"}
+    failed = case in {"failed", "failed_first"}
+    latest = {"finished": "2026-12-10T04:00:00Z", "successful": 0,
+              "failures": 2, "scan_state": "failed"} if failed else receipt if returning else None
     return {
         "date": "2026-12-09", "timezone": "Asia/Kolkata",
         "summary": {"priorities": 2 if returning else 0, "apply": int(returning),
@@ -61,9 +64,9 @@ def brief_fixture(case):
                     "checked_openings": int(imported), "followups": int(returning), "research_leads": 0},
         "pipeline": {"prepared": 0, "sent": int(returning), "replies": 0,
                      "interview": 0, "due": int(returning)},
-        "scans": {"status": "partial" if returning else "not_run",
-                  "latest": receipt if returning else None,
-                  "last_success": receipt if returning else None, "stale": not returning},
+        "scans": {"status": "failed" if failed else "partial" if returning else "not_run",
+                  "latest": latest,
+                  "last_success": receipt if returning else None, "stale": failed or not returning},
         "priorities": [
             {"id": 37, "company": "Example Robotics", "title": "Backend Engineer", "location": "Bengaluru",
              "url": "https://example.test/backend", "review_url": "/advisor?job_id=37",
@@ -172,6 +175,20 @@ async function verify() {
     await find(() => selector('[data-save]').getAttribute('aria-pressed') === 'false', 'bookmark removed');
     check('no application created', content('#metric-sent') === '0');
     check('snapshot link still available below catalog', selector('#import-list [href="https://example.test/platform"]'));
+  } else if (scenario === 'failed' || scenario === 'failed_first') {
+    check('failure is visible', content('#source-state') === 'Failed');
+    check('latest failed attempt is separate', content('#source-detail').includes('0 successful checks')
+      && content('#source-detail').includes('2 failed checks'));
+    if (scenario === 'failed') {
+      check('earlier usable scan timestamp is visible',
+        selector('#source-detail time').dateTime === '2026-12-09T04:00:00Z'
+        && content('#source-detail').includes('Last successful source checks:')
+        && content('#source-detail').includes('partial coverage'));
+      check('failed scan keeps saved roles reachable', selector('#role-list [href="https://example.test/backend"]'));
+    } else {
+      check('first failure does not invent prior success', !selector('#source-detail time')
+        && content('#source-detail').includes('No successful source check recorded yet.'));
+    }
   } else if (scenario === 'returning') {
     check('due activity has priority', title === '1 follow-up due' && selector('#brief-link').getAttribute('href') === '/tracker?view=due');
     check('follow-up deep link', selector('#next-list [href="/tracker?id=8#record"]'));
@@ -206,6 +223,7 @@ verify().then(() => { selector('#fixture-status').textContent = 'PASS'; })
 @pytest.mark.parametrize(("case", "width"), [
     ("new", 375), ("inbox", 375), ("imported", 375), ("catalog_imported", 375),
     ("returning", 375), ("profile_unavailable", 375), ("returning", 1366),
+    ("failed", 375), ("failed_first", 1366),
 ])
 def test_dashboard_in_chromium(chromium, tmp_path, case, width, overview_html):
     page = overview_html
