@@ -4,6 +4,8 @@ venv
 .env*
 .pytest_cache
 .ruff_cache
+# This file only configures local tools. Vercel must install requirements.txt.
+pyproject.toml
 **/__pycache__
 **/*.pyc
 private
