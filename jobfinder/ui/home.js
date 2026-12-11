@@ -485,6 +485,16 @@ function paintSources(data) {
     if (scans.status === 'partial') details += '<p>Openings from failed sources may be missing.</p>';
     if (scans.status === 'failed') details += '<p>Saved listings are still available.</p>';
     if (scans.status === 'ok' && scans.stale) details += '<p>Sources have not been checked today.</p>';
+    const previous = scans.last_success;
+    if (previous && previous.finished !== latest.finished) {
+      const checked = displayDate(previous.finished, {
+        timeZone: data.timezone, month: 'short', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+      });
+      if (checked) details += `<p>Last successful source checks: <time datetime="${safe(previous.finished)}">${safe(checked)}</time>${previous.scan_state === 'partial' ? ' · partial coverage' : ''}.</p>`;
+    } else if (!previous && (scans.status === 'failed' || scans.interrupted)) {
+      details += '<p>No successful source check recorded yet.</p>';
+    }
   }
   $('#source-detail').innerHTML = details;
 }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>RoleTrail · Discovery preview</title>
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a href="#results" class="skip">Skip to listings</a>
+<header class="bar"><div class="barinner"><a href="./" class="brand" aria-label="RoleTrail home">Role<span>Trail</span></a><span class="mode">Read-only demo</span></div></header>
+<main>
+<div class="intro"><div><h1>Job discovery</h1><p>Explore fictional listings for a software and AI engineering search.</p></div></div>
+<form id="filters" role="search">
+<label>Search openings<input id="q" type="search" placeholder="Role, company or skill" autocomplete="off"></label>
+<label>Market<select id="market"><option value="">All markets</option></select></label>
+<label>Source<select id="source"><option value="">All sources</option></select></label>
+<button id="reset" type="reset">Clear filters</button>
+</form>
+<div class="workspace"><section id="results" aria-labelledby="rheading" tabindex="-1">
+<div class="sectionhead"><h2 id="rheading">Listings</h2><span id="count" aria-live="polite"></span></div>
+<ul id="list"></ul><p id="empty" hidden>No listings match these filters. Try a different search or clear the filters.</p>
+</section>
+<section class="details" id="detail" tabindex="-1" aria-labelledby="dheading"><div class="sectionhead"><h2 id="dheading">Listing details</h2></div><div id="content"><p>Choose a listing to see its source and eligibility evidence.</p></div></section></div>
+<noscript><p>Enable JavaScript to filter and inspect the sample listings.</p></noscript>
+</main>
+</body>
+</html>

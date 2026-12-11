@@ -4,6 +4,8 @@
 
 A private dashboard for finding software engineering and AI jobs, deciding which ones deserve time and tracking what happens after applying. It separates employer openings from research leads and flags unknown experience, location and pay. QA, SDET and testing roles are excluded from recommendations.
 
+[Local setup, credentials and collection roadmap](docs/setup-and-roadmap.md) · [Static Vercel demo](examples/vercel-preview/README.md)
+
 ## Open the application
 
 On Windows, extract the project and double-click **Start RoleTrail.cmd**. It runs the local Python server and opens a dedicated browser window. [Windows launcher and first setup](docs/desktop.md)
@@ -22,7 +24,7 @@ Use [Import from Jobs in BLR](http://127.0.0.1:8765/jobs/import) for a saved pub
 
 ## Choose an installation
 
-Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/wp2-roletrail) and let them set up their own data. A running instance has a single owner and no login. Keep personal archives, profiles, credentials, exports and generated résumés private.
+Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/main) and let them set up their own data. A running instance has a single owner and no login. Keep personal archives, profiles, credentials, exports and generated résumés private.
 
 The [product map and design review](docs/product-design.md) explain which features run locally, how to check recommendations and what a future shared service would require.
 
@@ -33,7 +35,7 @@ Use [the desktop launcher](docs/desktop.md) for the standard setup. The followin
 Run these commands from PowerShell on your personal computer with Git and Python installed. If you already have a checkout, back up your private database and use your updated checkout.
 
 ```powershell
-git clone --branch wp2-roletrail https://github.com/Rahul21sai/Job-pipeline.git
+git clone --branch main https://github.com/Rahul21sai/Job-pipeline.git
 cd Job-pipeline
 .\setup.ps1
 .\.venv\Scripts\python.exe jf.py serve
@@ -42,7 +44,7 @@ cd Job-pipeline
 On Linux or macOS, use Python 3.12 or 3.13.
 
 ```sh
-git clone --branch wp2-roletrail https://github.com/Rahul21sai/Job-pipeline.git
+git clone --branch main https://github.com/Rahul21sai/Job-pipeline.git
 cd Job-pipeline
 python3 -m venv .venv
 . .venv/bin/activate

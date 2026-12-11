@@ -32,14 +32,16 @@ OPTIONS = {
 }
 STYLE = """
 :root {
+  color-scheme: light;
   font: 14px/1.5 "Instrument Sans", "Segoe UI", system-ui, sans-serif;
-  color: #16181d;
-  background: #fafafa;
-  --surface: #fff;
-  --line: #e6e7eb;
-  --muted: #60646c;
-  --navy: #101828;
+  color: var(--rt-ink);
+  background: var(--rt-canvas);
+  --surface: var(--rt-surface);
+  --line: var(--rt-border);
+  --muted: var(--rt-secondary);
+  --navy: var(--rt-action);
 }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 main { max-width: 1160px; margin: auto; padding: 32px 24px 48px; }
@@ -48,7 +50,7 @@ a { color: var(--navy); text-underline-offset: 3px; }
 nav, .line, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 nav { max-width: 1160px; margin: auto; padding: 10px 24px; }
 nav a { display: inline-block; padding: 6px 9px; color: var(--muted); text-decoration: none; border-radius: 6px; }
-nav a:hover, nav a[aria-current="page"] { color: var(--navy); background: #f1f2f4; }
+nav a:hover, nav a[aria-current="page"] { color: var(--navy); background: var(--rt-soft); }
 nav strong { margin-right: 12px; font-size: 1.15rem; letter-spacing: -.04em; }
 nav strong a { padding-left: 0; color: var(--navy); }
 .page-title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
@@ -73,21 +75,21 @@ input, select, button, .btn {
   min-height: 36px;
   max-width: 100%;
   padding: 7px 10px;
-  border: 1px solid #cfd2d8;
+  border: 1px solid var(--rt-control);
   border-radius: 8px;
   background: var(--surface);
   color: inherit;
   font: inherit;
 }
-button, .btn { cursor: pointer; background: var(--navy); color: white; border-color: var(--navy); font-weight: 600; text-decoration: none; }
-button:hover, .btn:hover { background: #25334b; }
+button, .btn { cursor: pointer; background: var(--navy); color: var(--rt-action-text); border-color: var(--navy); font-weight: 600; text-decoration: none; }
+button:hover, .btn:hover { background: var(--rt-action-hover); }
 button:disabled { cursor: wait; opacity: .65; }
 .btn.secondary { background: var(--surface); color: var(--navy); border-color: var(--line); }
-.btn.secondary:hover { background: #f1f2f4; }
-:focus-visible { outline: 2px solid #3659a5; outline-offset: 2px; }
+.btn.secondary:hover { background: var(--rt-soft); }
+:focus-visible { outline: 2px solid var(--rt-focus); outline-offset: 2px; }
 .list-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
 .filters a { padding: 6px 9px; color: var(--muted); text-decoration: none; border-radius: 6px; font-weight: 600; }
-.filters a:hover, .filters a[aria-current="page"] { background: #edf0f4; color: var(--navy); }
+.filters a:hover, .filters a[aria-current="page"] { background: var(--rt-soft); color: var(--navy); }
 .search label { flex: 1 1 190px; }
 .entries { display: grid; gap: 8px; }
 .entry { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 0; }
@@ -95,11 +97,11 @@ button:disabled { cursor: wait; opacity: .65; }
 .entry h3 a { text-decoration: none; }
 .entry h3 a:hover { text-decoration: underline; }
 .entry-status { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
-.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #f1f2f4; color: #3f4858; font-size: .8rem; }
-.attn { background: #fff1dc; color: #704116; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; background: var(--rt-soft); color: var(--rt-secondary); font-size: .8rem; }
+.attn { background: var(--rt-warning); color: var(--rt-warning-text); }
 .facts { overflow-wrap: anywhere; }
 code { font-size: .85rem; }
-#notice:not(:empty) { background: #fff1f0; color: #992b28; border: 1px solid #ffd5d0; border-radius: 8px; padding: 10px 12px; font-weight: 650; }
+#notice:not(:empty) { background: var(--rt-error); color: var(--rt-error-text); border: 1px solid var(--rt-error-border); border-radius: 8px; padding: 10px 12px; font-weight: 650; }
 .empty { margin: 0; padding: 25px; text-align: center; color: var(--muted); }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 td, th { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
@@ -346,7 +348,7 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
         )
     )
     return f"""<!doctype html>
-    <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <html lang="en"><head>{workspace_ui.THEME_HEAD}<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Application tracker · RoleTrail</title><style>{STYLE}{workspace_ui.STYLE}</style></head><body>
     {workspace_ui.navigation("tracker")}
     <main>

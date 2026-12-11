@@ -4,7 +4,7 @@ Use **Start RoleTrail.cmd** in the project folder to open the full local applica
 
 ## First launch
 
-1. Install Python 3.13 or 3.12 on a personal Windows computer. Download the [clean source](https://github.com/Rahul21sai/Job-pipeline/tree/wp2-roletrail) and **extract** it to a short, private, writable path. Use an existing checkout if it already holds your data. Keep it outside synced or shared folders.
+1. Install Python 3.13 or 3.12 on a personal Windows computer. Download the [clean source](https://github.com/Rahul21sai/Job-pipeline/tree/main) and **extract** it to a short, private, writable path. Use an existing checkout if it already holds your data. Keep it outside synced or shared folders.
 2. Double-click **Start RoleTrail.cmd**. For a new installation, read the prompt and enter **y** to let Python create the local `.venv` and install the packages listed in `requirements.txt`. This step needs internet access unless pip is configured to use local packages. No administrator rights, paid API keys or messaging accounts are required.
 3. Leave the terminal open. The window opens after the application starts listening on [127.0.0.1:8765](http://127.0.0.1:8765). Select **Preferences**, then review a public link in [Sources](http://127.0.0.1:8765/connections) or import a saved [Jobs in BLR page](http://127.0.0.1:8765/jobs/import). A fresh installation starts with your own empty history.
 4. To stop the service, press **Ctrl+C** in the terminal. Closing just the browser window keeps the server running. You can reopen it at the local address while that terminal is active.
