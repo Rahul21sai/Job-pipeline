@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collection · RoleTrail</title>
+<script>try {document.documentElement.dataset.theme=localStorage.getItem('roletrail-theme') || 'light';} catch {}</script>
+<style>/* SHARED */
+main{max-width:1000px}.hosted-section{margin:28px 0;padding-top:22px;border-top:1px solid var(--line)}
+.hosted-section p{max-width:75ch}.board-row{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.board-row span{color:var(--muted)}.hosted-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0}
+#status{min-height:1.5em}#scan-summary,#scan-time{color:var(--muted)}
+</style></head><body>
+<a class="skip" href="#main">Skip to collection</a><!-- WORKSPACE -->
+<main id="main">
+<header class="heading"><div><h1>Collection</h1><p>Live postings from the official employer boards enabled for this workspace.</p></div><a class="action" href="/jobs">Browse jobs</a></header>
+<section class="hosted-section" aria-labelledby="schedule-title">
+<h2 id="schedule-title">Daily employer check</h2>
+<p>The deployment is configured for one check each day at 01:30 UTC. On Vercel Hobby, the start time can vary within the scheduled hour. You can also run a check here. Each run records the boards that responded and keeps previously saved jobs when a source fails.</p>
+<p id="local-time"></p>
+<div id="boards" aria-label="Enabled employer boards"></div>
+<div class="hosted-actions"><button class="primary" id="run" type="button">Check employer boards now</button><button id="retry" type="button">Refresh history</button></div>
+<p id="status" role="status">Reading collection history…</p>
+</section>
+<section class="hosted-section" aria-labelledby="history-title"><h2 id="history-title">Latest scan</h2>
+<p id="scan-summary">No scan has been loaded yet.</p><p id="scan-time"></p><div id="receipts"></div></section>
+<section class="hosted-section" aria-labelledby="intake-title"><h2 id="intake-title">Account and social links</h2>
+<p>Account intake is manual in this hosted workspace. Preview available connected sources or paste links in <a href="/connections">Sources</a>, then review the selected links before saving them to the <a href="/leads#signals">research inbox</a>.</p>
+<p>The daily deployment check covers the employer boards shown above. It does not run the local computer’s adjustable polling schedules.</p></section>
+</main><script>/* LOGIC */</script></body></html>

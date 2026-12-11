@@ -21,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from . import connector_vault as vault
 from . import inbox_sources as sources
 from . import provider_setup_service as setup
+from . import database
 
 router = APIRouter(prefix="/api/connector-setup", include_in_schema=False)
 CALLBACK = "/api/connector-setup/gmail/callback"
@@ -28,6 +29,9 @@ _PERMISSION_ERRORS = (OSError, sqlite3.Error)
 
 
 def _origin(request):
+    if database.hosted():
+        from .hosted_access import require_owner
+        return require_owner(request)
     hosts = request.headers.getlist("host")
     if len(hosts) != 1 or not re.fullmatch(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?", hosts[0]):
         raise HTTPException(403, "Open account settings on the loopback address of this computer.")
@@ -158,6 +162,8 @@ def _reset():
 @router.post("/gmail/authorize")
 async def authorize(request: Request):
     origin = _origin(request)
+    if database.hosted():
+        raise HTTPException(422, "Hosted Gmail authorization requires a Web OAuth client and a durable callback. Use the local app for Desktop authorization.")
     values = _fields("gmail", await _body(request))
     if request.url.scheme != "http" or request.url.hostname not in {"127.0.0.1", "::1"}:
         raise HTTPException(422, "Open RoleTrail at http://127.0.0.1 on this app's port for Google Desktop authorization.")
@@ -198,6 +204,8 @@ _CALLBACK_HTML = """<!doctype html><html lang="en"><meta charset="utf-8">
 
 def gmail_return(request):
     """Google Desktop clients return to the loopback origin, without a custom path."""
+    if database.hosted():
+        return False
     if request.method != "GET" or request.url.path != "/" or len(request.scope["query_string"]) > 8192:
         return False
     params = request.query_params
@@ -219,6 +227,8 @@ def gmail_return(request):
 @router.get("/gmail/callback", response_class=HTMLResponse)
 def callback(request: Request):
     origin = _origin(request)
+    if database.hosted():
+        raise HTTPException(422, "Desktop Gmail callbacks are available only in the local app.")
     if request.query_params.get("error"):
         state = request.query_params.get("state", "")
         with _lock:
@@ -233,6 +243,9 @@ def callback(request: Request):
 
 @router.post("/gmail/exchange")
 async def exchange(request: Request):
+    if database.hosted():
+        _origin(request)
+        raise HTTPException(422, "Desktop Gmail authorization is available only in the local app.")
     body = await _body(request)
     state, code = body.get("state"), body.get("code")
     if (set(body) != {"state", "code"} or not isinstance(state, str)

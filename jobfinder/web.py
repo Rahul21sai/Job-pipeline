@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import hmac
 import re
 import threading
 from contextlib import asynccontextmanager
@@ -18,7 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import (collection, compiler, config, eligibility, llm, market, notify, referrals,
                store, tailor, workbench)
@@ -50,6 +51,9 @@ from .tracker_web import router as tracker_router
 
 @asynccontextmanager
 async def lifespan(_app):
+    if config.hosted():
+        yield  # Hosted work is awaited by requests and the daily Vercel cron.
+        return
     worker = collection.start_worker()
     try:
         yield
@@ -112,7 +116,12 @@ def _request_origin(request: Request) -> str | None:
 
     # An authenticated HTTPS proxy must preserve Host and supply the real scheme.
     proxy_origins = config.env("JF_ALLOWED_ORIGINS").split(",")
-    if scheme == "https" and origin in {value.strip().lower() for value in proxy_origins}:
+    allowed = {value.strip().lower() for value in proxy_origins}
+    if config.hosted():
+        from .hosted_auth import allowed_origins
+
+        allowed = allowed_origins()
+    if scheme == "https" and origin in allowed:
         return origin
     return None
 
@@ -135,10 +144,21 @@ async def private_workspace(request: Request, call_next):
           or (fetch_sites and fetch_sites not in (["none"], ["same-origin"])
               and not top_level_return)):
         response = JSONResponse({"detail": "Open RoleTrail directly to access this workspace."}, 403)
-    elif google_return:
-        response = gmail_callback(request)
     else:
-        response = await call_next(request)
+        response = None
+        if config.hosted():
+            from . import hosted_auth
+
+            response = hosted_auth.authorize(request, expected)
+            if response is None:
+                missing = [key for key in ("TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN")
+                           if not config.env(key)]
+                if missing:
+                    response = JSONResponse(
+                        {"detail": "Hosted storage is not configured. No local fallback is used."},
+                        503)
+        if response is None:
+            response = gmail_callback(request) if google_return else await call_next(request)
 
     response.headers["Cache-Control"] = "no-store"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
@@ -155,17 +175,34 @@ _LOCK = threading.Lock()
 
 
 def _set_task(name: str, **fields) -> None:
+    if config.hosted():
+        from . import hosted_tasks
+
+        hosted_tasks.update(name, **fields)
+        return
     with _LOCK:
         _TASKS.setdefault(name, {})
         _TASKS[name].update(fields)
 
 
 def _get_task(name: str) -> dict:
+    if config.hosted():
+        from . import hosted_tasks
+
+        return hosted_tasks.read(name)
     with _LOCK:
         return dict(_TASKS.get(name, {"state": "idle"}))
 
 
 # ── API ──────────────────────────────────────────────────────────────────────
+@app.get("/api/health")
+def api_health():
+    with store.session() as conn:
+        conn.execute("SELECT 1").fetchone()
+    return {"status": "ready", "storage": "libsql" if config.hosted() else "sqlite",
+            "collection": "daily_cron_and_manual" if config.hosted() else "local_worker"}
+
+
 @app.get("/api/status")
 def api_status():
     engine = compiler.find_engine()
@@ -175,6 +212,12 @@ def api_status():
         jobs = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
         apps = conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0]
         sent = sum(int(r["sent"] or 0) for r in store.channel_funnel(conn))
+    board_count = (len(config.GREENHOUSE_BOARDS) + len(config.LEVER_BOARDS)
+                   + len(config.ASHBY_BOARDS))
+    if config.hosted():
+        from .hosted_collection import BOARDS
+
+        board_count = len(BOARDS)
     return {
         "engine": engine.kind if engine else None,
         "provider": provider,
@@ -184,8 +227,7 @@ def api_status():
         "jobs": jobs,
         "applications": apps,
         "sent": sent,
-        "boards": (len(config.GREENHOUSE_BOARDS) + len(config.LEVER_BOARDS)
-                   + len(config.ASHBY_BOARDS)),
+        "boards": board_count,
     }
 
 
@@ -501,7 +543,11 @@ def api_task(name: str):
     return _get_task(name)
 
 
-def _generated_pdf(stored_path: str | None) -> Path | None:
+def _generated_pdf(stored_path: str | None) -> Path | str | None:
+    if config.hosted():
+        from .hosted_files import is_artifact_ref
+
+        return stored_path if is_artifact_ref(stored_path) else None
     if stored_path:
         try:
             path = Path(stored_path).resolve(strict=True)
@@ -521,11 +567,51 @@ def api_pdf(application_id: int):
     path = _generated_pdf(row["pdf_path"]) if row else None
     if path is None:
         raise HTTPException(404, "no PDF for that application")
+    if isinstance(path, str):
+        from .hosted_files import ArtifactError, read_artifact
+
+        try:
+            artifact = read_artifact(path)
+        except FileNotFoundError:
+            raise HTTPException(404, "no PDF for that application") from None
+        except ArtifactError:
+            raise HTTPException(503, "The saved PDF could not be retrieved. Try again.") from None
+        return Response(artifact.data, media_type="application/pdf",
+                        headers={"Content-Disposition": 'inline; filename="resume.pdf"'})
     return FileResponse(path, media_type="application/pdf")
+
+
+async def _hosted_find():
+    from . import hosted_collection, hosted_tasks
+
+    owner = await asyncio.to_thread(hosted_tasks.claim, "find", notes=[], found=0, unique=0, new=0)
+    if owner is None:
+        return JSONResponse({"error": "a search is already running"}, 409)
+    with hosted_tasks.owner_scope(owner):
+        try:
+            result = await asyncio.to_thread(hosted_collection.run_scan)
+            _set_task("find", **result)
+        except Exception:
+            _set_task("find", state="error",
+                      error="The source scan could not finish. Review source coverage and retry.")
+            return JSONResponse({"error": "The source scan could not finish."}, 503)
+    return {"started": True, "completed": True}
+
+
+@app.get("/api/cron/collect")
+async def cron_collect(request: Request):
+    secret = config.env("CRON_SECRET")
+    supplied = request.headers.get("authorization", "")
+    if (not config.hosted() or len(secret) < 32
+            or not hmac.compare_digest(supplied, "Bearer " + secret)):
+        raise HTTPException(401, "Unauthorized")
+    return await _hosted_find()
 
 
 @app.post("/api/find")
 async def api_find(min_score: float = Form(55.0)):
+    if config.hosted():
+        return await _hosted_find()
     # The selector filters the saved board. The shared sweep assesses every posting.
     run_id = await asyncio.to_thread(workbench.reserve_scan)
     if run_id is None:
@@ -557,6 +643,12 @@ async def api_tailor(job_id: int = Form(None), company: str = Form(None),
                      role: str = Form(None), jd_text: str = Form(None),
                      skip_compile: bool = Form(False),
                      allow_new_claims: bool = Form(False)):
+    if config.hosted():
+        return JSONResponse({
+            "error": "Use Résumé Studio for hosted résumé drafts and PDF downloads. "
+                     "Legacy LaTeX tailoring requires a configured local compiler and model.",
+            "href": "/resume", "setup_required": True,
+        }, 422)
     with _LOCK:
         if _TASKS.get("tailor", {}).get("state") == "running":
             return JSONResponse({"error": "a tailoring run is already going"}, 409)
@@ -662,6 +754,16 @@ def index():
 
 @app.get("/workbench", response_class=HTMLResponse)
 def workbench_page():
+    if config.hosted():
+        return HTMLResponse(workspace('''<!doctype html><html lang="en"><head>
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>Résumé workspace · RoleTrail</title></head><body>
+            <main style="max-width:720px;margin:48px auto;padding:24px;font:16px/1.6 system-ui">
+            <h1>Build your résumé in Résumé Studio</h1>
+            <p>Upload or paste your résumé, prepare a draft for a saved job, review the changes,
+            and download an approved PDF.</p><p><a href="/resume">Open Résumé Studio</a></p>
+            <p>The legacy LaTeX workflow runs locally with your compiler and model settings.</p>
+            </main></body></html>''', "resume"))
     return HTMLResponse(workspace(_PAGE, "tailor"))
 
 

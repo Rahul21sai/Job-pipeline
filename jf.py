@@ -417,7 +417,8 @@ class Sweep(NamedTuple):
     job_ids: dict[int, int] | None = None
 
 
-def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
+def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True,
+           source_runner=None, write_guard=None, write_batch_size=None) -> Sweep:
     """Fetch every source, score, dedupe, store, gate, then persist the verdicts.
 
     Extracted from cmd_find so `jf daily` runs *this* sweep rather than a second
@@ -426,12 +427,25 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
 
     Printing lives here too, because every line of it is equally useful in both
     callers — the per-source notes are the only record of a board that died.
+    Hosted callers can fence short write batches with a persistent lease;
+    local callers retain the original two-transaction behavior.
     """
+    if write_batch_size is not None and (type(write_batch_size) is not int or write_batch_size < 1):
+        raise ValueError("write_batch_size must be a positive integer")
+
+    def batches(rows):
+        if write_batch_size is None:
+            return [rows]
+        return [rows[start:start + write_batch_size]
+                for start in range(0, len(rows), write_batch_size)]
+
     if verbose:
         print(f"\n> Searching for {len(profile.target_titles)} target titles "
               f"near {', '.join(profile.locations[:3])}")
 
-    postings, notes = run_sources(profile, config)
+    # A hosted request supplies a small, explicit board scope. The local CLI
+    # keeps its full configured discovery runner and existing behavior.
+    postings, notes = (source_runner or run_sources)(profile, config)
     if verbose:
         for note in notes:
             print(f"  {note}")
@@ -454,24 +468,46 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
     job_ids = {}
     gate_postings = []
     personal_fingerprints = set()
-    with store.session() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        for posting in deduped:
-            saved, prior = store.save_discovered_job(conn, posting)
-            personal_fingerprints.add(saved["fingerprint"])
-            new_count += int(prior is None)
-            job_ids[id(posting)] = saved["id"]
-            if posting.source != saved["source"]:
-                # An aggregator echo was ignored by the store. Its wording
-                # cannot set eligibility on the authoritative job.
-                continue
-            evidence = replace(posting, description=saved["description"] or "",
-                               description_is_summary=bool(saved["description_is_summary"]),
-                               location=saved["location"] or "", url=saved["url"] or "")
-            gate_postings.append(evidence)
-            gate_inputs[id(evidence)] = saved, prior
-        store.save_market_catalog(conn, catalog_postings,
-                                  personal_fingerprints=personal_fingerprints)
+    for batch in batches(deduped):
+        with store.session() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if write_guard is not None:
+                write_guard(conn)
+            for posting in batch:
+                saved, prior = store.save_discovered_job(conn, posting)
+                personal_fingerprints.add(saved["fingerprint"])
+                new_count += int(prior is None)
+                job_ids[id(posting)] = saved["id"]
+                if posting.source != saved["source"]:
+                    # An aggregator echo was ignored by the store. Its wording
+                    # cannot set eligibility on the authoritative job.
+                    continue
+                evidence = replace(posting, description=saved["description"] or "",
+                                   description_is_summary=bool(saved["description_is_summary"]),
+                                   location=saved["location"] or "", url=saved["url"] or "")
+                gate_postings.append(evidence)
+                gate_inputs[id(evidence)] = saved, prior
+            if write_batch_size is None:
+                store.save_market_catalog(conn, catalog_postings,
+                                          personal_fingerprints=personal_fingerprints)
+    if write_batch_size is not None:
+        catalog_unique = dedupe(catalog_postings)
+        if len(catalog_unique) != len(catalog_postings):
+            # Deduplication must span batches, while every observed employer
+            # URL remains available as provenance for a shared requisition.
+            for batch in batches(catalog_postings):
+                with store.session() as conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    if write_guard is not None:
+                        write_guard(conn)
+                    store._remember_posting_sources(conn, batch, store.now())
+        for batch in batches(catalog_unique):
+            with store.session() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if write_guard is not None:
+                    write_guard(conn)
+                store.save_market_catalog(conn, batch,
+                                          personal_fingerprints=personal_fingerprints)
     if verbose:
         print(f"  {new_count} new, {len(deduped) - new_count} already known")
 
@@ -487,10 +523,14 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True) -> Sweep:
                     fetch_jds=fetch_jds, verbose=verbose)
 
     # Persisted *before* anyone is notified, so a failed send loses nothing.
-    with store.session() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        for bucket, entries in buckets.items():
-            for posting, verdict in entries:
+    entries = [(bucket, posting, verdict) for bucket, values in buckets.items()
+               for posting, verdict in values]
+    for batch in batches(entries):
+        with store.session() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if write_guard is not None:
+                write_guard(conn)
+            for bucket, posting, verdict in batch:
                 saved, prior = gate_inputs[id(posting)]
                 jid = saved["id"]
                 current = store.get_job(conn, jid)

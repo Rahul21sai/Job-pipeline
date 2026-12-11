@@ -13,7 +13,7 @@ import sqlite3
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from . import config, connections, eligibility, inbox_sources, mail_digest, store
+from . import config, connections, database, eligibility, inbox_sources, mail_digest, store
 from .discover import adzuna, board_registry, careerjet, goldman, oracle_hcm, workday
 from .profile import search_preferences_path, search_settings
 
@@ -55,6 +55,14 @@ def _intake():
 
 def _boards():
     """Mirror discovery.run_sources by endpoint, excluding query fan-out and watchlists."""
+    if database.hosted():
+        from collections import Counter
+        from .hosted_collection import BOARDS
+
+        counts = Counter(board.kind for board in BOARDS)
+        return [{"id": kind, "label": kind.title(), "count": count,
+                 "enabled": True, "group": _EMPLOYERS}
+                for kind, count in sorted(counts.items())]
     registry = board_registry.load()
     boards = []
 
@@ -138,13 +146,13 @@ def overview():
                 delivery[channel]["state"] = "needs_setup"
     scan = {"latest": None, "last_success": None, "interrupted": False}
     research = {"total": 0, "pending": 0, "recent": []}
-    if path.is_file():
-        try:
+    try:
+        if database.exists(path):
             with closing(connections._open(path)) as conn:
                 conn.execute("BEGIN")
                 scan, research = _history(conn)
-        except (sqlite3.Error, OSError):
-            unavailable = True
+    except (sqlite3.Error, OSError):
+        unavailable = True
     return JSONResponse({
         "intake": _intake(), "delivery": delivery, "boards": boards,
         "board_count": sum(b["count"] for b in boards if b["group"] == _EMPLOYERS),
@@ -159,7 +167,7 @@ def _preview(path, now):
     values = (day, "0", "0", "0")
     email = {"eligible": 0, "review": 0}
     telegram = {"eligible": 0, "review": 0}
-    if path.is_file():
+    if database.exists(path):
         with closing(connections._open(path)) as conn:
             conn.execute("BEGIN")
             tables = connections._tables(conn)
@@ -190,6 +198,6 @@ def digest():
     try:
         payload = _preview(Path(config.DB_PATH), datetime.now(timezone.utc))
     except (sqlite3.Error, OSError, ValueError, mail_digest.MailError):
-        return JSONResponse({"detail": "Check the local database and digest time zone."},
+        return JSONResponse({"detail": "Check workspace storage and the digest time zone."},
                             status_code=503, headers=connections.NO_CACHE)
     return JSONResponse(payload, headers=connections.NO_CACHE)

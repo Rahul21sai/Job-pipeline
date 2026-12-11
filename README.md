@@ -4,7 +4,7 @@
 
 A private dashboard for finding software engineering and AI jobs, deciding which ones deserve time and tracking what happens after applying. It separates employer openings from research leads and flags unknown experience, location and pay. QA, SDET and testing roles are excluded from recommendations.
 
-[Local setup, credentials and collection roadmap](docs/setup-and-roadmap.md) · [Static Vercel demo](examples/vercel-preview/README.md)
+[Local setup, credentials and collection roadmap](docs/setup-and-roadmap.md) · [Private Vercel deployment](docs/vercel-hosting.md)
 
 ## Open the application
 
@@ -24,7 +24,7 @@ Use [Import from Jobs in BLR](http://127.0.0.1:8765/jobs/import) for a saved pub
 
 ## Choose an installation
 
-Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/main) and let them set up their own data. A running instance has a single owner and no login. Keep personal archives, profiles, credentials, exports and generated résumés private.
+Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/main) and let them set up their own data. The local instance has a single owner and no login. The [Vercel deployment](docs/vercel-hosting.md) uses Vercel Authentication for that owner's private workspace, remote libSQL storage and private document storage. It is not a multi-user service. Keep personal archives, profiles, credentials, exports and generated résumés private.
 
 The [product map and design review](docs/product-design.md) explain which features run locally, how to check recommendations and what a future shared service would require.
 

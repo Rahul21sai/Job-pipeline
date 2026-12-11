@@ -85,7 +85,7 @@ def _annual_floor(comp):
 
 
 def greenhouse(token: str, company: str | None = None,
-               with_content: bool = False) -> list[JobPosting]:
+               with_content: bool = False, *, get_json=None) -> list[JobPosting]:
     """Postings from a Greenhouse board.
 
     with_content=False by default. Adding ?content=true returns the full JD HTML
@@ -97,7 +97,7 @@ def greenhouse(token: str, company: str | None = None,
     url = GREENHOUSE_URL.format(token=token)
     if with_content:
         url += "?content=true"
-    payload = _json(url)
+    payload = (get_json or _json)(url)
     out: list[JobPosting] = []
     for job in _jobs(payload, "Greenhouse", "jobs"):
         location = (job.get("location") or {}).get("name", "")
@@ -115,8 +115,8 @@ def greenhouse(token: str, company: str | None = None,
     return out
 
 
-def lever(token: str, company: str | None = None) -> list[JobPosting]:
-    payload = _json(LEVER_URL.format(token=token))
+def lever(token: str, company: str | None = None, *, get_json=None) -> list[JobPosting]:
+    payload = (get_json or _json)(LEVER_URL.format(token=token))
     out: list[JobPosting] = []
     for job in _jobs(payload, "Lever"):
         categories = job.get("categories") or {}
@@ -135,8 +135,8 @@ def lever(token: str, company: str | None = None) -> list[JobPosting]:
     return out
 
 
-def ashby(token: str, company: str | None = None) -> list[JobPosting]:
-    payload = _json(ASHBY_URL.format(token=token))
+def ashby(token: str, company: str | None = None, *, get_json=None) -> list[JobPosting]:
+    payload = (get_json or _json)(ASHBY_URL.format(token=token))
     out: list[JobPosting] = []
     for job in _jobs(payload, "Ashby", "jobs"):
         if job.get("isListed") is False:

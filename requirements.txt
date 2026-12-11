@@ -11,3 +11,8 @@ python-multipart>=0.0.34
 httpx>=0.29.0
 openpyxl>=3.1.5,<4
 tzdata>=2024.1; sys_platform == "win32"
+
+# Hosted persistence; local SQLite remains the default on every platform.
+libsql==0.1.11; sys_platform == "linux"
+cryptography>=44.0,<47
+vercel==0.13.5

@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import base64
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from email.errors import MessageError
 from ipaddress import ip_address
+import hashlib
+import json
 import re
 from secrets import token_urlsafe
 import sqlite3
 from threading import Lock
-from time import monotonic
+from time import monotonic, time
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -21,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import inbox_sources as sources
 from . import leads, mail_import, store
 from .inbox_calendar import InboxProblem
+from .hosted_access import is_hosted, require_owner
 
 router = APIRouter(prefix="/api/intake")
 _MAX_ENCODED = 4 * ((mail_import.MAX_BYTES + 2) // 3)
@@ -67,17 +70,70 @@ class _Pending:
 
 _lock = Lock()
 _pending: OrderedDict[str, _Pending] = OrderedDict()
+_PENDING_TABLE = """CREATE TABLE IF NOT EXISTS hosted_intake_previews (
+    token_hash TEXT PRIMARY KEY, expires REAL NOT NULL, origin TEXT NOT NULL,
+    source TEXT NOT NULL, items_json TEXT NOT NULL
+)"""
+
+
+def _persist_preview(token, origin, source, items):
+    """Only normalized selected links survive a cold start, never original messages."""
+    now = time()
+    with store.session() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(_PENDING_TABLE)
+        conn.execute("DELETE FROM hosted_intake_previews WHERE expires<=?", (now,))
+        count = conn.execute("SELECT COUNT(*) FROM hosted_intake_previews").fetchone()[0]
+        if count >= _PREVIEW_LIMIT:
+            conn.execute("""DELETE FROM hosted_intake_previews WHERE token_hash IN (
+                SELECT token_hash FROM hosted_intake_previews ORDER BY expires,token_hash LIMIT ?)
+                """, (count - _PREVIEW_LIMIT + 1,))
+        conn.execute("INSERT INTO hosted_intake_previews VALUES(?,?,?,?,?)", (
+            hashlib.sha256(token.encode()).hexdigest(), now + _PREVIEW_TTL,
+            origin, source, json.dumps([asdict(item) for item in items]),
+        ))
+
+
+def _save_hosted(selection, origin):
+    digest = hashlib.sha256(selection.token.encode()).hexdigest()
+    try:
+        with store.session() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_PENDING_TABLE)
+            record = conn.execute("""SELECT * FROM hosted_intake_previews
+                                     WHERE token_hash=? AND origin=? AND expires>?""",
+                                  (digest, origin, time())).fetchone()
+            if record is None:
+                raise HTTPException(409, "Preview expired or already saved. Preview this source again.")
+            items = [sources.Signal(**item) for item in json.loads(record["items_json"])]
+            indices = selection.indices
+            if len(set(indices)) != len(indices) or min(indices) < 0 or max(indices) >= len(items):
+                raise HTTPException(422, "Choose distinct links from this preview.")
+            added = 0
+            for index in indices:
+                item = items[index]
+                added += leads.add_signal(conn, kind=item.kind, title=f"{item.platform} research lead",
+                                          url=item.url, source=_PROVENANCE[record["source"]])
+            # Consumption and insertion commit together. A failed batch can be retried.
+            conn.execute("DELETE FROM hosted_intake_previews WHERE token_hash=?", (digest,))
+    except (sqlite3.Error, OSError, ValueError, KeyError, TypeError):
+        raise HTTPException(503, "Could not save these links. Try again after storage is available.") from None
+    return {"added": added, "skipped": len(indices) - added}
 
 
 async def _payload(request, model, limit):
     # The workspace middleware already validates Host and any supplied Origin.
     # Require a browser origin here, even for previews, and exclude remote proxies.
     await leads.local_action(request)
-    host = request.url.hostname
-    try:
-        local = host == "localhost" or ip_address(host).is_loopback
-    except ValueError:
-        local = False
+    if is_hosted():
+        require_owner(request)
+        local = True
+    else:
+        host = request.url.hostname
+        try:
+            local = host == "localhost" or ip_address(host).is_loopback
+        except ValueError:
+            local = False
     if not local or not request.headers.get("origin"):
         raise HTTPException(403, "Use the Sources page on this computer.")
     if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
@@ -144,15 +200,23 @@ async def preview(request: Request):
     more = more or len(items) > mail_import.MAX_LINKS
     items = items[:mail_import.MAX_LINKS]
     if items:
-        with _lock:
-            now = monotonic()
-            while _pending and (len(_pending) >= _PREVIEW_LIMIT or next(iter(_pending.values())).expires <= now):
-                _pending.popitem(last=False)
-            _pending[token] = _Pending(now + _PREVIEW_TTL, request.headers["origin"], payload.source, items)
+        if is_hosted():
+            try:
+                await run_in_threadpool(_persist_preview, token, request.headers["origin"], payload.source, items)
+            except (sqlite3.Error, OSError, ValueError):
+                raise HTTPException(503, "Could not save this preview. Try again after storage is available.") from None
+        else:
+            with _lock:
+                now = monotonic()
+                while _pending and (len(_pending) >= _PREVIEW_LIMIT or next(iter(_pending.values())).expires <= now):
+                    _pending.popitem(last=False)
+                _pending[token] = _Pending(now + _PREVIEW_TTL, request.headers["origin"], payload.source, items)
     return {"token": token, "items": items, "more": more}
 
 
 def _save(selection, origin):
+    if is_hosted():
+        return _save_hosted(selection, origin)
     with _lock:
         record = _pending.get(selection.token)
         if not record or record.origin != origin or record.expires <= monotonic():

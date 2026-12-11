@@ -8,10 +8,11 @@ import json
 import os
 import secrets
 from pathlib import Path
-import sqlite3
 import stat
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
+
+from . import database
 
 
 KEYS = {
@@ -39,11 +40,23 @@ def directory():
 
 
 _held = ContextVar("connector_transaction", default=None)
+_remote_serialized = ContextVar("connector_remote_serialized", default=False)
 
 
 @contextmanager
 def serialized():
     """Keep account replacement and a short local receipt commit mutually exclusive."""
+    if database.hosted():
+        # The vault and app share one remote primary. Holding a vault write
+        # transaction while committing a receipt on another connection would
+        # deadlock SQLite's single writer. Use a committed ownership lock.
+        with database.operation_lock("connector-settings"):
+            marker = _remote_serialized.set(True)
+            try:
+                yield
+            finally:
+                _remote_serialized.reset(marker)
+        return
     with connection(write=True) as db:
         marker = _held.set(db)
         try:
@@ -56,6 +69,24 @@ def serialized():
 def connection(*, write=False):
     if (active := _held.get()) is not None:
         yield active
+        return
+    if database.hosted():
+        lock = (database.operation_lock("connector-settings")
+                if write and not _remote_serialized.get() else nullcontext())
+        with lock:
+            db = database.connect("connector-vault", namespace="vault", read_only=not write)
+            marker = _held.set(db) if write else None
+            try:
+                if write:
+                    db.execute("BEGIN IMMEDIATE")
+                    _schema(db)
+                yield db
+                if write:
+                    db.commit()
+            finally:
+                if marker is not None:
+                    _held.reset(marker)
+                db.close()
         return
     folder = directory()
     path = folder / "connections.sqlite3"
@@ -77,17 +108,12 @@ def connection(*, write=False):
     if not stat.S_ISREG(meta.st_mode) or (os.name == "posix" and
             (meta.st_uid != os.getuid() or meta.st_mode & 0o077)):
         raise OSError("Connector file requires owner-only access.")
-    mode = "rw" if write else "ro"
-    db = sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)
+    db = database.connect(path, read_only=not write, must_exist=True, timeout=5, namespace="vault")
     try:
         if write:
             db.execute("BEGIN IMMEDIATE")
             db.execute("PRAGMA secure_delete=ON")
-            db.execute("CREATE TABLE IF NOT EXISTS identity_key (id INTEGER PRIMARY KEY CHECK(id=1), value BLOB)")
-            db.execute("CREATE TABLE IF NOT EXISTS accounts (provider TEXT PRIMARY KEY, settings BLOB)")
-            db.execute("CREATE TABLE IF NOT EXISTS probes (provider TEXT PRIMARY KEY, ticket TEXT NOT NULL)")
-            db.execute("""CREATE TABLE IF NOT EXISTS checks (provider TEXT PRIMARY KEY,
-                       fingerprint TEXT NOT NULL, result TEXT NOT NULL, checked_at TEXT NOT NULL)""")
+            _schema(db)
         yield db
         if write:
             db.commit()
@@ -95,8 +121,26 @@ def connection(*, write=False):
         db.close()
 
 
+def _schema(db):
+    db.execute("CREATE TABLE IF NOT EXISTS identity_key (id INTEGER PRIMARY KEY CHECK(id=1), value BLOB)")
+    db.execute("CREATE TABLE IF NOT EXISTS accounts (provider TEXT PRIMARY KEY, settings BLOB)")
+    db.execute("CREATE TABLE IF NOT EXISTS probes (provider TEXT PRIMARY KEY, ticket TEXT NOT NULL)")
+    db.execute("""CREATE TABLE IF NOT EXISTS checks (provider TEXT PRIMARY KEY,
+               fingerprint TEXT NOT NULL, result TEXT NOT NULL, checked_at TEXT NOT NULL)""")
+
+
 def _codec(raw, encrypt):
     """DPAPI uses the current Windows user. POSIX access is enforced at open."""
+    if database.hosted():
+        try:
+            from cryptography.fernet import Fernet, InvalidToken
+        except ImportError:
+            raise OSError("Hosted connector settings require the cryptography package.") from None
+        try:
+            cipher = Fernet(os.environ.get("JF_CREDENTIALS_KEY", "").encode("ascii"))
+            return cipher.encrypt(raw) if encrypt else cipher.decrypt(raw)
+        except (ValueError, UnicodeError, InvalidToken, TypeError):
+            raise OSError("Hosted connector settings require the correct JF_CREDENTIALS_KEY.") from None
     if os.name != "nt":
         return raw
     import ctypes
@@ -135,7 +179,8 @@ def _unpack(raw):
 
 
 def _table(db, name):
-    return db and db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?", (name,)).fetchone()
+    return db and db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
+                             (database.table_name(name, "vault"),)).fetchone()
 
 
 _snapshot = ContextVar("connector_snapshot", default=None)
@@ -179,6 +224,11 @@ def unpinned():
 def setting(key):
     provider = OWNER.get(key)
     if not provider:
+        return None
+    if database.hosted() and not (os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN")):
+        # Configuration may be imported to render a readiness error. Returning
+        # no override here creates no files; every database operation still
+        # rejects missing hosted credentials.
         return None
     values = account(provider)
     return values.get(key, "") if values is not None else None

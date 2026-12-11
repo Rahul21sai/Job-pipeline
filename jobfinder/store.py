@@ -8,15 +8,20 @@ Over enough applications that answers whether coverage correlates with replies.
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from itertools import islice
 from pathlib import Path
 
-from . import config
+from . import config, database
 from .discover.base import dedupe, employer_identity, from_employer, posting_url_alias
+
+_HOSTED_SCHEMA_READY = set()
+_HOSTED_SCHEMA_LOCK = threading.Lock()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -229,13 +234,28 @@ def _migrate(conn: sqlite3.Connection) -> None:
 
 def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
     path = Path(db_path or config.DB_PATH)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path))
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.executescript(SCHEMA)
-    _migrate(conn)
-    return conn
+    database.prepare_parent(path)
+    conn = database.connect(path)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        if database.hosted():
+            url, token = database._settings()
+            identity = (url, hashlib.sha256(token.encode()).digest(), str(path.resolve()))
+            # Functions may handle concurrent requests in one process. Mark the
+            # immutable deployment schema ready only after every migration commits.
+            with _HOSTED_SCHEMA_LOCK:
+                if identity not in _HOSTED_SCHEMA_READY:
+                    conn.executescript(SCHEMA)
+                    _migrate(conn)
+                    _HOSTED_SCHEMA_READY.add(identity)
+        else:
+            conn.executescript(SCHEMA)
+            _migrate(conn)
+        return conn
+    except BaseException:
+        conn.close()
+        raise
 
 
 @contextmanager

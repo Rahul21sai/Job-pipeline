@@ -13,7 +13,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urldefrag
 
-from . import config, eligibility, market, notify
+from . import config, database, eligibility, market, notify
 from .discover import ats_boards, board_registry
 from .profile import search_preferences_path, search_settings
 
@@ -338,10 +338,10 @@ def main(argv=None):
         p.error("--send and --dry-run cannot be combined")
     if args.send and not notify.configured(config):
         p.error("set the owner Telegram bot and chat in local .env before using --send")
-    args.db.parent.mkdir(parents=True, exist_ok=True)
+    database.prepare_parent(args.db)
     rc = 0
     evidence = market.load_evidence()
-    with closing(sqlite3.connect(args.db)) as db:
+    with closing(database.connect(args.db, namespace="watch")) as db:
         db.row_factory = sqlite3.Row
         _init(db)
         if ident:
