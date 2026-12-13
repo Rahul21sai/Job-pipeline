@@ -1,6 +1,6 @@
 # RoleTrail application assistant
 
-Use this local Chrome or Edge extension to copy candidate contact details from a prepared RoleTrail job into blank, individually reviewed fields on a supported employer application. The fields are first name, last name, full name, email, phone, LinkedIn profile, GitHub profile, portfolio and city.
+Use this local Chrome or Edge extension to save a public job for review in RoleTrail or to fill selected contact fields on a supported employer application.
 
 ## Install
 
@@ -8,16 +8,27 @@ Use this local Chrome or Edge extension to copy candidate contact details from a
 2. Open the browser’s Extensions page, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
 3. Pin **RoleTrail Application Assistant** to your toolbar.
 
+## Capture a job
+
+1. Open a public job listing. In the extension, choose **Capture a job** and **Read this posting**. This works on supported posting URLs from Greenhouse, Lever, Ashby, Workday and Amazon. If the page is unsupported or parsing fails, use **Enter manually**.
+2. Check the public link, posting ID, employer, role, location and description. Remove private information. The description is limited to 3,000 characters. Choose **Copy for RoleTrail**. If the browser blocks clipboard access, copy the selected text manually.
+3. Choose **Open local import** for the default local port 8765, or open **Autofill → Capture a job** in your local workspace. Paste and click **Preview details**. You can also paste a plain job description and enter the link and details yourself.
+4. Check the details and choose **Save research link**. This saves only the public link, role and employer in Research. For recognised employer postings, verify the details on the original page, confirm and select **Add verified snapshot**. This adds the location and description to a new job in **All jobs**. Existing jobs keep their earlier details. For other links, verify the official employer posting through the Research inbox.
+
+Capture runs on the active tab only when you ask. The extension reads visible posting text outside form controls. The clipboard copy remains accessible to other apps until you replace it. No job data is sent to RoleTrail until you save it in the local workspace.
+
 ## Use prepared details
 
 1. Open the job’s **Autofill** screen in your local RoleTrail app. Review the candidate details and prepare them for that job.
 2. Open the extension on the RoleTrail tab and click **Use prepared application**. Check the employer’s address and the job title and company displayed by the extension. Click **Open employer application**.
-3. Open the extension again in the employer tab and click **Preview**. Check each proposed value and select the fields you want to fill.
+3. Open the extension again in the employer tab and click **Preview**. Check each proposed value and its source. Use **Edit** for a one-time correction, then preview again. Edits clear previous selections and last only in the current popup. Select the fields you want to fill.
 4. Click **Fill reviewed fields** and check the form. Attach your chosen tailored PDF, answer the remaining questions and submit on the employer page. Record the application in RoleTrail after you confirm submission.
 
 You can also open a supported employer form directly, type your details into the extension and follow the same preview and selection steps. The employer may save edits as you fill. Removing prepared details from the extension leaves the employer form as you see it.
 
 ## Supported forms
+
+Supported fields are first name, last name, full name, email, phone, LinkedIn profile, GitHub profile, portfolio and city.
 
 | Employer host | Posting path |
 |---|---|

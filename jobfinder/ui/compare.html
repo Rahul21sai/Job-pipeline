@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compare employers · RoleTrail</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to comparison</a>
+<!-- WORKSPACE -->
+<main id="content" tabindex="-1">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/jobs?view=all">All jobs</a><span aria-hidden="true">/</span>Compare</nav>
+  <header>
+    <div><h1>Compare employers</h1><p>Compare up to four companies using openings and evidence in your workspace.</p></div>
+    <a class="control" href="/profile">Preferences</a>
+  </header>
+  <div class="toolbar">
+    <label class="lookup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="find" type="search" maxlength="150" aria-label="Search employers and job titles" autocomplete="off" placeholder="Search employers or job titles" aria-controls="suggestions">
+    </label>
+    <span id="count" class="digits">0 / 4</span>
+    <button class="control" type="button" id="clear" hidden>Clear all</button>
+  </div>
+  <section id="choices" aria-label="Employer selection">
+    <div class="section-title"><h2 id="choices-title">Choose employers</h2><button type="button" id="hide" hidden>Done</button></div>
+    <p id="search-status" role="status"></p>
+    <div id="suggestions"></div>
+  </section>
+  <div class="notice" role="status" id="notice"></div>
+  <div id="comparison" tabindex="0" role="region" aria-label="Selected employers" hidden></div>
+  <details class="guide">
+    <summary>How this comparison works</summary>
+    <p>Profile matches use your saved titles, experience and location rules. The comparison includes captured employer postings with clear identities and excludes inactive and submitted jobs. A profile match can still need an employer check.</p>
+    <p>India includes Indian locations, India remote and unrestricted worldwide remote roles. Confirm employment and work authorization with the employer. “New” uses first discovery here, independently of the publication date.</p>
+    <p>Board confirmation requires a recent successful priority check. A failed, late or missing check leaves availability unknown. Reported compensation stays with the original role and currency. Contacts and funding news are research leads.</p>
+  </details>
+</main>
+<dialog id="coverage" aria-labelledby="watch-title">
+  <h2 id="watch-title">Add to monitor</h2><p id="watch-note" role="status"></p>
+  <div id="board-options"></div>
+  <div class="actions"><button type="button" id="cancel" class="control">Cancel</button>
+    <button type="button" id="save" class="control primary" disabled>Save coverage</button></div>
+</dialog>
+<script>/* SCRIPT */</script>
+</body>
+</html>

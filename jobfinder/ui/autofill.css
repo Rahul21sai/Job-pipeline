@@ -58,3 +58,34 @@ body { background: var(--rt-canvas); color: var(--rt-ink); }
 #autofill .contact-field input { padding-right: 50px; }
 #autofill .copy { position: absolute; bottom: 4px; right: 4px; min-height: 32px; border: 0; border-radius: 5px; background: var(--rt-soft); color: var(--rt-link); padding: 4px 6px; font: 650 .76rem/1.3 var(--rt-font); cursor: pointer; }
 #autofill .copy:disabled { visibility: hidden; }
+#autofill .heading h1 {font:640 clamp(22px,2.1vw,26px)/1.25 var(--rt-font);letter-spacing:-.035em}
+#autofill .panel h2 {font:620 17px/1.35 var(--rt-font);letter-spacing:-.022em}
+#autofill .panel {border-radius:var(--rt-radius)}
+#autofill .contact-field input {font-size:14px}
+#packet-fields dd small {display:block;color:var(--rt-secondary);font-size:12px;font-weight:450}
+#packet-fields dd {position:relative;padding-right:44px}
+#packet-fields .edit-field {border:0;border-radius:5px;padding:4px 7px;position:absolute;right:0;top:0;background:var(--rt-soft);color:var(--rt-link);cursor:pointer}
+#autofill #capture {padding:0;margin:0 0 15px;scroll-margin-top:64px}
+#autofill #capture>summary {padding:14px 20px;cursor:pointer;font-size:14px;font-weight:600;color:var(--rt-link)}
+#autofill #capture[open] {padding:0 20px 20px}
+#autofill #capture[open]>summary {padding-inline:0}
+#autofill #capture label {margin-top:12px}
+#autofill #capture-extra {margin-block:16px}
+#autofill #capture-extra>summary {cursor:pointer;font-size:14px;font-weight:550;color:var(--rt-link)}
+#capture textarea {padding:10px;resize:vertical;border-radius:6px;border:1px solid var(--rt-control);font:400 14px/1.55 var(--rt-font);background:var(--rt-canvas);color:var(--rt-ink);width:100%;min-width:0}
+#autofill #capture-snapshot {margin-top:18px;border-top:1px solid var(--rt-border);padding-top:15px}
+#capture-ref {font:12px/1.5 var(--rt-mono);overflow-wrap:anywhere;color:var(--rt-secondary)}
+#autofill #capture .confirm {display:flex;align-items:center;gap:9px;font-weight:470}
+#autofill #capture-confirm {width:16px;height:16px;min-height:0;flex:none}
+#autofill #capture-inbox,#autofill #capture-job {color:var(--rt-link)}
+#autofill #capture [hidden] {display:none!important}
+@media(max-width:760px) {
+  #autofill .fields {grid-template-columns:minmax(0,1fr)}
+  #autofill .contact-field input {font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #capture[open]>:not(summary), #capture-snapshot, #prepared, #packet-fields div {animation:rt-autofill-enter .19s ease-out}
+  #autofill button {transition:transform .14s ease,background-color .14s ease}
+  #autofill button:enabled:active {transform:translateY(1px)}
+  @keyframes rt-autofill-enter {from{opacity:0;transform:translateY(-5px)}}
+}

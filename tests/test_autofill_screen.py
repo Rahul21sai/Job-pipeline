@@ -138,6 +138,12 @@ Object.defineProperty(navigator, "clipboard", {value:{async writeText(value) {
   copied.push(value);
 }}});
 window.fetch = async url => {
+  if (url === "/api/autofill/capture") {
+    return {ok:true, json:async () => ({id:12, added:true, posting_id:"123", posting_url:"https://boards.greenhouse.io/acme/jobs/123"})};
+  }
+  if (url === "/api/research/signals/12/opening") {
+    return {ok:true, json:async () => ({added:true, catalog_id:"sample"})};
+  }
   if (url.endsWith("/packet")) {
     packetRequests++;
     return {ok:true, json:async () => (PACKET)};
@@ -176,6 +182,42 @@ const prepare = document.querySelector("#prepare");
   email.value = "different@example.test";
   email.dispatchEvent(new Event("input", {bubbles:true}));
   check(copy.disabled && prepare.disabled && !stage.textContent, "dirty values clear packet");
+
+  const field = key => document.getElementById("capture-" + key);
+  const enter = (key, value) => {
+    field(key).value = value;
+    field(key).dispatchEvent(new Event("input", {bubbles:true}));
+  };
+  const preview = text => {
+    enter("paste", text);
+    field("preview").click();
+  };
+  const first = JSON.stringify({schema:"roletrail.capture.v1", url:"https://boards.greenhouse.io/acme/jobs/123",
+    title:"Engineer", company:"Acme", location:"Delhi", requirements:"Java"});
+  const empty = (...names) => names.every(name => !field(name).value);
+  preview(first);
+  check(field("requirements").value === "Java" && field("extra").open, "preview public details");
+  enter("url", "https://boards.greenhouse.io/other/jobs/456");
+  check(empty("company","title","location","requirements"), "a different job clears details");
+  preview(first);
+  field("save").click();
+  await settle();
+  field("confirm").click();
+  check(!field("add").disabled, "explicit confirmation");
+  preview("A".repeat(3100));
+  check(empty("url","company","title","location") && field("add").disabled && !field("confirm").checked,
+    "a new description clears the previous identity and confirmation");
+  check(field("status").textContent.includes("3,000"), "truncation disclosed");
+  enter("url", "https://boards.greenhouse.io/other/jobs/456");
+  check(field("requirements").value.length === 3000, "manual URL preserves fresh description");
+  preview(first);
+  field("save").click();
+  await settle();
+  field("confirm").click();
+  field("add").click();
+  await settle();
+  check(empty("url","company","title","location","requirements") && !field("job").hidden,
+    "successful snapshot clears the previous job");
   document.querySelector("#fixture-status").textContent = "ok";
 })().catch(error => { document.querySelector("#fixture-status").textContent = error.message; });
 </script>

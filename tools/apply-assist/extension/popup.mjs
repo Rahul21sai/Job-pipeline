@@ -1,4 +1,4 @@
-import {supportedPage, inspectOrFill} from "./assist.mjs";
+import {supportedPage, inspectOrFill, captureTarget, readJob} from "./assist.mjs";
 import {labels, localJob, readPacket, validatePacket} from "./packet.mjs";
 
 const $ = id => document.getElementById(id);
@@ -78,8 +78,24 @@ function display(answer, values, write) {
         else review.selected.delete(key);
         $("fill").disabled = !review.selected.size;
       });
+      const source = document.createElement("small");
+      const original = packet?.values[key];
+      source.textContent = !packet ? "Entered in this popup"
+        : values[key] === original ? "Saved contact profile · " + labels[key]
+        : original ? "Edited here · Profile has “" + original + "”" : "Entered here · No saved value";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "edit";
+      edit.textContent = "Edit " + labels[key].toLowerCase();
+      edit.addEventListener("click", () => {
+        resetReview();
+        $("profile").open = true;
+        $(key).readOnly = false;
+        $(key).focus();
+        status("This correction applies to the current popup only. Preview again to select fields.");
+      });
       label.append(box, value);
-      li.append(label);
+      li.append(label, source, edit);
     } else {
       li.textContent = labels[key] + " — " + result;
     }
@@ -101,10 +117,14 @@ async function run(write) {
       await forget("Prepared details expired or belong to another posting.");
       return;
     }
-    if (!write && !current && !keys.every(key => $(key).reportValidity())) return;
+    if (!write && !keys.every(key => $(key).reportValidity())) return;
     const values = write
       ? Object.fromEntries([...approved.selected].map(key => [key, approved.values[key]]))
-      : current?.values || Object.fromEntries(keys.map(key => [key, $(key).value.trim()]));
+      : Object.fromEntries(keys.map(key => [key, $(key).value.trim()]));
+    if (!write && current && !validatePacket({...current, values}, current.job.id)) {
+      status("Check your edited contact details, then preview again.");
+      return;
+    }
     const token = write ? approved.token : crypto.randomUUID();
     const [result] = await chrome.scripting.executeScript({
       target:write ? {tabId:target.id,documentIds:[approved.documentId]} : {tabId:target.id,frameIds:[0]},
@@ -192,11 +212,111 @@ $("forget").addEventListener("click", () => forget("Prepared details removed."))
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (id !== target?.id || !("url" in change || change.status === "loading")) return;
   pageChanged = true;
+  $("capture").hidden = true;
+  $("copy-manual").value = "";
+  for (const key of captureKeys) $("capture-" + key).value = "";
   if (packet) void forget("The page changed. Reopen the assistant.");
   else {
     resetReview();
     showPacket();
     status("The page changed. Reopen the assistant.");
+  }
+});
+
+const captureKeys = ["url", "title", "company", "location", "requirements"];
+let capturedUrl = "";
+function changedCapture() {
+  const posting = captureTarget($("capture-url").value);
+  $("capture-id").textContent = posting ? "Posting ID · " + posting.id : "Save as a research link for verification.";
+  $("capture-status").textContent = "";
+  $("copy-manual").value = "";
+  $("copy-manual").hidden = $("local-import").hidden = true;
+}
+function populateCapture(info = {}) {
+  capturedUrl = info.url || "";
+  for (const key of captureKeys) $("capture-" + key).value = info[key] || "";
+  $("capture-fields").hidden = false;
+  changedCapture();
+}
+for (const key of captureKeys.slice(1)) $("capture-" + key).addEventListener("input", changedCapture);
+$("capture-url").addEventListener("input", () => {
+  const url = $("capture-url").value.trim();
+  if (capturedUrl && capturedUrl !== url) {
+    populateCapture({url});
+    capturedUrl = "";
+    $("capture-status").textContent = "The job link changed. Enter the new posting details.";
+  } else changedCapture();
+});
+$("capture-url").addEventListener("change", () => { capturedUrl = $("capture-url").value.trim(); });
+$("paste-job").addEventListener("click", () => {
+  populateCapture(captureTarget(target?.url) || {});
+  $("capture-status").textContent = "Paste the public URL, title and relevant job text.";
+  $("capture-url").focus();
+});
+$("read-job").addEventListener("click", async () => {
+  const posting = captureTarget(target?.url);
+  if (busy || pageChanged || !posting) return;
+  busy = $("read-job").disabled = $("paste-job").disabled = true;
+  $("capture-fields").hidden = true;
+  changedCapture();
+  $("capture-status").textContent = "Reading posting…";
+  try {
+    if (!await sameTab()) throw new Error();
+    const [response] = await chrome.scripting.executeScript({
+      target:{tabId:target.id,frameIds:[0]}, world:"ISOLATED", func:readJob, args:[target.url]
+    });
+    if (!await sameTab() || !response?.result?.title) throw new Error();
+    populateCapture({...response.result, url:posting.url});
+    $("capture-status").textContent = response.result.requirements
+      ? "Check the extracted details. The description may be shortened."
+      : "Paste the job description to complete this preview.";
+  } catch {
+    if (!pageChanged) {
+      populateCapture(posting);
+      $("capture-status").textContent = "Could not read a single public listing. Enter the details manually.";
+    }
+  } finally {
+    busy = $("read-job").disabled = $("paste-job").disabled = false;
+  }
+});
+$("copy-job").addEventListener("click", async () => {
+  if (pageChanged || busy || $("capture-fields").hidden) return;
+  if (!["capture-url", "capture-title"].every(id => $(id).reportValidity())) return;
+  const fields = Object.fromEntries(captureKeys.map(key => [key, $("capture-" + key).value.trim()]));
+  let url;
+  try {
+    url = new URL(fields.url);
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        !url.hostname.includes(".") || /(?:^|\.)localhost$|\.local$|\.\d+$/.test(url.hostname) ||
+        !fields.title) throw new Error();
+  } catch {
+    $("capture-status").textContent = "Provide a job title and a public HTTPS address.";
+    return;
+  }
+  // Keep only narrowly scoped public job IDs. Show changed URLs before copying.
+  const clean = new URL(url.origin + url.pathname);
+  for (const [key, value] of url.searchParams) {
+    if (/^(?:jk|jobid|job_id|gh_jid|currentJobId)$/i.test(key) && /^[a-z0-9_-]{1,80}$/i.test(value))
+      clean.searchParams.set(key, value);
+  }
+  if (url.href !== clean.href) {
+    capturedUrl = $("capture-url").value = clean.href;
+    changedCapture();
+    $("capture-status").textContent = "Extra link parameters removed. Check this address and choose Copy again.";
+    return;
+  }
+  const payload = JSON.stringify({schema:"roletrail.capture.v1", ...fields});
+  $("local-import").hidden = false;
+  try {
+    await navigator.clipboard.writeText(payload);
+    if (!pageChanged) $("capture-status").textContent = "Copied. Paste in RoleTrail under Autofill → Capture a job. The link below uses port 8765.";
+  } catch {
+    if (pageChanged) return;
+    $("copy-manual").value = payload;
+    $("copy-manual").hidden = false;
+    $("copy-manual").focus();
+    $("copy-manual").select();
+    $("capture-status").textContent = "Use your browser’s Copy command, then paste in RoleTrail under Autofill → Capture a job.";
   }
 });
 
@@ -207,6 +327,14 @@ try {
   const expired = Object.keys(stored).filter(key => key.startsWith(storagePrefix) &&
     !validatePacket(stored[key], stored[key]?.job?.id));
   if (expired.length) await chrome.storage.session.remove(expired);
+  if (!sourceId && !pageChanged) {
+    $("capture").hidden = false;
+    $("capture").open = !supportedPage(target?.url);
+    if (!captureTarget(target?.url)) {
+      $("read-job").hidden = true;
+      $("capture-note").textContent = "Use a public listing link and paste the description. This page will not be read.";
+    }
+  }
   if (sourceId) {
     $("site").textContent = "RoleTrail Autofill · " + new URL(target.url).host;
     $("source").hidden = false;
@@ -231,7 +359,7 @@ try {
     }
   } else {
     if (target && stored[storagePrefix + target.id]) await chrome.storage.session.remove(storagePrefix + target.id);
-    $("site").textContent = "Open RoleTrail Autofill or a supported Greenhouse, Lever or Ashby application.";
+    $("site").textContent = "Use a public posting for capture. Open a supported employer form to fill contact fields.";
   }
 } catch {
   $("site").textContent = "This tab cannot be read. Use the employer form directly.";

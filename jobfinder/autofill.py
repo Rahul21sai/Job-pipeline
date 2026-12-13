@@ -286,3 +286,50 @@ def _prepare(job):
 async def api_prepare_packet(request: Request, origin: str = Depends(_owner_only)):
     job, error = await _payload(request, origin, "job", 2048)
     return error if error is not None else await run_in_threadpool(_prepare, job)
+
+
+def _capture_signal(capture):
+    """Keep pasted links in research until the owner confirms the employer snapshot."""
+    from . import leads
+    from urllib.parse import parse_qsl
+
+    if not isinstance(capture, dict) or capture.keys() != {"url", "company", "title"}:
+        return _error(422, "Review the job link, employer and role.")
+    for key, limit in (("url", 2000), ("company", 200), ("title", 420)):
+        if not _clean_text(capture[key], limit) or capture[key].strip().startswith(("=", "+", "-", "@")):
+            return _error(422, "Check the job link, employer and role.")
+    title, company = capture["title"].strip(), capture["company"].strip()
+    raw = market.public_link(capture["url"].strip())
+    try:
+        parsed = urlsplit(raw)
+        query = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True)
+        allowed = (title and parsed.scheme == "https" and parsed.username is None and parsed.port is None
+                   and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,63}", parsed.hostname or "")
+                   and not parsed.hostname.endswith((".local", ".localhost", ".internal"))
+                   and not parsed.fragment and len(query) <= 1
+                   and all(k.lower() in {"jk", "jobid", "job_id", "gh_jid", "currentjobid"}
+                           and re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", v) for k, v in query))
+    except ValueError:
+        allowed = False
+    if not allowed:
+        return _error(422, "Enter a title and public HTTPS posting link without tracking or private parameters.")
+    url = leads.clean_url(raw)
+    with store.session() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        leads.prepare(conn)
+        added = leads.add_signal(conn, kind="opening", title=title, company=company, url=url,
+                                 source="Browser capture")
+        ident = conn.execute("SELECT id FROM research_signals WHERE url=?", (url,)).fetchone()[0]
+    posting = leads._posting(url)
+    return {"added": bool(added), "id": ident, "posting_url": posting[0] if posting else "",
+            "posting_id": posting[2] if posting else ""}
+
+
+@router.post("/capture")
+async def api_capture(request: Request, origin: str = Depends(_owner_only)):
+    from . import config
+
+    if config.hosted() or request.headers.getlist("x-roletrail") != ["local"]:
+        raise HTTPException(403, "Use the local RoleTrail workspace.")
+    capture, error = await _payload(request, origin, "capture", 16_384)
+    return error if error is not None else await run_in_threadpool(_capture_signal, capture)

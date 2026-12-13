@@ -120,3 +120,66 @@ export function inspectOrFill(expectedUrl, values, write = false, token = null, 
   if (!write && token) globalThis.roleTrailFormReview = {token, fields:reviewed};
   return {fields: result};
 }
+
+/** Strip tracking and referral parameters. Do not inject into portals, inboxes or arbitrary tabs. */
+export function captureTarget(raw) {
+  let url;
+  try { url = new URL(raw); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password || url.port ||
+      url.pathname.length > 1500 || /%|\\|\/\/|\.\./.test(url.pathname) ||
+      url.pathname.split("/").some(part => part && !/^[a-zA-Z0-9][\w.-]{0,150}$/.test(part))) return null;
+  const {hostname:host, pathname:path} = url;
+  const rules = [
+    [/^(?:job-)?boards(?:\.eu)?\.greenhouse\.io$/, /^\/[\w.-]+\/jobs\/(\d{1,18})\/?$/],
+    [/^(?:jobs(?:\.eu)?\.lever\.co|jobs\.ashbyhq\.com)$/, /^\/[\w.-]+\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i],
+    [/^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/, /^\/(?:[a-z]{2}-[A-Z]{2}\/)?[\w.-]+\/job\/(?:[\w.-]+\/){0,3}[\w.-]*_([a-zA-Z-]{0,10}\d[a-zA-Z0-9-]{1,70})\/?$/],
+    [/^(?:www\.)?amazon\.jobs$/, /^\/(?:[a-z]{2}\/)?jobs\/(\d{4,18})(?:\/[\w-]+)?\/?$/]
+  ];
+  for (const [domain, route] of rules) {
+    const match = domain.test(host) && path.match(route);
+    if (match) return {url:url.origin + path, id:match[1]};
+  }
+  return null;
+}
+
+/** Runs only after a click on an allowed employer posting. Never serialize a page or form. */
+export function readJob(expectedUrl) {
+  if (window !== window.top || location.href !== expectedUrl || document.querySelector("input[type=password]"))
+    return null;
+  const skip = "form,input,textarea,button,select,option,script,style,iframe,noscript,template,dialog,[contenteditable],[role=form],[role=textbox],[hidden],[inert],[aria-hidden=true]";
+  function visible(el) {
+    return !el.closest(skip) && (!el.checkVisibility ||
+      el.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) &&
+      getComputedStyle(el).visibility === "visible" && el.getClientRects().length > 0;
+  }
+  function read(selectors, limit) {
+    for (const selector of selectors) {
+      const elements = document.querySelectorAll(selector);
+      if (elements.length !== 1 || !visible(elements[0])) continue;
+      const walker = document.createTreeWalker(elements[0], NodeFilter.SHOW_TEXT);
+      const parts = [];
+      let remaining = limit;
+      for (let n = walker.nextNode(), i = 0; n && remaining > 0 && i < 1500; n = walker.nextNode(), i++) {
+        if (!visible(n.parentElement)) continue;
+        const text = n.nodeValue.slice(0, remaining).replace(/\s+/g," ").trim();
+        if (!text) continue;
+        if (parts.length) remaining--;
+        parts.push(text.slice(0, remaining));
+        remaining -= text.length;
+      }
+      if (parts.length) return parts.join(" ");
+    }
+    return "";
+  }
+  const title = read(['[data-automation-id="jobPostingHeader"]','[itemprop="title"]',
+    ".posting-headline h2", ".app-title", "main h1", "h1"], 420);
+  if (!title) return null;
+  const company = read(['[itemprop="hiringOrganization"] [itemprop="name"]', ".company-name",
+    '[data-automation-id="companyName"]', ".companyName"], 200);
+  const locationText = read(['[itemprop="jobLocation"]', '[data-automation-id="locations"] dd',
+    ".posting-categories .location", ".job__location", ".location"], 300);
+  const requirements = read(['[data-automation-id="jobPostingDescription"]',
+    '[itemprop="description"]', ".job__description", ".section-wrapper.page-full-width",
+    ".job-description", "#job_description", "#content", ".posting-page .content"], 3000);
+  return {title, company, location:locationText, requirements};
+}

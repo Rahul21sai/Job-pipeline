@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS tracker_details (
     posting TEXT, receipt TEXT, filename TEXT,
     sha TEXT REFERENCES tracker_files(sha), follow_up TEXT
 );
+CREATE TABLE IF NOT EXISTS tracker_role_snapshots (
+    app INTEGER PRIMARY KEY REFERENCES applications(id), description TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS tracker_answers (
     app INTEGER PRIMARY KEY REFERENCES applications(id),
     saved TEXT NOT NULL, content BLOB NOT NULL
@@ -322,6 +325,15 @@ def record_sent(
                     resume_version=?,updated_at=? WHERE id=?""",
         (at, channel, filename, store.now(), app),
     )
+    # Keep the linked role as it was when the owner recorded this submission.
+    # Catalog refreshes can replace the description. Never infer a match by title.
+    conn.execute("""
+        INSERT OR IGNORE INTO tracker_role_snapshots(app, description)
+        SELECT a.id, substr(j.description, 1, 65000)
+        FROM applications a JOIN jobs j ON a.job_id = j.id
+        WHERE a.id = ? AND j.url = ? AND a.company = j.company AND a.role = j.title
+            AND j.description_is_summary = 0 AND length(trim(j.description)) > 0
+    """, (app, posting))
     log(conn, app, "Submission recorded", f"{at} via {channel}. PDF: {sha or 'no copy recorded'}")
 
 

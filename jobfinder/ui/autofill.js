@@ -141,7 +141,18 @@
       const term = document.createElement("dt");
       term.textContent = input.labels[0].textContent.trim();
       const description = document.createElement("dd");
-      description.textContent = value;
+      const source = document.createElement("small");
+      source.textContent = "Saved contact profile";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "edit-field";
+      edit.textContent = "Edit";
+      edit.setAttribute("aria-label", "Edit saved " + term.textContent.toLowerCase());
+      edit.addEventListener("click", () => {
+        input.focus();
+        input.select();
+      });
+      description.append(document.createTextNode(value), source, edit);
       const row = document.createElement("div");
       row.append(term, description);
       list.append(row);
@@ -258,5 +269,138 @@
       feedback.textContent = error.message + " Reopen this vacancy to check its delivery receipt before trying again.";
       el("email-preview").hidden = true;
     } finally { check.disabled = button.disabled = false; }
+  });
+})();
+
+(() => {
+  const el = name => document.getElementById("capture-" + name);
+  const section = document.getElementById("capture");
+  if (!section) return;
+  const columns = document.querySelector("#autofill .columns");
+  columns.before(section);
+  function showCapture() {
+    if (location.hash !== "#capture") return;
+    section.open = true;
+    section.scrollIntoView({block:"start"});
+  }
+  showCapture();
+  addEventListener("hashchange", showCapture);
+
+  let lead, boundUrl = "";
+  const keys = ["url", "title", "company", "location", "requirements"];
+  function clearDetails() {
+    for (const key of keys) if (key !== "url") el(key).value = "";
+    boundUrl = "";
+  }
+  function message(text, failed = false) {
+    el("status").textContent = text;
+    el("status").classList.toggle("error", failed);
+  }
+  function reset() {
+    lead = null;
+    el("snapshot").hidden = el("inbox").hidden = el("job").hidden = true;
+    el("confirm").checked = false;
+    el("add").disabled = true;
+    message("");
+  }
+  function check() {
+    el("add").disabled = !lead?.posting_url || !el("confirm").checked ||
+      ["location", "company", "requirements"].some(name => !el(name).value.trim());
+  }
+  el("url").addEventListener("input", () => {
+    reset();
+    if (boundUrl && boundUrl !== el("url").value.trim()) {
+      clearDetails();
+      message("The job link changed. Enter the details for the new posting.");
+    }
+  });
+  el("url").addEventListener("change", () => { boundUrl = el("url").value.trim(); });
+  for (const key of ["title","company"]) el(key).addEventListener("input", reset);
+  for (const key of ["location","requirements"]) el(key).addEventListener("input", () => {
+    el("confirm").checked = false;
+    check();
+  });
+  el("confirm").addEventListener("change", check);
+  el("paste").addEventListener("input", () => {
+    reset();
+    el("save").disabled = Boolean(el("paste").value.trim());
+  });
+  el("preview").addEventListener("click", () => {
+    const text = el("paste").value.trim();
+    if (!text) return message("Paste the extension preview or the job description first.", true);
+    reset();
+    if (text.startsWith("{")) {
+      let data;
+      try { data = JSON.parse(text); } catch { /* Show the same correction for incomplete data. */ }
+      if (data?.schema !== "roletrail.capture.v1" || keys.some(key =>
+          typeof data[key] !== "string" || data[key].length > el(key).maxLength)) {
+        return message("This capture is incomplete. Copy it again or enter the details manually.", true);
+      }
+      for (const key of keys) el(key).value = data[key];
+    } else {
+      clearDetails();
+      el("url").value = "";
+      el("requirements").value = text.slice(0, 3000);
+    }
+    boundUrl = el("url").value.trim();
+    el("extra").open = true;
+    el("paste").value = "";
+    el("save").disabled = false;
+    message((text.startsWith("{") || text.length <= 3000 ? "" : "Only the first 3,000 characters were kept. ") +
+      "Check the title and company, then save the link for review.");
+    el("url").focus();
+  });
+
+  async function save(path, payload, onSuccess) {
+    el("review").disabled = el("preview").disabled = el("paste").disabled = true;
+    try {
+      const response = await fetch(path, {method:"POST",
+        headers:{"Content-Type":"application/json","X-RoleTrail":"local"}, body:JSON.stringify(payload)});
+      const result = await response.json();
+      if (!response.ok) {
+        const reason = result.reason || result.detail;
+        message(typeof reason === "string" ? reason : "Review the posting details and try again.", true);
+        return;
+      }
+      onSuccess(result);
+    } catch {
+      message("Could not confirm the save. Check the Research inbox before retrying.", true);
+    } finally {
+      el("review").disabled = el("preview").disabled = el("paste").disabled = false;
+    }
+  }
+  el("save").addEventListener("click", () => {
+    if (!el("url").reportValidity() || !el("title").reportValidity()) return;
+    const capture = {url:el("url").value.trim(), title:el("title").value.trim(), company:el("company").value.trim()};
+    reset();
+    save("/api/autofill/capture", {capture}, result => {
+      lead = result;
+      boundUrl = capture.url;
+      el("inbox").hidden = false;
+      el("snapshot").hidden = !lead.posting_url;
+      if (lead.posting_url) el("extra").open = true;
+      el("ref").textContent = "Posting ID · " + lead.posting_id;
+      const note = lead.added ? "Link saved." : "Link already in Research.";
+      message(note + (lead.posting_url
+        ? " Confirm the employer, location and description to add this job."
+        : " Verify the official employer posting from the Research inbox. Only the link, title and employer were saved."));
+    });
+  });
+  el("add").addEventListener("click", () => {
+    check();
+    if (el("add").disabled) return;
+    const payload = Object.fromEntries(keys.map(key => [key, el(key).value.trim()]));
+    save("/api/research/signals/" + lead.id + "/opening", {...payload, confirmed:true}, result => {
+      el("job").href = "/jobs?view=all&job=" + encodeURIComponent(result.catalog_id);
+      el("job").hidden = false;
+      el("snapshot").hidden = true;
+      el("url").value = "";
+      clearDetails();
+      el("confirm").checked = false;
+      el("add").disabled = true;
+      el("extra").open = false;
+      message(result.added ? "Snapshot added to All jobs." : "Linked to the existing job. Earlier details were kept.");
+      lead = null;
+    });
   });
 })();

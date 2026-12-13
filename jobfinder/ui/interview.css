@@ -1,0 +1,68 @@
+.practice, .practice * { box-sizing:border-box }
+.practice [hidden] { display:none!important }
+.practice {
+  max-width:1060px; padding:32px var(--rt-pad) 60px; margin:auto; color:var(--rt-ink);
+  font:450 14px/1.55 var(--rt-font); letter-spacing:-.01em; overflow-wrap:anywhere;
+}
+.practice a { color:var(--rt-link); text-underline-offset:3px }
+.practice .back { color:var(--rt-muted); font-size:13px; text-decoration:none }
+.practice .back:hover { color:var(--rt-link) }
+.practice header { padding:20px 0 24px; border-bottom:1px solid var(--rt-line) }
+.practice h1, .practice h2, .practice p { margin:0 }
+.practice header p { margin:6px 0 3px; font-size:16px; font-weight:520; letter-spacing:-.025em }
+.practice .muted, .practice output { color:var(--rt-muted); font-size:12.5px }
+.practice code { margin-left:4px; font-size:11px; letter-spacing:.02em }
+.practice .session { display:grid; grid-template-columns:minmax(200px,27%) minmax(0,1fr); gap:clamp(22px,4vw,56px); margin-top:28px }
+.practice .session:not(:has(aside:not([hidden]))) { display:block }
+.practice .row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.practice aside strong { font-weight:600 }
+.practice progress { display:block; width:100%; height:4px; margin:12px 0 20px; border:none; border-radius:3px; overflow:hidden; appearance:none; background:var(--rt-soft); accent-color:var(--rt-accent) }
+.practice progress::-webkit-progress-bar { background:var(--rt-soft) }
+.practice progress::-webkit-progress-value { background:var(--rt-accent) }
+.practice button { cursor:pointer; color:var(--rt-ink); font:510 13px/1.5 var(--rt-font); background:var(--rt-surface); border:1px solid var(--rt-border); padding:8px 12px; border-radius:7px }
+.practice button:hover { background:var(--rt-soft) }
+.practice button:disabled { opacity:.55; cursor:default }
+.practice .topics { display:grid; gap:4px }
+.practice [data-jump] { display:flex; align-items:center; gap:10px; min-height:40px; text-align:left; border:none; background:transparent }
+.practice [data-jump] span { font:12px var(--rt-mono); color:var(--rt-muted); flex:none; width:18px }
+.practice [data-jump][aria-current=step] { color:var(--rt-accent); background:var(--rt-active); font-weight:600 }
+.practice [aria-current=step] span { color:inherit }
+.practice .checked span { color:var(--rt-ok) }
+.practice article, .practice .finished { margin-bottom:16px }
+.practice .type { color:var(--rt-accent); font:500 12px var(--rt-mono); letter-spacing:.02em }
+.practice h2 { margin:10px 0 20px; letter-spacing:-.028em; font:595 clamp(19px,1.85vw,23px)/1.37 var(--rt-font); scroll-margin-top:80px }
+.practice h2:focus { outline:none }
+.practice dl { margin:0; padding:2px 16px; border:1px solid var(--rt-line); background:var(--rt-surface); border-radius:var(--rt-radius) }
+.practice dl div { padding:12px 0 }
+.practice dl div + div { border-top:1px solid var(--rt-border) }
+.practice dt { color:var(--rt-muted); font-size:12px; font-weight:530 }
+.practice dd { margin:3px 0 0 }
+.practice details { margin:16px 0 20px; font-size:13px }
+.practice summary { color:var(--rt-link); cursor:pointer; font-weight:550; width:fit-content }
+.practice details p, .practice .finished p { margin:6px 0 16px; color:var(--rt-muted) }
+.practice label { display:block; font-size:13px; font-weight:560 }
+.practice textarea { display:block; resize:vertical; width:100%; margin-top:7px; color:inherit; font:400 14px/1.6 var(--rt-font); padding:11px 13px; border:1px solid var(--rt-control); background:var(--rt-surface); border-radius:var(--rt-radius) }
+.practice textarea::placeholder { color:var(--rt-muted); opacity:1 }
+.practice [data-next] { background:var(--rt-action); color:var(--rt-action-text); border-color:var(--rt-action) }
+.practice [data-next]:hover { background:var(--rt-action-hover) }
+.practice .controls { margin:0 0 14px }
+@media (max-width:960px) {
+  .practice { padding-top:20px }
+  .practice header { padding:14px 0 18px }
+  .practice .session { grid-template-columns:minmax(0,1fr); margin-top:16px; gap:18px }
+  .practice progress { margin:8px 0 10px }
+  .practice .topics { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .practice [data-jump] { font-size:0; padding:0; justify-content:center; gap:0; background:var(--rt-rail) }
+  .practice [data-jump] span { text-align:center; width:auto }
+  .practice [data-jump]:is(:hover,:focus-visible) { background:var(--rt-active) }
+  .practice h2 { margin:8px 0 14px }
+  .practice textarea { font-size:16px }
+  .practice .controls button { min-height:40px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes practice-in { from { opacity:.25; transform:translateX(8px) } to { opacity:1; transform:translateX(0) } }
+  .practice article, .practice .finished, .practice details[open] p { animation:practice-in .18s ease-out }
+  .practice progress::-webkit-progress-value { transition:width .2s ease-out }
+  .practice button { transition:background-color .14s, color .14s, transform .14s }
+  .practice button:active { transform:translateY(1px) }
+}

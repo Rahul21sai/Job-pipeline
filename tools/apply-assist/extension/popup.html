@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>RoleTrail application assistant</title><link rel="stylesheet" href="popup.css"></head>
-<body><header>ROLETRAIL</header><h1>Application assistant</h1>
+<body><header><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V4h8a5 5 0 0 1 0 10H9m4 0 6 6"/></svg>RoleTrail</header><h1>Application assistant</h1>
 <p id="site" role="status">Checking this tab…</p>
 <section id="source" hidden>
 <button id="import" type="button">Use prepared application</button>
@@ -24,6 +24,27 @@
 <div class="buttons"><button id="preview" type="button">Preview</button><button id="fill" type="button" disabled>Fill reviewed fields</button></div>
 <ul id="results"></ul>
 </div>
+<details id="capture" hidden>
+<summary>Capture a job</summary>
+<p id="capture-note">Preview this public posting. Nothing is saved or sent while you review.</p>
+<div class="buttons">
+  <button type="button" id="read-job">Read this posting</button>
+  <button type="button" id="paste-job">Enter manually</button>
+</div>
+<div id="capture-fields" hidden>
+  <label>Posting URL<input type="url" id="capture-url" autocomplete="off" maxlength="2000" required></label>
+  <label>Role<input id="capture-title" autocomplete="off" maxlength="420" required></label>
+  <label>Employer<input id="capture-company" autocomplete="off" maxlength="200"></label>
+  <label>Location<input id="capture-location" autocomplete="off" maxlength="300"></label>
+  <p id="capture-id"></p>
+  <label>Job description · up to 3,000 characters<textarea id="capture-requirements" rows="5" maxlength="3000" autocomplete="off"></textarea></label>
+  <p>Remove private information and check the role, location and posting ID. Copy only the public details.</p>
+  <button type="button" id="copy-job">Copy for RoleTrail</button>
+  <textarea id="copy-manual" rows="3" aria-label="Copy this text manually" readonly hidden></textarea>
+</div>
+<p id="capture-status" role="status"></p>
+<a id="local-import" href="http://127.0.0.1:8765/autofill#capture" target="_blank" rel="noopener noreferrer" hidden>Open local import ↗</a>
+</details>
 <p id="summary" aria-live="polite"></p>
 <footer>Review the employer form, attach your chosen PDF, answer screening questions and submit it yourself.</footer>
 <script type="module" src="popup.mjs"></script></body></html>

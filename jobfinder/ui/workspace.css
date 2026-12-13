@@ -139,3 +139,21 @@ body:has(.rt-rail) :focus-visible {outline:2px solid var(--rt-focus);outline-off
   *,*::before,*::after {animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
 @media print { .rt-rail,#rt-palette {display:none} body:has(.rt-rail) {padding-left:0} }
+
+/* Keep navigation anchored as the working area changes. */
+@media (prefers-reduced-motion:no-preference) {
+  @view-transition {navigation:auto}
+  .rt-rail {view-transition-name:rt-rail}
+  ::view-transition-old(root) {animation:rt-depart 95ms ease-in both}
+  ::view-transition-new(root) {animation:rt-arrive 165ms ease-out both}
+  ::view-transition-group(rt-rail) {animation-duration:120ms}
+  .rt-rail #site-nav :is(a,summary), .rt-rail .rt-themes button, #rt-results [role=option] {
+    transition:color 120ms,background-color 120ms
+  }
+  .rt-rail #site-nav a>svg {transition:transform 140ms ease-out}
+  .rt-rail #site-nav a:hover>svg {transform:translateX(2px)}
+  #rt-palette[open], .rt-rail #rt-open:checked~#site-nav {animation:rt-reveal 150ms ease-out}
+  @keyframes rt-depart {to {opacity:0}}
+  @keyframes rt-arrive {from {opacity:.1;transform:translateY(5px)}}
+  @keyframes rt-reveal {from {opacity:.2;transform:translateY(-6px)}}
+}

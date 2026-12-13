@@ -231,7 +231,6 @@ body:has(dialog[open]) { overflow:hidden; }
 .detail-body dl+p { margin-top:10px; }
 #detail-feedback:not(:empty) { color:var(--rt-error-text); margin-top:8px; }
 .detail .posting-link { white-space:normal; overflow-wrap:anywhere; }
-.posting-link small { display:block; font-size:10px; font-weight:450; }
 .small-presets,
 :root[data-theme=light] #theme-toggle svg:first-child,
 :root[data-theme=dark] #theme-toggle svg:last-child { display:none; }
@@ -307,8 +306,6 @@ body:has(dialog[open]) { overflow:hidden; }
   .detail-bar { padding:8px 14px; }
   .detail .button { min-height:37px; }
   .detail-top { position:relative; }
-  .detail-head { padding-right:102px; }
-  .detail-actions [data-bookmark] { position:absolute; top:16px; right:12px; }
   .detail-actions a { flex:1; }
   .detail-actions .posting-link { flex-basis:100%; }
 }

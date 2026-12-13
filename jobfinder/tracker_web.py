@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode, quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
-from . import catalog, tracker_answers, workspace_ui
+from . import catalog, interview_practice, tracker_answers, workspace_ui
 from .hosted_access import require_owner
 from . import store, tracker as t
 
@@ -134,6 +134,14 @@ def detail(conn, r):
             f" via {esc(OPTIONS.get(r['channel'], r['channel']) or 'unknown')}. "
             f"Confirmation reference <b>{esc(r['receipt'] or 'not recorded')}</b>.</p>"
         )
+        if r["applied_at"]:
+            invite = {"screen": "Prepare for screening", "interview": "Prepare for interview"}.get(
+                stage, "Interview practice")
+            desc += (
+                f'<a class="practice-link" href="/tracker/{app}/practice">'
+                f'{icon("practice")}<span>{invite}<small>6 questions · {esc(r["role"])}</small></span>'
+                f'{icon("right")}</a>'
+            )
         if r["resume_sha256"]:
             desc += (
                 f'<p class="facts"><a href="{endpoint}/resume">Download the submitted PDF</a>'
@@ -224,6 +232,7 @@ def detail(conn, r):
 
 
 ICONS = {
+    "practice": "M8 9h8m-8 4h5M4 4h16v13H9l-5 4z",
     "left": "M15 6 9 12l6 6",
     "right": "M9 6l6 6-6 6",
     "external": "M6 18 18 6M7 6h11v11",
@@ -623,6 +632,24 @@ def change(
         t.action(conn, app, kind, value, at)
 
     return write(app, update)
+
+
+@router.get("/tracker/{app}/practice", response_class=HTMLResponse, dependencies=[Depends(require_owner)])
+def practice(app: int):
+    if not 0 < app < 2**63:
+        raise HTTPException(404, "No such application.")
+    with t.session() as conn:
+        try:
+            record = t.row(conn, app)
+        except KeyError:
+            raise HTTPException(404, "No such application.") from None
+        if not record["applied_at"]:
+            raise HTTPException(409, "Record the actual submission before starting practice.")
+        source = interview_practice.read_source(conn, record)
+    return HTMLResponse(
+        interview_practice.render(record, source),
+        headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"},
+    )
 
 
 @router.get("/api/tracker/{app}/resume")

@@ -46,6 +46,37 @@
       </div>
       <p id="manual-review" class="muted" hidden>Open the original posting and use Copy beside each saved field to complete the form manually.</p>
       <!-- EXTENSION START -->
+      <details id="capture" class="panel">
+        <summary>Capture a job</summary>
+        <p class="muted">Paste a posting from the RoleTrail extension or type the public details. Save the link first, then verify it before adding the job.</p>
+        <label>Extension preview or job description
+          <textarea id="capture-paste" rows="3" maxlength="25000" placeholder="Paste here to start…" autocomplete="off"></textarea>
+        </label>
+        <button type="button" class="action secondary" id="capture-preview">Preview details</button>
+        <fieldset id="capture-review">
+          <legend class="sr-only">Posting details</legend>
+          <label>Public job URL<input type="url" id="capture-url" maxlength="2000" placeholder="https://" required autocomplete="off"></label>
+          <div class="fields">
+            <label>Role<input id="capture-title" maxlength="420" required autocomplete="off"></label>
+            <label>Employer<input id="capture-company" maxlength="200" autocomplete="off"></label>
+          </div>
+          <details id="capture-extra">
+            <summary>Location and job description</summary>
+            <label>Location<input id="capture-location" required maxlength="300" autocomplete="off"></label>
+            <label>Job description · up to 3,000 characters<textarea id="capture-requirements" rows="5" maxlength="3000" autocomplete="off"></textarea></label>
+            <p class="muted">These two fields are saved only when you add a verified snapshot.</p>
+          </details>
+          <button type="button" class="action primary" id="capture-save">Save research link</button>
+          <a class="action secondary" href="/leads" id="capture-inbox" hidden>Open research inbox</a>
+          <div id="capture-snapshot" hidden>
+            <p id="capture-ref"></p>
+            <label class="confirm"><input type="checkbox" id="capture-confirm">I checked this job, its description and location on the employer’s site.</label>
+            <button type="button" class="action primary" id="capture-add" disabled>Add verified snapshot</button>
+          </div>
+        </fieldset>
+        <p id="capture-status" class="feedback" role="status"></p>
+        <a class="action secondary" id="capture-job" hidden>Review this job ↗</a>
+      </details>
       <div id="job-review" hidden>
         <p class="muted">Prepare your saved details for this posting, then use the extension to review the fields it can fill.</p>
         <button id="prepare" type="button" class="action primary" disabled>Prepare autofill</button>

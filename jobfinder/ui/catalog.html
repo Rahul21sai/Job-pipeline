@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#fafafa">
   <title>Opportunities · RoleTrail</title>
-  <style>{{CATALOG_CSS}}</style>
+  <style>{{CATALOG_CSS}}
+{{REVIEW_CSS}}</style>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -59,6 +60,7 @@
           </div>
           <div class="header-actions">
             <button class="button icon-button theme-toggle" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+            {{CAPTURE}}
             <a class="button header-import" href="/jobs/import" title="Import from Jobs in BLR"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Import</a>
             <button class="button dark header-scan" type="button" data-scan><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Scan sources</span></button>
           </div>
@@ -154,6 +156,7 @@
         <button class="refresh-list" id="refresh-list" type="button" title="Reload captured jobs" aria-label="Reload captured jobs"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
         <span id="catalog-time">Loading catalog…</span>
       </div>
+      {{CAPTURE}}
       <a class="footer-import" href="/jobs/import">Import from Jobs in BLR</a>
       <a href="/connections">Manage sources <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </footer>

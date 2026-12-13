@@ -171,3 +171,48 @@ test("prepared details that expire after selection cannot be injected", async ()
     Date.now = originalNow;
   }
 });
+
+test("capturing a public posting is separate from application preview and filling", async () => {
+  const p = await popup(allowed + "?gh_src=test");
+  assert.equal(p.calls.length,0);
+  await p.$("read-job").events.click();
+  assert.equal(p.calls.length,1);
+  assert.equal(p.calls[0].func.name,"readJob");
+  assert.equal(p.$("capture-url").value,allowed);
+  assert.match(p.$("capture-status").textContent,/manually/);
+  p.$("capture-title").value="Engineer";
+  p.$("capture-requirements").value="Java";
+  p.$("capture-url").value=another;
+  p.$("capture-url").events.input();
+  assert.equal(p.$("capture-title").value,"");
+  assert.equal(p.$("capture-requirements").value,"");
+  assert.equal(p.$("capture-url").value,another);
+  assert.equal(p.$("fill").disabled,true);
+  assert.deepEqual(p.stored,{});
+  assert.deepEqual(p.navigation,[]);
+  const other = await popup("https://www.linkedin.com/jobs/view/123456");
+  await other.$("read-job").events.click();
+  assert.equal(other.calls.length,0);
+});
+
+test("reviewed one-off corrections require a fresh preview and leave the profile unchanged", async () => {
+  const p = await popup(allowed,{stored:{"prepared:22":packet()}});
+  await p.$("preview").events.click();
+  const row = p.$("results").items[1];
+  assert.match(row.items[1].textContent,/Saved contact profile/);
+  p.select(1);
+  const email = p.$("email");
+  email.focus = () => {};
+  row.items[2].events.click();
+  assert.equal(email.readOnly,false);
+  assert.equal(p.$("fill").disabled,true);
+  email.value="corrected@example.test";
+  email.events.input();
+  await p.$("preview").events.click();
+  assert.match(p.$("results").items[1].items[1].textContent,/Edited here/);
+  p.select(1);
+  await p.$("fill").events.click();
+  assert.deepEqual(p.calls[2].args[1],{email:"corrected@example.test"});
+  assert.equal(p.stored["prepared:22"].values.email,"ada@example.test");
+  await p.$("forget").events.click();
+});

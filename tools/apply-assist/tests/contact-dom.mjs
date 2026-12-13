@@ -5,7 +5,7 @@ import {spawnSync} from "node:child_process";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
-import {inspectOrFill, supportedPage} from "../extension/assist.mjs";
+import {captureTarget, inspectOrFill, readJob, supportedPage} from "../extension/assist.mjs";
 
 const job = "f73a5698-ab17-4ea6-b4c8-87c24b7684a5";
 test("only supported top-level hosted application paths are accepted", () => {
@@ -112,5 +112,50 @@ test("Chromium renders forms, protects existing data and never submits", {skip: 
     const r=spawnSync(chromium,["--headless","--disable-gpu","--disable-background-networking","--disable-component-update","--no-first-run","--no-sandbox","--user-data-dir="+join(dir,"profile"),"--dump-dom",pathToFileURL(file).href],{encoding:"utf8", timeout:25000});
     assert.equal(r.status,0,r.error?.message || r.stderr);
     assert.match(r.stdout,/<pre id="test-status">PASS<\/pre>/,r.stdout.match(/<pre id="test-status">([^<]+)/)?.[1]||"Missing fixture status");
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("capture accepts a narrow set of posting routes and omits private query data", () => {
+  const green = "https://boards.greenhouse.io/fern/jobs/1234";
+  assert.deepEqual(captureTarget(green+"?token=secret#details"), {url:green, id:"1234"});
+  for (const url of ["https://jobs.lever.co/company/"+job, "https://jobs.ashbyhq.com/company/"+job,
+    "https://employer.wd5.myworkdayjobs.com/careers/job/city/Title_R123", "https://www.amazon.jobs/en/jobs/12345/role"]) {
+    assert.equal(captureTarget(url)?.url,url);
+  }
+  for (const url of ["https://jobs.lever.co/company/"+job+"/apply", "https://jobs.ashbyhq.com/company/"+job+"/application",
+    "https://employer.wd5.myworkdayjobs.com/careers/job/city/Title_R123_US",
+    "https://employer.wd5.myworkdayjobs.com/careers/job/city/Title_1",
+    "https://boards.greenhouse.io/a..b/jobs/122",
+    green.replace(".io", ".io.other.test"), "https://localhost/jobs/1234", "https://www.linkedin.com/jobs/view/1234",
+    "https://jobs.ashbyhq.com/company/", "https://boards.greenhouse.io/fern/jobs/"]) {
+    assert.equal(captureTarget(url),null);
+  }
+});
+
+test("posting capture reads visible job content only", {skip: !chromium && "Set CHROMIUM to the Chromium executable"}, () => {
+  const dir = mkdtempSync(join(tmpdir(),"capture-job-"));
+  try {
+    const file = join(dir,"fixture.html");
+    writeFileSync(file,`<!doctype html><html><body><main><h1>Backend Engineer</h1>
+      <p class="company-name">Test Corp</p><div class="location">Bengaluru</div>
+      <div id="content">Required <strong>Java</strong>
+        <form>private<input value="private"><textarea>private</textarea></form>
+        <div hidden>private</div><div aria-hidden="true">private</div><div contenteditable>private</div>
+        <span style="display:none">private</span><div role="textbox">private</div>
+      </div></main><output id="result"></output>
+      <script>
+        const read = (${readJob.toString()});
+        const result = read(location.href);
+        if (JSON.stringify(result) === JSON.stringify({title:"Backend Engineer",company:"Test Corp",location:"Bengaluru",requirements:"Required Java"})
+            && read(location.href+"#changed")===null) {
+          document.body.insertAdjacentHTML("afterbegin",'<input type="password">');
+          if (read(location.href)===null) document.querySelector("output").textContent="PASS";
+        }
+      </script></body></html>`);
+    const run = spawnSync(chromium, ["--headless", "--disable-gpu", "--disable-background-networking",
+      "--no-first-run", "--no-sandbox", "--user-data-dir="+join(dir,"profile"), "--dump-dom", pathToFileURL(file).href],
+      {encoding:"utf8",timeout:25000});
+    assert.equal(run.status,0,run.error?.message || run.stderr);
+    assert.match(run.stdout,/<output id="result">PASS<\/output>/);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
