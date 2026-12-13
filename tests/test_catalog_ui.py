@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from jobfinder import catalog, config, store
+from jobfinder import catalog, config, store, watch
 from jobfinder.discover.base import JobPosting
 from jobfinder.profile import Profile
 from jobfinder.web import app
@@ -65,6 +65,19 @@ HARNESS = """
       check(select('#cards').dataset.layout === 'grid', 'grid layout selected');
       checkViewport('grid layout');
     }
+    const titles = document.querySelectorAll('#cards h3 a');
+    titles[0].focus();
+    titles[0].dispatchEvent(new KeyboardEvent('keydown', {bubbles:true, key:'ArrowDown'}));
+    check(document.activeElement === titles[1], 'down moves to next title');
+    titles[0].click();
+    await until('ready to navigate in the drawer', () => select('#detail h1') && select('[data-step="1"]'));
+    const firstId = parameter('job');
+    select('#detail h1').dispatchEvent(new KeyboardEvent('keydown', {bubbles:true, key:'ArrowDown', altKey:true}));
+    await until('second opening replaces the first', () => select('#detail h1') && parameter('job') !== firstId);
+    check(select('#job-pager span').textContent === '2 / 24', 'page position matches selection');
+    select('[data-back]').click();
+    await until('one back returns to feed', () => settled() && !parameter('job') && count() === 24);
+    check(!select('#panel-evidence'), 'private panel removed on close');
     choose('sort', 'title');
     await until('title sorting', () => settled() && select('#cards h3')?.textContent.includes('Backend Engineer'));
     check(parameter('sort') === 'title', 'sort in URL');
@@ -116,6 +129,16 @@ HARNESS = """
     check(select('#detail h1').textContent.includes('<strong data-fixture>'), 'detail title remains literal');
     check(select('#detail [href^="https://jobs.lever.co/fixture/"]'), 'official posting link');
     check(select('#detail [href^="/workbench?job_id="]'), 'résumé workbench link');
+    await until('private job review loaded', () => select('[data-evidence]'));
+    select('[data-evidence]').click();
+    check(select('#tab-evidence').getAttribute('aria-selected') === 'true' &&
+      !select('#panel-evidence').hidden, 'evidence opens from summary');
+    select('#tab-evidence').dispatchEvent(new KeyboardEvent('keydown', {bubbles:true,key:'ArrowRight'}));
+    check(!select('#panel-referral').hidden && document.activeElement === select('#tab-referral'),
+      'arrow selects and focuses the next tab');
+    check(!select('#detail [data-fixture]'), 'review markup stays escaped');
+    select('#tab-overview').click();
+    check(!select('#panel-overview').hidden, 'overview returns');
     const teamLink = [...document.querySelectorAll('nav a[data-page="agent"]')]
       .find(link => link.getClientRects().length);
     check(teamLink && new URL(teamLink.href).searchParams.get('job') === parameter('job'),
@@ -162,6 +185,7 @@ HARNESS = """
 @pytest.mark.parametrize("width", [375, 1366])
 def test_catalog_in_chromium(chromium, tmp_path, monkeypatch, width):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "catalog.db")
+    monkeypatch.setattr(watch, "STATE", tmp_path / "monitor.db")
     monkeypatch.setattr(catalog, "load_profile", lambda: Profile(
         target_titles=["Backend Engineer"], locations=["India"],
         years_experience_start="2024-01-01", custom_search=True,
@@ -200,7 +224,7 @@ def test_catalog_in_chromium(chromium, tmp_path, monkeypatch, width):
 
     with ThreadingHTTPServer(("127.0.0.1", 0), CatalogHandler) as server:
         origin = f"http://127.0.0.1:{server.server_port}"
-        with TestClient(app, base_url=origin) as client:
+        with TestClient(app, base_url=origin, client=("127.0.0.1", 50000)) as client:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
