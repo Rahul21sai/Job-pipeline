@@ -43,6 +43,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from functools import lru_cache
 
 # Reused rather than reimplemented: this already correctly reads
 # "Remote - United States" as restricted and bare "Remote" as unrestricted, and
@@ -559,6 +560,7 @@ def is_qa_title(title: str) -> bool:
     return bool(_QA_TITLE.search(tokens)) or (title or "").strip() == "SET"
 
 
+@lru_cache(maxsize=50_000)  # The same target titles are compared with every job.
 def _role_tokens(title: str) -> str:
     tokens = _tokens(title)
     tokens = re.sub(r"\b(sde|swe)([1-5]|i{1,3}|iv|v)\b", r"\1 \2", tokens)

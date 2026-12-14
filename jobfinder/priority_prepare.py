@@ -8,7 +8,7 @@ import time
 
 from fastapi import HTTPException
 
-from . import catalog, config, resume_workspace as studio, store, tracker, workflow_agent
+from . import alert_policy, catalog, config, resume_workspace as studio, store, tracker, workflow_agent
 from .discover import ats_boards
 from .profile import load_profile
 from .watch import priority_order
@@ -73,8 +73,8 @@ def capture(db, board, company, raw, now, include_undated, limit, prefer_india):
         SELECT p.*, c.digest FROM priority_posts p LEFT JOIN priority_captures c
           ON p.board=c.board AND p.ident=c.ident
         WHERE p.board=? AND p.live=1 AND p.first_seen>=?
-          AND ((p.state IN ('ready','sent','uncertain','duplicate') AND p.published BETWEEN ? AND ?)
-               OR (? AND p.published IS NULL AND p.state IN ('undated','sent','uncertain','duplicate')))
+          AND ((p.state IN ('ready','screened','sent','uncertain','duplicate') AND p.published BETWEEN ? AND ?)
+               OR (? AND p.published IS NULL AND p.state IN ('undated','screened','sent','uncertain','duplicate')))
         ORDER BY p.first_seen,p.ident
     """, (board, now - 86400, now - 86400, now, include_undated)).fetchall()
     if not rows:
@@ -82,6 +82,8 @@ def capture(db, board, company, raw, now, include_undated, limit, prefer_india):
     # Follow changes during the first day without sending a second notification.
     # Record a fingerprint only, never another copy of the master or raw payload.
     selected, postings, lines = [], [], []
+    profile = load_profile()
+    based_on = alert_policy.revision(profile)
     master = MASTER.read_text(encoding="utf-8-sig").strip() if MASTER.is_file() else ""
     for row in priority_order(rows, prefer_india):
         try:
@@ -94,7 +96,7 @@ def capture(db, board, company, raw, now, include_undated, limit, prefer_india):
         fields = [posting.title, posting.location, posting.url, posting.description,
                   posting.description_is_summary, posting.employment_type, posting.workplace_type,
                   posting.source_expires_at,
-                  bool(master)]
+                  bool(master), based_on]
         digest = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
         if row["digest"] != digest:
             selected.append((row, digest))
@@ -103,7 +105,7 @@ def capture(db, board, company, raw, now, include_undated, limit, prefer_india):
             break
     if not postings:
         return lines
-    result = _sweep(load_profile(), fetch_jds=False, classify=False, verbose=False,
+    result = _sweep(profile, fetch_jds=False, classify=False, verbose=False,
                     source_runner=lambda *_: (postings, []))
     for (row, digest), posting in zip(selected, postings):
         job_id = result.job_ids.get(id(posting))

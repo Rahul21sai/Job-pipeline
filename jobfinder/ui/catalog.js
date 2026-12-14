@@ -87,7 +87,7 @@ let listLoaded = false;
 let lastSnapshot = '';
 let lastRead = 0;
 
-const inactive = new Set(['closed', 'expired', 'archived', 'withdrawn']);
+const inactive = new Set(['closed', 'expired', 'archived', 'withdrawn', 'delisted']);
 const sourceKinds = {
   official: 'Employer career board', discovery: 'Job board or feed',
   manual: 'Added by hand', unknown: 'Source unclassified',
@@ -788,6 +788,7 @@ function detailHTML(job) {
     ['Role category', job.role_family_label], ['Location', job.location], ['Work mode', job.work_mode_label],
     ['Location eligibility', job.market_label], ['Minimum experience', experienceText(job)],
     ['Employment type', job.employment_type], ['Listed compensation', job.pay], ['Posting ID', job.posting_id],
+    ['Requisition', job.requisition_id],
   ];
   const timing = [
     ['Employer posted', posted || 'Not provided'],

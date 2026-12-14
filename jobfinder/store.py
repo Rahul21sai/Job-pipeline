@@ -142,6 +142,12 @@ ELIGIBILITY_BUCKETS = ("eligible", "needs_eyeball", "rejected")
 # holds thousands of job rows from sweeps that take twenty minutes of live
 # fetching to reproduce, so columns are added and nothing is ever dropped,
 # renamed or recreated.
+# The first and second complete checks of the employer board that missed a job.
+LISTING_COLUMNS = (
+    ("requisition_id", "TEXT"),
+    ("missing_since", "INTEGER"),
+    ("delisted_at", "INTEGER"),
+)
 NEW_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
     "jobs": (
         ("identity_url", "TEXT"),
@@ -152,10 +158,12 @@ NEW_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
         ("annual_base_min", "REAL"),
         ("annual_base_currency", "TEXT"),
         ("workplace_type", "TEXT"),
+        *LISTING_COLUMNS,
         ("eligibility", "TEXT"),
         ("eligibility_reasons", "TEXT"),
         ("assessed_at", "TEXT"),
     ),
+    "market_catalog": LISTING_COLUMNS,
     "applications": (
         ("channel", "TEXT"),
         ("applied_at", "TEXT"),
@@ -180,6 +188,7 @@ def active_job_sql(alias: str = "jobs") -> str:
     expires = f"{alias}.source_expires_at"
     return (f"({expires} IS NULL OR {expires} > CAST(strftime('%s', 'now') AS INTEGER))"
             f" AND {alias}.status NOT IN ('archived','closed','expired','withdrawn')"
+            f" AND {alias}.delisted_at IS NULL"
             f" AND {alias}.fingerprint NOT LIKE 'historical:%'"
             f" AND ({alias}.fingerprint LIKE 'board:%' OR NOT EXISTS ("
             f" SELECT 1 FROM jobs authoritative WHERE authoritative.identity_url = {alias}.identity_url"
@@ -317,16 +326,17 @@ def save_market_catalog(conn, postings, *, personal_fingerprints) -> None:
                    "" if key in personal_fingerprints else p.description,
                    p.description_is_summary, p.posted_at, p.first_published, p.source_expires_at,
                    p.req_id, p.employment_type, p.workplace_type, p.annual_base_min,
-                   p.annual_base_currency, stamp, stamp)
+                   p.annual_base_currency, stamp, stamp, p.requisition_id)
 
     conn.executemany(
         """INSERT INTO market_catalog (
             fingerprint, source, company, title, location, url, description,
             description_is_summary, posted_at, first_published, source_expires_at,
             req_id, employment_type, workplace_type, annual_base_min,
-            annual_base_currency, first_seen, last_seen
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            annual_base_currency, first_seen, last_seen, requisition_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(fingerprint) DO UPDATE SET
+            missing_since = NULL, delisted_at = NULL, requisition_id = excluded.requisition_id,
             source = excluded.source, company = excluded.company,
             title = excluded.title, location = excluded.location, url = excluded.url,
             description = excluded.description,
@@ -423,12 +433,14 @@ def _upsert_job(conn, job):
                first_published = ?, annual_base_min = ?, annual_base_currency = ?, workplace_type = ?,
                source_expires_at = ?, company = ?, title = ?, location = ?,
                description = ?, description_is_summary = ?, req_id = ?,
+               requisition_id = COALESCE(NULLIF(?, ''), requisition_id),
+               missing_since = NULL, delisted_at = NULL,
                fit_score = COALESCE(?, fit_score),
                fit_reasons = COALESCE(?, fit_reasons)
                WHERE id = ?""",
             (stamp, url, posting_url_alias(url) or None, source, stamp_source, published, base_min,
              currency, workplace, expires, job.company, job.title, location,
-             description, summary, req, job.fit_score,
+             description, summary, req, getattr(job, "requisition_id", ""), job.fit_score,
              json.dumps(job.fit_reasons) if job.fit_reasons else None,
              existing["id"]),
         )
@@ -439,14 +451,40 @@ def _upsert_job(conn, job):
                              description, description_is_summary, posted_at, source_expires_at,
                              fit_score, fit_reasons,
                              first_seen, last_seen, first_published,
-                             annual_base_min, annual_base_currency, workplace_type, req_id)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                             annual_base_min, annual_base_currency, workplace_type, req_id,
+                             requisition_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (fp, alias or None, job.source, job.company, job.title, job.location,
          job.url, description, summary, job.posted_at, expires, job.fit_score,
          json.dumps(job.fit_reasons) if job.fit_reasons else None,
-         stamp, stamp, published, base_min, currency, workplace, req),
+         stamp, stamp, published, base_min, currency, workplace, req,
+         getattr(job, "requisition_id", "")),
     )
     return cursor.lastrowid, None
+
+
+def sync_listings(conn, board, live, checked):
+    """Compare saved jobs with one complete check of their employer board.
+
+    One miss can be a glitch, so a job needs two. Any later sighting, here or in
+    a broad scan, makes it active again. Other boards are never touched.
+    """
+    for table in ("jobs", "market_catalog"):
+        rows = conn.execute(f"""SELECT id,fingerprint,missing_since,delisted_at FROM {table}
+            WHERE source=? AND fingerprint LIKE 'board:%'""", (board,)).fetchall()
+        for row in rows:
+            missing, delisted = row["missing_since"], row["delisted_at"]
+            if row["fingerprint"] in live:
+                change = (None, None)
+            elif missing is None:
+                change = (checked, None)
+            elif delisted is None and missing < checked:
+                change = (missing, checked)
+            else:
+                continue
+            if change != (missing, delisted):
+                conn.execute(f"UPDATE {table} SET missing_since=?,delisted_at=? WHERE id=?",
+                             (*change, row["id"]))
 
 
 def eligibility_evidence(row):

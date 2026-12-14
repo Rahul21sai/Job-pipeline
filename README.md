@@ -1,5 +1,11 @@
 # RoleTrail
 
+## Balaji handoff
+
+Check [plan.md](plan.md) for current progress and the next step. Start with the [engineering specification](ENGINEERING.md) and the [organized resource data](resources/README.md). For an offline first run, replay the company and historical opening imports in a separate database. [Browse the 60 workflows](resources/workflows.csv) to find their code and recovery steps. All historical listings need a fresh employer check.
+
+## Running RoleTrail
+
 [Graphite & Cobalt design system](DESIGN.md) · [Applications, approvals and source coverage](docs/graphite-workflows.md) · [Continuous monitoring without Docker](docs/monitor-no-docker.md)
 
 Use Ctrl+K or ⌘K to search the workspace. Open **All jobs** to save a view or **Applications** to switch between table and board. Reviewed email delivery is optional and off by default. No access tokens are required to open the local workspace.
@@ -34,7 +40,7 @@ Use [Import from Jobs in BLR](http://127.0.0.1:8765/jobs/import) for a saved pub
 
 ## Choose an installation
 
-Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/main) and let them set up their own data. The local instance has a single owner and no login. The [Vercel deployment](docs/vercel-hosting.md) uses Vercel Authentication for that owner's private workspace, remote libSQL storage and private document storage. It is not a multi-user service. Keep personal archives, profiles, credentials, exports and generated résumés private.
+Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/balaji) and let them set up their own data. The local instance has a single owner and no login. The [Vercel deployment](docs/vercel-hosting.md) uses Vercel Authentication for that owner's private workspace, remote libSQL storage and private document storage. It is not a multi-user service. Keep personal archives, profiles, credentials, exports and generated résumés private.
 
 The [product map and design review](docs/product-design.md) explain which features run locally, how to check recommendations and what a future shared service would require.
 
@@ -45,7 +51,7 @@ Use [the desktop launcher](docs/desktop.md) for the standard setup. The followin
 Run these commands from PowerShell on your personal computer with Git and Python installed. If you already have a checkout, back up your private database and use your updated checkout.
 
 ```powershell
-git clone --branch main https://github.com/Rahul21sai/Job-pipeline.git
+git clone --branch balaji https://github.com/Balaji91221/Job-pipeline.git
 cd Job-pipeline
 .\setup.ps1
 .\.venv\Scripts\python.exe jf.py serve
@@ -54,7 +60,7 @@ cd Job-pipeline
 On Linux or macOS, use Python 3.12 or 3.13.
 
 ```sh
-git clone --branch main https://github.com/Rahul21sai/Job-pipeline.git
+git clone --branch balaji https://github.com/Balaji91221/Job-pipeline.git
 cd Job-pipeline
 python3 -m venv .venv
 . .venv/bin/activate

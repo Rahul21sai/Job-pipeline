@@ -50,6 +50,9 @@ class JobPosting:
     # this it can only guess from the apply URL's last path segment.
     #
     req_id: str = ""
+    # The requisition number to show a person. Employers reuse one across
+    # several postings, so it never identifies or merges jobs.
+    requisition_id: str = ""
     # Separate Greenhouse's first publication from its historically stored update date.
     first_published: str = ""
     annual_base_min: float | None = None

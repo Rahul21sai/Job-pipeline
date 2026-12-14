@@ -348,7 +348,7 @@ def _whatsapp_values(conn, now, day):
     counts = {}
     if {"eligibility", "assessed_at"}.issubset(columns):
         active = ""
-        if "source_expires_at" in columns:
+        if "delisted_at" in columns:
             active = "AND " + store.active_job_sql("j")
         counts = dict(conn.execute(f"""
             SELECT eligibility, COUNT(*) FROM jobs j

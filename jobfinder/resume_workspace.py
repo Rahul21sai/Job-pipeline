@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from time import time
 
 import reportlab
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -371,6 +372,11 @@ def _approve(version, reviewed):
         if posting_changed(job, row):
             raise HTTPException(409, "The posting changed. Review the current details and save a new version before approval.")
         if not row["approved_at"]:
+            status = catalog._status(job, time())
+            if status in catalog._INACTIVE:
+                reason = "no longer listed" if status == "delisted" else status
+                raise HTTPException(409, f"This job is {reason}. The draft is kept. "
+                                         "Confirm with the employer and run a new scan before approving.")
             conn.execute("UPDATE resume_versions SET approved_at=? WHERE id=?",
                          (datetime.now(timezone.utc).isoformat(), version))
         return _version(_get(conn, version))

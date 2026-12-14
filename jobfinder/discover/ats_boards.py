@@ -86,6 +86,12 @@ def _iso_day(value):
         return ""
 
 
+def _requisition(value):
+    """Some boards publish a placeholder such as "See Opening ID" in this field."""
+    text = " ".join(str(value or "").split())
+    return text if re.search(r"\d", text) and len(text) <= 60 else ""
+
+
 def _annual_floor(comp):
     """Lowest published salary across all annual tiers in a single currency."""
     if not isinstance(comp, dict):
@@ -140,8 +146,9 @@ def greenhouse(token: str, company: str | None = None,
             location=location,
             url=job.get("absolute_url", ""),
             description=description, description_is_summary=incomplete,
-            posted_at=(job.get("updated_at") or "")[:10],
+            posted_at=_iso_day(job.get("updated_at")),
             first_published=_iso_day(job.get("first_published")),
+            requisition_id=_requisition(job.get("requisition_id")),
         ))
     return out
 
@@ -187,7 +194,7 @@ def ashby(token: str, company: str | None = None, *, get_json=None) -> list[JobP
             annual_base_min=low, annual_base_currency=currency,
             url=job.get("jobUrl", ""),
             description=description, description_is_summary=incomplete,
-            posted_at=(job.get("publishedAt") or "")[:10],
+            posted_at=_iso_day(job.get("publishedAt")),
         ))
     return out
 

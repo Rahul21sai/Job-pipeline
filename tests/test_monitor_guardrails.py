@@ -43,9 +43,12 @@ def test_malformed_listing_fails_only_its_poll_and_preserves_previous_snapshot(d
     assert db.execute("SELECT last_ok FROM priority_boards WHERE board=?",
                       (SOURCE.board,)).fetchone()[0] == T
     assert [tuple(r) for r in db.execute("SELECT ident,live FROM priority_posts")] == [("id:1", 1)]
-    assert not poll(OTHER, T + 120, posting(4, location=None)).failed
+    # An absent location is a valid listing that waits for review without an alert.
+    assert not poll(OTHER, T + 120, posting(4, location=None), posting(5)).failed
     row = state.reserve(db, T + 120)
-    assert row["board"] == OTHER.board and row["ident"] == "id:4"
+    assert row["board"] == OTHER.board and row["ident"] == "id:5"
+    assert state.reserve(db, T + 120) is None
+    assert db.execute("SELECT state FROM priority_posts WHERE ident='id:4'").fetchone()[0] == "screened"
 
 
 def reserve_one(db):

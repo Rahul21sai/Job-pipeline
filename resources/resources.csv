@@ -1,0 +1,231 @@
+source_ref,category,resource,workflow,url,evidence,use
+R142,ATS portal,Ashby portal,Job boards,https://jobs.ashbyhq.com,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R165,ATS portal,Greenhouse portal,Job boards,https://job-boards.greenhouse.io,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R171,ATS portal,iCIMS,Job boards,https://icims.com,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R173,ATS portal,JazzHR,Job boards,https://applytojob.com,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R179,ATS portal,Jobvite,Job boards,https://jobs.jobvite.com,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R181,ATS portal,Lever portal,Job boards,https://jobs.lever.co,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R200,ATS portal,Recruitee,Job boards,https://recruitee.com,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R218,ATS portal,SmartRecruiters,Job boards,https://jobs.smartrecruiters.com,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R225,ATS portal,Workable,Job boards,https://apply.workable.com,lead,Identify the employer tenant and confirm the full posting before considering a source adapter.
+R226,ATS portal,Workday portal,Job boards,https://myworkdayjobs.com,lead,Look up the employer-specific Workday site and its approved listing path.
+R58,Adapter reference,Ashby,Job boards,https://developers.ashbyhq.com/docs/public-job-posting-api,documented,"Inspect published posting IDs, employer board names and optional compensation fields."
+R62,Adapter reference,Greenhouse,Job boards,https://developers.greenhouse.io/job-board.html,documented,Use the configured employer token and preserve the employer posting URL and ID.
+R63 R168,Adapter reference,Himalayas,Job boards,https://himalayas.app/api,documented,Evaluate the bounded India-filtered feed. Verify explicit time-zone and country requirements.
+R72,Adapter reference,Lever,Job boards,https://github.com/lever/postings-api,documented,Keep the employer site identifier and distinct posting IDs.
+R87,Adapter reference,Workday,Job boards,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/jobfinder/discover/workday.py,documented,Resolve a specific employer tenant and site before enabling its configured adapter.
+agency-8,Agency,Adecco,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-12,Agency,AMS,Cold email,,lead,Research signal only. Verify whether the provider offers a candidate channel in India.
+agency-13,Agency,Cielo,Cold email,,lead,Research signal only. Verify whether the provider offers a candidate channel in India.
+agency-6,Agency,Experis,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-15,Agency,Hays India,Cold email,,lead,Research signal only. Verify whether the provider offers a candidate channel in India.
+agency-9,Agency,Kelly,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-3,Agency,Korn Ferry,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-2,Agency,Michael Page India,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-11,Agency,Randstad Enterprise,Cold email,,lead,Research signal only. Verify whether the provider offers a candidate channel in India.
+agency-1,Agency,Randstad India,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-7,Agency,Robert Walters India,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-14,Agency,Taggd,Cold email,,lead,Research signal only. Verify whether the provider offers a candidate channel in India.
+agency-5,Agency,TeamLease Digital,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-4,Agency,TEKsystems,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+agency-10,Agency,Xpheno,Cold email,,lead,"Locate the official candidate portal. Check role fit, geography and recipient before drafting."
+R8,Code and documentation,Agent research and outreach sources,Cold email,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/research-decisions.md,documented,Trace the source and its limits before adding a provider or automating an action.
+R9,Code and documentation,Application history,Applications,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/application-tracker.md,documented,Count submitted applications from dated applicant confirmations.
+R10,Code and documentation,Collector status and recovery,Job boards,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/collection.md,documented,"Check per-source schedules, account cursors, partial-run receipts and retries."
+R11,Code and documentation,Job catalog and identity,Job boards,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/job-catalog.md,documented,Use requisition and employer evidence before reconciling a publisher copy.
+R13,Code and documentation,Local résumé studio,Résumé and ATS,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/resume-workspace.md,documented,"Inspect evidence-backed bullets, immutable versions, text coverage and PDF checks."
+R14,Code and documentation,Market and eligibility rules,Job boards,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/market.md,documented,"Separate source date from first observation. Apply explicit location, pay and employer classification evidence."
+R15,Code and documentation,Owner connections and receipts,Coordinator,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/connections.md,documented,"Trace configured providers, delivery receipts, local exports and Notion reconciliation."
+R12,Code and documentation,RoleTrail repository baseline,Coordinator,https://github.com/Rahul21sai/Job-pipeline/tree/3f4293c93c7f62fb45d44a6c95c1f7caece2d404,documented,Use the pinned revision for code and test comparisons. Work from the target branch for development.
+R16,Code and documentation,Social intake and account grants,Social intake,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/collection-architecture.md,documented,"Review intake permissions, research leads and shared-link provenance."
+R17,Code and documentation,Workflow agent and reviewed employer forms,Applications,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/workflow-agent.md,documented,"Understand per-job state, short-lived form packets and the employer submission handoff."
+R29,Companion material,Claude workflow companion,Coordinator,https://github.com/mayankjoshii/claude-job-skill,prior_review,"Group material by job, keep the employer ID and link, check the inbox for status."
+R28,Companion material,Hassan automation code,Coordinator,https://github.com/AIwithhassan/ai-job-hunt-with-egolite,prior_review,Preserve local outputs when spreadsheet delivery fails.
+R32,Companion material,n8n workflow guide,Coordinator,https://roadsidecoder.hashnode.dev/i-built-a-job-hunting-bot-with-n8n-complete-guide,prior_review,"Study scheduled capture, extraction, ranking and selective alerts. Keep RoleTrail independent of n8n."
+R30,Companion material,Pratyush search code,Coordinator,https://github.com/perryvegehan/PWP_jobhunt,prior_review,Filter before model calls. Keep the daily read short.
+R27,Companion material,Six specialist agents code,Coordinator,https://github.com/piyush-eon/multi-agent-ai-job-hunter,prior_review,"Keep the vacancy, evaluation, evidence and next task together."
+R31,Companion material,Six specialist agents notes,Coordinator,https://notes.roadsidecoder.com/notes/claude-code-job-hunting-agents,prior_review,"Keep the vacancy, evaluation, evidence and next task together."
+design-1,Design,Attio,Coordinator,https://attio.com/help/reference/managing-your-data/views/create-and-manage-table-views,documented,"Keep compact records, editable columns and saved views."
+design-2,Design,Linear,Coordinator,https://linear.app/docs/search,documented,"Maintain search, keyboard navigation and focus restoration."
+design-4,Design,Simplify,Coordinator,https://simplify.jobs/,documented,Keep the selected job attached to the résumé and application record.
+design-3,Design,Vercel,Coordinator,https://vercel.com/docs/observability/runtime-logs,documented,"Use specific timestamps, useful failures and traceable outcomes."
+R134,Employer lead,2Coms Consulting Pvt Ltd,Job boards,,lead,Shown on Apna in store and field-sales listings. Check the staffing company for genuine engineering roles before prioritizing.
+R135,Employer lead,Actioneer,Job boards,,lead,"Check the engineering team, canonical openings and relevant experience at this company."
+R149,Employer lead,DC Tech Consulting,Job boards,,lead,"Check issuer and requisition on the employer site, level and remote hiring countries before adding a job."
+R162,Employer lead,Fuze,Job boards,,lead,"Verify the employer identity, official posting and its hiring geography. The card alone does not show India eligibility."
+R150,Excluded claim,December hiring budget,Job boards,,excluded,No source for hiring season or budget allocation. Do not use as a ranking factor.
+R189,Excluded claim,Northwind / Brightpath / Cobalt Labs,Job boards,,excluded,Illustration only. Exclude these fictional names from sourcing and hiring counts.
+R193,Excluded claim,Paid label on five boards,Job boards,,excluded,A single graphic does not validate any current pricing or subscription requirement.
+R222,Excluded claim,Unnamed government directory,Job boards,,excluded,The screenshot did not identify this directory. Keep it unresolved and exclude contact data.
+R229,Excluded claim,₹18.5L remote job,Job boards,,excluded,Exclude the unsupported pay anecdote from compensation comparisons.
+guide-7,Funding signal,Entrackr feed,Social intake,https://entrackr.com/rss,documented,Keep the publication URL and article date and deduplicate repeated funding announcements.
+R125,Funding signal,Entrackr weekly reports,Social intake,https://entrackr.com/report/weekly-funding-report,lead,"Record date, source article, company, round, currency and amount if available. Deduplicate both reports across a round. Verify against founder/company/investor before quoting. Match to an open role or keep as speculative outreach."
+guide-8,Funding signal,Inc42 feed,Social intake,https://inc42.com/feed/,documented,Verify funding separately from the existence of an open role.
+R127,Funding signal,Inc42 Funding Galore,Social intake,https://inc42.com/tag/funding-galore/,lead,"Record date, source article, company, round, currency and amount if available. Deduplicate both reports across a round. Verify against founder/company/investor before quoting. Match to an open role or keep as speculative outreach."
+R122,Historical listing,Atlassian requisition 26676,Job boards,https://www.atlassian.com/company/careers/details/26676,lead,Historical example of a backend title paired with frontend criteria. Route conflicting evidence to review.
+guide-6,Historical listing,Parspec Ashby,Job boards,https://jobs.ashbyhq.com/parspec/33854703-7d89-4bf1-9a08-9555f22cd21b/,documented,Historical example only. Recheck the employer board before saving.
+R78,Historical listing,Siemens via Jobs in BLR,Job boards,https://jobsinblr.in/job/25638978/software-developer-engineer,prior_review,Check the final destination. An intermediary link needs employer confirmation.
+guide-5,Historical listing,Superapp Greenhouse,Job boards,https://job-boards.greenhouse.io/superapp/jobs/8859685002,documented,Historical example only. Recheck the employer board before saving.
+R137,Job search,Akademikernes Jobbank,Job boards,,lead,"Examples in an existing Danish-market assistant. Access, supported regions and terms are unverified."
+R140,Job search,Apna,Job boards,,lead,Search manually for eligible engineering roles. Check the actual employer posting.
+R60,Job search,Cutshort,Job boards,https://cutshort.io/,lead,Use native search for early-career engineering roles and recheck the official employer page.
+catalog-cutshort,Job search,Cutshort,Job boards,https://cutshort.io/jobs,manual,"Filter India technology openings by city, role and experience. Check the employer listing."
+R151,Job search,Dynamite Jobs,Job boards,,lead,"Recheck job location, recruiter identity and official employer page. Ignore pricing and salary claims from the reel."
+R154,Job search,Europe Remotely,Job boards,https://europeremotely.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R158,Job search,FlexJobs,Job boards,https://www.flexjobs.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R161,Job search,Freelancer,Job boards,https://www.freelancer.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+catalog-glassdoor,Job search,Glassdoor India,Job boards,https://www.glassdoor.co.in/Job/index.htm,manual,Use company and job search to find leads. Verify the requisition and compensation with the employer.
+catalog-himalayas,Job search,Himalayas,Job boards,https://himalayas.app/jobs/countries/india,manual,Browse remote jobs open to India and check the country and timezone on each listing.
+guide-2,Job search,Himalayas India software search,Job boards,https://himalayas.app/jobs/countries/india/software-engineer,documented,Review country and time-zone eligibility for each listing.
+shared-domain,Job search,hiring.cafe,Job boards,https://hiring.cafe/,lead,Original domain spelling retained separately. Confirm the destination before use.
+R64,Job search,HiringCafe,Job boards,https://hiringcafe.com/,prior_review,Use native search and confirm each posting on the employer site.
+R65,Job search,Indeed,Job boards,https://in.indeed.com/,documented,Save the original listing with its job key. No signed-in scraping.
+R66,Job search,Instahyre,Job boards,https://www.instahyre.com/,lead,Use native search for early-career engineering roles and recheck the official employer page.
+R176,Job search,Jobindex,Job boards,,lead,"Examples in an existing Danish-market assistant. Access, supported regions and terms are unverified."
+R177,Job search,Jobnet,Job boards,,lead,"Examples in an existing Danish-market assistant. Access, supported regions and terms are unverified."
+R67,Job search,Jobright,Job boards,https://jobright.ai/,lead,Compare matched roles to employer-listed countries and job IDs.
+catalog-jobright,Job search,Jobright,Job boards,https://jobright.ai/jobs,manual,Check the location and hiring country on each matched role before saving the employer URL.
+R68,Job search,Jobs in BLR,Job boards,https://jobsinblr.in/,prior_review,Use saved public HTML or a copied detail page. Review the preview before importing.
+guide-1,Job search,Jobs in BLR all jobs,Job boards,https://jobsinblr.in/jobs/,documented,Use a public saved page for local preview and duplicate review.
+R69,Job search,"Jobs in BLR, 1–3 years",Job boards,https://jobsinblr.in/software-engineer-jobs/?exp=1-3,prior_review,Test overlap with the all-jobs page using public saved material or a synthetic fixture.
+R70,Job search,Jobs in the Wild,Job boards,https://jobsinthewild.tal.af/,unavailable,The original review could not reach this source. Recheck before use.
+R71,Job search,Jobs24x,Job boards,https://jobs24x.com/,partial,Treat the public description as a lead. Paid listings remain untested.
+R178,Job search,Jobspresso,Job boards,https://jobspresso.co,lead,Historical directory entry. Check current availability and country restrictions before use.
+R73,Job search,LinkedIn,LinkedIn,https://www.linkedin.com/,documented,Use public links and native alerts. The owner sends their own messages.
+R185,Job search,LinkedIn Jobs,LinkedIn,https://www.linkedin.com/jobs,lead,Historical directory entry. Check current availability and country restrictions before use.
+catalog-naukri,Job search,Naukri,Job boards,https://www.naukri.com/,manual,Use the site's India location and experience filters or its own job alerts.
+R188,Job search,NoDesk,Job boards,https://nodesk.co,lead,Historical directory entry. Check current availability and country restrictions before use.
+R192,Job search,Outsourcely,Job boards,https://www.outsourcely.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R194,Job search,Pangian,Job boards,https://pangian.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R77,Job search,Remjobs,Job boards,https://remjobs.work/,unavailable,The original review could not reach this source. Recheck before use.
+R202,Job search,Remote OK,Job boards,https://remoteok.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R201,Job search,Remote OK Asia,Job boards,https://remoteok.com/asia,lead,Historical directory entry. Check current availability and country restrictions before use.
+R203,Job search,Remote Rocketship,Job boards,https://remoterocketship.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R204,Job search,Remote.co,Job boards,https://remote.co,lead,Historical directory entry. Check current availability and country restrictions before use.
+R205,Job search,Remote4Me,Job boards,https://remote4me.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R206,Job search,Remotees,Job boards,https://remotees.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R207,Job search,RemoteFreelance,Job boards,https://www.remotefreelance.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R208,Job search,RemoteHabits,Job boards,https://remotehabits.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R209,Job search,Remotive,Job boards,https://remotive.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R215,Job search,SimplyHired,Job boards,https://www.simplyhired.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R216,Job search,Skip The Drive,Job boards,https://www.skipthedrive.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R219,Job search,Stack Overflow Jobs,Job boards,https://stackoverflow.com/jobs,lead,Historical directory entry. Check current availability and country restrictions before use.
+R80,Job search,TechReferrals,LinkedIn,https://techreferrals.in/,prior_review,Check whether the referral post maps to an active requisition before drafting a request.
+R221,Job search,Toptal,Job boards,https://www.toptal.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R223,Job search,Virtual Vocations,Job boards,https://www.virtualvocations.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R83,Job search,We Work Remotely,Job boards,https://weworkremotely.com/,lead,Confirm remote country and time-zone restrictions with the hiring company.
+catalog-welcome-to-the-jungle,Job search,Welcome to the Jungle,Job boards,https://www.welcometothejungle.com/en/jobs,manual,"Research employers and job listings, then check the hiring country and work arrangement."
+R84,Job search,Wellfound,Job boards,https://wellfound.com/jobs,lead,Use native search for early-career engineering roles and recheck the official employer page.
+R138,Job search,Wellfound home,Job boards,https://wellfound.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+catalog-workday,Job search,Workday Careers,Job boards,https://workday.wd5.myworkdayjobs.com/Workday,manual,"Use this site for roles at Workday. For other employers, start from each company's careers page."
+R227,Job search,Working Nomads,Job boards,https://www.workingnomads.com,lead,Historical directory entry. Check current availability and country restrictions before use.
+R61,Optional connection,Gmail and Calendar,Cold email,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/inbox.md,documented,Offer a selected mail-label import and individually confirmed calendar entries.
+R75,Optional connection,Notion and Excel,Coordinator,https://github.com/Rahul21sai/Job-pipeline/blob/3f4293c93c7f62fb45d44a6c95c1f7caece2d404/docs/connections.md,documented,Notion has a review queue. Local sync is optional. Excel is a point-in-time export.
+R81,Optional connection,Telegram,Social intake,https://telegram.org/,documented,Forward links from the owner’s account. No arbitrary private chat access.
+R85,Optional connection,WhatsApp,Social intake,https://www.whatsapp.com/,documented,Save public links manually or separately configure an approved owner digest.
+R89 R136,Portfolio,AI2 Incubator,Job boards,https://aihouse.vc/,lead,The ai2incubator.com address redirected here. Founder programs and portfolio jobs are different.
+R90 R139,Portfolio,Antler,Job boards,https://careers.antler.co/jobs,lead,Filter to India or the eligible country and confirm the individual company’s listing.
+R91 R152,Portfolio,Entrepreneurs First,Job boards,https://portfolio.joinef.com/jobs,lead,Search Engineering and India separately. A remote label can still be country-restricted.
+R92 R153,Portfolio,Entrepreneurs Roundtable Accelerator,Job boards,https://www.eranyc.com/jobs/,lead,The page links to the startups themselves. Check original requisitions.
+R93 R159,Portfolio,Forum Ventures,Job boards,https://www.forumvc.com/portfolio,lead,"Use the company pages to identify engineering teams, then confirm openings."
+R94 R166,Portfolio,Gutter Capital,Job boards,https://www.gutter.cc/companies,lead,Look up job boards for the portfolio companies.
+R96 R180,Portfolio,LAUNCH,Job boards,https://launch.co/,lead,Its Apply link is for founders. Start from an individual portfolio company for jobs.
+R97 R186,Portfolio,MuckerLab,Job boards,https://mucker.com/accelerator/,lead,Use Our Companies. Accelerator applications concern founders.
+R95 R167 R172,Portfolio,"SOSV, IndieBio and HAX",Job boards,https://sosv.com/portfolio/,lead,Choose IndieBio or HAX in this shared portfolio. Confirm the target employer and its open positions.
+R98 R228,Portfolio,Y Combinator,Job boards,https://www.ycombinator.com/jobs/role/all/bengaluru,lead,"Select engineering, check each employer’s level, location and working pattern."
+R121 R141,Provider guide,Apollo People Search,LinkedIn,https://docs.apollo.io/reference/people-api-search,lead,"If authorized, review one relevant professional role at a time and keep provenance."
+guide-3,Provider guide,Himalayas API reference,Job boards,https://himalayas.app/docs/remote-jobs-api,documented,Confirm field names and paging before changing the configured adapter.
+guide-4,Provider guide,Himalayas terms,Job boards,https://himalayas.app/terms,documented,Check current use requirements and preserve attribution.
+R128,Provider guide,LinkedIn automated activity policy,LinkedIn,https://www.linkedin.com/help/linkedin/answer/a1341543,lead,Review the provider’s current terms when changing automation. Prefer a saved public link.
+R129,Provider guide,Naukri email alerts,Cold email,https://resume.naukri.com/frequently-asked-questions-faq/how-to-create-free-job-alerts/,lead,Use owner-selected job alerts and verify each destination.
+R33,Repository,250CompanyList,Job boards,https://github.com/KushalVijay/250CompanyList,prior_review,Research employer names. Require employer-specific role and pay evidence before using any figures.
+R34,Repository,AI Job Search,Coordinator,https://github.com/ai-job-search-dev/ai-job-search,prior_review,"Separate the job search, document preparation, application review, interview and outcome stages."
+R35,Repository,AIHawk,Applications,https://github.com/pillow34/aihawk,prior_review,Link recurring application answers and the reviewed document version to one role.
+R36,Repository,ApplyPilot,Applications,https://github.com/ibarrajo/ApplyPilot,prior_review,"Compare the boundary between application preparation, form review and a real submission."
+R37,Repository,career-ops,Coordinator,https://github.com/career-ops-hq/career-ops,prior_review,Design reference for an explicit apply/skip assessment with evidence and next actions.
+R38,Repository,CareerPulse,Coordinator,https://github.com/tcpsyn/CareerPulse,prior_review,Study how status and next actions appear in an application timeline.
+R39,Repository,CareerSync,Cold email,https://github.com/Tomiwajin/CareerSync,prior_review,Compare the organization of employer mail by job and application.
+R40,Repository,FreeHire,Job boards,https://github.com/strelov1/freehire,prior_review,Compare employer monitoring and how a first observation is recorded.
+R42,Repository,get_jobs,Job boards,https://github.com/loks666/get_jobs,prior_review,Study notification patterns. Leave the China-specific platform workflow outside the India pilot.
+R43,Repository,Job search tools topic,Coordinator,https://github.com/topics/job-search-tools,prior_review,An idea index. Review upstream licenses and behavior before importing code.
+R55,Repository,Job-finder predecessor,Coordinator,https://github.com/Rahul21sai/Job-finder,prior_review,"Look up the original Python, eligibility and PDF workflows. Continue implementation in Job-pipeline."
+R44,Repository,JobHunt,Job boards,https://github.com/jamerst/JobHunt,prior_review,Compare saved searches and employer monitoring.
+R45,Repository,JobNavigator,Applications,https://github.com/vesaias/JobNavigator,prior_review,Compare the handoff from a search result to an application record.
+R46,Repository,JobSentinel,Job boards,https://github.com/cboyd0319/JobSentinel,prior_review,Study how search alerts and duplicates are surfaced.
+R47,Repository,JobSpy,Job boards,https://github.com/speedyapply/JobSpy,prior_review,Compare normalized listing fields and provenance. Check permitted access per source independently.
+R48,Repository,JobSync,Coordinator,https://github.com/Gsync/jobsync,prior_review,"Dashboard reference for a timeline linking jobs, resumes, contacts, tasks and interviews. A hosted model is a separate privacy decision even with a local database."
+R49,Repository,JustHireMe,Job boards,https://github.com/vasu-devs/justhireme,prior_review,Study local evidence storage and role-by-role screening.
+R50,Repository,LangHire,Job boards,https://github.com/jaimaann/LangHire,prior_review,Compare screening stages before deciding whether a model would add value.
+R52,Repository,Reactive Resume,Résumé and ATS,https://github.com/reactive-resume/reactive-resume,prior_review,"Compare editing, document preview and readable export."
+R53,Repository,ResumeSkills,Résumé and ATS,https://github.com/Paramchoudhary/ResumeSkills,prior_review,Use only supported achievements. Check wording and reading order against the final PDF.
+R51,Repository,Reverse Engineer Anything,Job boards,https://github.com/morluto/rea,prior_review,Use isolated test cases to distinguish observed actions from guessed product behavior.
+R56,Research tool,Aarivi,LinkedIn,https://aarivi.com/,lead,Compare how relevant contacts are identified. Keep contact details under owner control.
+R57,Research tool,Application kit,Applications,https://superprofile.bio/vp/job-application-kit,partial,The description covers application materials and preparation. Paid files were not accessed.
+R146,Research tool,Cold Email Hall of Fame,Cold email,https://coldemails.world,unavailable,Historical writing reference only. The original review could not verify its availability.
+R124,Research tool,Dossier,Résumé and ATS,https://dossier.aien.me/,lead,"Reviewed its self-hosted, fact-based resume and board tour. Useful privacy and UX reference."
+R74,Research tool,Monid,Job boards,https://monid.ai/lp/job-search,lead,Review advertised search assistance. Validate any listing at the employer.
+R76,Research tool,PrepKit,Applications,https://prepkit-arsh.web.app/#/guides,prior_review,Select an interview guide by country and career stage.
+catalog-prepkit,Research tool,PrepKit,Applications,https://prepkit-arsh.web.app/,manual,Open Guides and choose your region and career stage before preparing for interviews.
+R131,Research tool,Staying Ahead,Job boards,https://stayingahead.ai/linkedin,lead,Treat this community registration page as a research reference.
+R86,Research tool,Wobo,Applications,https://www.wobo.ai/,lead,Compare the application review flow. Keep portal submission with the applicant.
+catalog-instagram,Social channel,Instagram,Social intake,https://www.instagram.com/,manual,Save a public post or reel URL and the company name in the research inbox. Verify the original job or company announcement.
+catalog-substack,Social channel,Substack,Social intake,https://substack.com/,manual,Save the public newsletter article URL and its publication date in the research inbox. Confirm each hiring or funding claim at its source.
+catalog-x,Social channel,X,Social intake,https://x.com/,manual,Save the link to a public company or founder post in the research inbox. Verify the role through the employer before using it.
+R100,Social post,ATS domain searches on X,Social intake,https://x.com/alfamohammed141/status/2128618605411717262,partial,Research employer ATS domains. Verify individual listings on the employer’s own career site.
+R99,Social post,Codebasics Instagram reel,Social intake,https://www.instagram.com/reel/DgsOMSaNudZ/,prior_review,Include one relevant work sample in a referral request. No automatic posting.
+R101,Social post,JustHireMe post on X,Social intake,https://x.com/Vasu_Devs/status/2051770363986825224,partial,Use the linked project as a workflow reference. Verify any employer claims independently.
+R59,Startup search,Bengaluru startup map,Job boards,https://www.bangalorestartupmap.com/,lead,"Identify local employers, then verify the careers URL on each employer’s own site."
+R126,Startup search,Hyderabad Startups Map,Job boards,https://hyderabadstartupsmap.lol/,lead,Research Hyderabad companies and validate their official career pages.
+R79,Startup search,Startup maps,Job boards,https://startupsmap.co.in/,prior_review,Build a company watchlist and follow the employer's careers page. A promotional partnership or funding round is a research signal only.
+R130,Startup search,StartupMap.in,Job boards,https://startupmap.in/startups-in/bangalore,lead,Find Bengaluru companies and validate their official career pages.
+R54,Startup search,Startups Map jobs page,Job boards,https://startupsmap.co.in/jobs,prior_review,Inspect founders’ posts as leads and seek the corresponding employer posting.
+R132,Startup search,Vahan profile,Job boards,https://www.bangalorestartupmap.com/company/vahan,lead,Example of a directory jobs link leading to a search page. Current employer evidence is still required.
+R82,Startup search,VishnuAI,Job boards,https://www.vishnuai.in/ai-job-roles,prior_review,Use AI company names as discovery leads and confirm relevant engineering openings.
+R88,Startup search,YC Jobs,Job boards,https://www.ycombinator.com/jobs,lead,Use native search for early-career engineering roles and recheck the official employer page.
+visual-9,Tool mention,Applyish,Applications,,lead,"Visual comparison only. No purchase, installation or account access required."
+visual-7,Tool mention,Careerflow,Résumé and ATS,,lead,"Visual comparison only. No purchase, installation or account access required."
+R144,Tool mention,Claude,Coordinator,,lead,Paired with Firecrawl in these frames. No service was configured.
+R145,Tool mention,Claude Code,Coordinator,,lead,"Profile, search, drafting and review illustration. A model does not establish eligibility."
+R147,Tool mention,ColdMail Automation,Cold email,,lead,Compare a reviewed one-to-one draft and follow-up. Skip third-party sending workflows.
+R123,Tool mention,Distill,Job boards,https://distill.io,lead,"Optional public-page change detection reference. Review data sharing, cost and permitted use first."
+R157,Tool mention,Firecrawl,Job boards,,lead,Candidate tool for public-source research. Plugin depiction does not establish authorization for a site.
+R163,Tool mention,GetProspect,Cold email,,lead,Optional reference only. Choose an appropriate work contact linked to a real role. Avoid bulk importing or inferring recipients.
+R164,Tool mention,GMass,Cold email,,lead,Reference from a screenshot. Keep campaign sending outside the pilot.
+R170,Tool mention,Hunter,Cold email,,lead,Optional reference only. Choose an appropriate work contact linked to a real role. Avoid bulk importing or inferring recipients.
+R174,Tool mention,JobHunt historical release card,Job boards,,lead,Measure time to first result and full scan duration. Preserve prior application history on rerank.
+R175,Tool mention,JobHunt Pipeline,Job boards,,lead,A document offer alone does not establish runnable software or platform support.
+visual-2,Tool mention,Jobscan,Résumé and ATS,,lead,"Visual comparison only. No purchase, installation or account access required."
+visual-6,Tool mention,Kickresume,Résumé and ATS,,lead,"Visual comparison only. No purchase, installation or account access required."
+visual-10,Tool mention,n8n,Coordinator,,lead,"Visual comparison only. No purchase, installation or account access required."
+R187,Tool mention,Naukri Autopilot,Applications,,lead,Skip automatic profile changes. Keep Naukri sessions and application decisions with the owner.
+R197,Tool mention,Prospeo,Cold email,,lead,Optional reference only. Choose an appropriate work contact linked to a real role. Avoid bulk importing or inferring recipients.
+visual-4,Tool mention,Ramped,Applications,,lead,"Visual comparison only. No purchase, installation or account access required."
+R210,Tool mention,RocketReach,Cold email,,lead,Optional reference only. Choose an appropriate work contact linked to a real role. Avoid bulk importing or inferring recipients.
+visual-1,Tool mention,SignalHire,LinkedIn,,lead,"Visual comparison only. No purchase, installation or account access required."
+visual-3,Tool mention,Skillroads,Résumé and ATS,,lead,"Visual comparison only. No purchase, installation or account access required."
+R217,Tool mention,Skrapp,Cold email,,lead,Optional reference only. Choose an appropriate work contact linked to a real role. Avoid bulk importing or inferring recipients.
+visual-8,Tool mention,Sonara,Applications,,lead,"Visual comparison only. No purchase, installation or account access required."
+R133,Tool mention,Visualping,Job boards,https://visualping.io,lead,"Optional public-page change detection reference. Review data sharing, cost and permitted use first."
+visual-5,Tool mention,Zety,Résumé and ATS,,lead,"Visual comparison only. No purchase, installation or account access required."
+R18,Walkthrough,Aevy TV on Firecrawl,Job boards,https://www.youtube.com/shorts/PzJaG49GRtE,partial,Collect structured fields and show missing skills. Start from the employer's structured data. Use a missing field as a review prompt. No hosted crawling account is required.
+R19,Walkthrough,Hassan’s automation,Coordinator,https://www.youtube.com/watch?v=qs1dg_3jc7k,partial,Retain local history when an external spreadsheet or mirror fails.
+R20,Walkthrough,LinkedIn profile settings,LinkedIn,https://youtu.be/_HQa19zR6Do,partial,"Use accurate searchable titles, location and relevant skill evidence. Visibility changes are the applicant’s decision."
+R21,Walkthrough,Mayank’s Claude workflow,Coordinator,https://www.youtube.com/watch?v=V_OlWyt8g7I,partial,"Group the employer ID, official link, draft versions and submission evidence under one opening."
+R22,Walkthrough,Pratyush’s job search,Coordinator,https://www.youtube.com/watch?v=hSDo59FppOU,partial,"Filter before model calls. Keep the daily read short. Evaluate location, role, seniority and years using explicit evidence. Inspect source failures alongside result counts."
+R23,Walkthrough,RoadsideCoder’s n8n flow,Coordinator,https://www.youtube.com/watch?v=L5OmrG7z44c,partial,"Scheduled intake, extraction, ranking, one tracker row and selective alerts. Use Python and SQLite to preserve history even when a board or a notification service fails."
+R24,Walkthrough,Six specialist agents,Coordinator,https://www.youtube.com/watch?v=isa55iH8aj4,partial,"Keep the vacancy, evaluation, evidence and next task together. Separate search, assessment, preparation, outreach, tracking and interview intake. Most decisions are deterministic."
+R25,Walkthrough,Somya on finding hiring managers,LinkedIn,https://www.youtube.com/shorts/AOgvN2ePeRM,partial,A specific recipient and relevant reason make a draft useful. Keep contacts under applicant control. Avoid bulk profile harvesting.
+R26,Walkthrough,Vishal on Naukri,Applications,https://www.youtube.com/watch?v=QpjOzO3Wrtk,partial,"Compare the profile with the job, show why jobs were skipped, require confirmation. Accept direct alert links. Let the applicant sign in, answer questions and submit."
+R143,Workflow idea,Case study,Cold email,,lead,"Use one genuine, shareable project with an outcome relevant to the recipient. The image is a generic marketing template."
+R155,Workflow idea,Event,Cold email,,lead,Mention a real talk or event and a specific takeaway only when verifiable.
+R156,Workflow idea,Exploratory inquiry,Cold email,,lead,"When no confirmed opening exists, ask where a team publishes roles instead of claiming it is hiring."
+R160,Workflow idea,Free value,Cold email,,lead,"Offer a useful observation or small public example, then ask whether sending more would help."
+R169,Workflow idea,Hiring manager note,LinkedIn,,lead,"Mention a specific engineering need, a defensible piece of work and one short technical or team-fit question."
+R190,Workflow idea,One follow-up,Cold email,,lead,"After a reasonable interval, reply once in the same thread if there is useful context to add. Respect a stop request."
+R191,Workflow idea,One purpose per message,Cold email,,lead,"Pick a single request. Use one relevant work link. Avoid unsupported metrics, exaggerated subject lines or an unrelated pitch."
+R195,Workflow idea,Post-application recruiter context,LinkedIn,,lead,State the real submission date and requisition. Ask whether further material would be useful. Do not imply a referral or second submission.
+R196,Workflow idea,Pre-application referral,LinkedIn,,lead,"Name the vacancy and proof of fit, and disclose that you have not applied. Check that referrals are possible before applying."
+R198,Workflow idea,Readable section order,Résumé and ATS,,lead,Check that clear section headings and text order survive PDF export.
+R199,Workflow idea,Recently funded employers,Social intake,,lead,Use funding as a prompt for employer research. Confirm hiring on a separate official page.
+R220,Workflow idea,Thank-you and scheduling,LinkedIn,,lead,"Thank the recipient for a concrete detail. If invited to meet, supply available dates and one explicit timezone."
+R224,Workflow idea,Warm connection,LinkedIn,,lead,"Use a concrete point from a public talk, project or conversation you personally observed. Keep the invitation brief."

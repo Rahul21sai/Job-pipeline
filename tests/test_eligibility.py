@@ -803,8 +803,10 @@ class TestPlainLanguage:
         is a gap in the table - which is allowed, but should be a deliberate
         choice rather than a surprise."""
         import json
-        from jobfinder import store
+        from jobfinder import config, store
         from jobfinder.eligibility import explain
+        if not config.DB_PATH.is_file():  # Opening a session would create it.
+            pytest.skip("no local database")
         try:
             with store.session() as conn:
                 rows = conn.execute(

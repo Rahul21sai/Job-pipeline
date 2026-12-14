@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictBool
 
 from .workspace_ui import workspace
-from . import config, eligibility, market, scoring, store, vacancy_identity
+from . import alert_policy, config, eligibility, market, scoring, store, vacancy_identity
 from .discover.base import html_to_text
 from .profile import load_profile
 
@@ -116,11 +116,13 @@ _SOURCE_LABELS = {
 _STATUS_LABELS = {
     "applied": "Already applied",
     "captured": "Captured · check availability", "closed": "Closed", "expired": "Expired",
-    "archived": "Archived", "withdrawn": "Withdrawn", "imported": "Imported · check employer",
+    "delisted": "No longer listed · confirm with the employer", "archived": "Archived", "withdrawn": "Withdrawn", "imported": "Imported · check employer",
 }
-_INACTIVE = {"closed", "expired", "archived", "withdrawn"}
+_INACTIVE = {"closed", "expired", "archived", "withdrawn", "delisted"}
 _SAFE_ID = re.compile(r"[a-zA-Z0-9_:-]{1,160}\Z")
-_CACHE_LIMIT = 12_000
+# Keep this above the number of stored jobs. Each request reads every job in
+# order, so a smaller cache evicts each entry just before it is needed again.
+_CACHE_LIMIT = 50_000
 _CACHE_LOCK = Lock()
 _PRESENTATIONS = OrderedDict()
 _PROFILE_MATCHES = OrderedDict()
@@ -203,6 +205,8 @@ def _work_mode(row):
 def _status(row, now):
     if row.get("status") in _INACTIVE:
         return row["status"]
+    if row.get("delisted_at"):
+        return "delisted"
     expiry = row.get("source_expires_at")
     if isinstance(expiry, (float, int)) and expiry <= now:
         return "expired"
@@ -310,6 +314,7 @@ def _raw_rows(conn, company=None):
             if capture["source"] == job["source"]:
                 job["req_id"] = job.get("req_id") or capture["req_id"]
                 job["employment_type"] = capture["employment_type"]
+                job["requisition_id"] = job["requisition_id"] or capture["requisition_id"]
             job["first_seen"] = min(job["first_seen"], capture["first_seen"])
             job["last_seen"] = max(job["last_seen"], capture["last_seen"])
         job["catalog_id"] = _catalog_id(fp)
@@ -366,29 +371,20 @@ def _personalize(row, profile, now):
         return False, 0, [reason]
     text = row.get("requirements") or row.get("description") or ""
     is_summary = bool(row.get("description_is_summary"))
-    description = "" if is_summary else text
-    opening = SimpleNamespace(title=title, location=row.get("location") or "",
-                              description=description, workplace_type=row.get("workplace_type"))
-    cfg = config.ELIGIBILITY
-    verdict = eligibility.assess(opening, profile, cfg, today=now)
+    opening = SimpleNamespace(title=title, location=row.get("location") or "", description=text,
+                              description_is_summary=is_summary, workplace_type=row.get("workplace_type"),
+                              employment_type=row.get("employment_type"))
+    verdict, excluded = alert_policy.judge(
+        opening, profile, today=now, summary_minimum=_experience(row)[2] if is_summary else None)
+    if excluded:
+        return False, 0, excluded
     checks = eligibility.explain(verdict.reasons)
-    if verdict.bucket == "rejected":
-        return False, 0, [check["text"] for check in checks if check["kind"] == "fail"]
     if eligibility.bengaluru_remote(profile):
         # Keep unclear or worldwide locations reviewable in All jobs without
         # promoting them as matches for an India-specific remote search.
         uncertain = [c["text"] for c in checks if c["topic"] == "location" and c["kind"] == "unsure"]
         if uncertain:
             return False, 0, uncertain
-    if (not eligibility.setting(cfg, "allow_ftc", False)
-            and eligibility.is_fixed_term("", row.get("employment_type") or "")):
-        return False, 0, ["Fixed-term work is outside your search preferences"]
-    title_years, _, _ = eligibility._experience_requirements(title)
-    lower_bound = _experience(row)[2] if is_summary else title_years
-    candidate_years = eligibility.candidate_yoe(profile, cfg, now)
-    if lower_bound is not None and candidate_years is not None and lower_bound > candidate_years:
-        return False, 0, [f"The {'source summary' if is_summary else 'title'} states a minimum of "
-                          f"{lower_bound:g} years, above the experience in your profile"]
     targets = [term for term in profile.target_titles
                if scoring._contains_literal(scoring._normalise(title), term)]
     matches = [f"Target title: {targets[0]}" if targets else "Matches a target title"]
@@ -470,6 +466,7 @@ def _presentation(row):
         "workbench_url": f"/workbench?job_id={job_id}#tailor" if job_id else "",
         "review_status": row.get("review_status", ""), "eligibility_review": row.get("eligibility_review", ""),
         "employment_type": row.get("employment_type") or "", "posting_id": row.get("req_id") or "",
+        "requisition_id": row.get("requisition_id") or "",
     }
 
 

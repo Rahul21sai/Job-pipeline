@@ -2,7 +2,7 @@
 
 const $ = selector => document.querySelector(selector);
 let selectedJob = new URLSearchParams(location.search).get('job') || '';
-const inactive = new Set(['closed', 'expired', 'archived', 'withdrawn']);
+const inactive = new Set(['closed', 'expired', 'archived', 'withdrawn', 'delisted']);
 const nextCommands = new Set(['start', 'draft_resume']);
 const commandText = $('#command-text');
 const commandForm = $('#command-form');

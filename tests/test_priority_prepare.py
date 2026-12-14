@@ -114,8 +114,12 @@ def test_unknown_delivery_does_not_cancel_preparation_or_retry(pilot, monkeypatc
 def test_late_arrival_preference_and_missing_master(pilot):
     poll, messages, _, _path = pilot
     priority_prepare.MASTER.unlink()
+    # This applicant accepts US work too, so only the order and the cap decide.
+    preferences = config.ROOT / "private" / "search-profile.json"
+    preferences.parent.mkdir()
+    preferences.write_text('{"locations": ["Bengaluru", "United States", "Remote"]}')
     poll(T, [])
-    rows = [posting(i, location="Remote - US") for i in range(6)]
+    rows = [posting(i, location="Remote - United States") for i in range(6)]
     rows.extend([posting(99, age=1200), posting(98, age=90000)])
     assert poll(T + 900, rows, "--send", "--include-delayed") == 0
     assert len(messages) == 5 and "/jobs/99" in messages[0]

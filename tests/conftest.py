@@ -1,6 +1,7 @@
 import socket
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -8,8 +9,10 @@ sys.path.insert(0, str(ROOT))
 import pytest
 
 # Aliased: pytest requires the pytest_configure hook parameter to be named
-# exactly "config", which would otherwise shadow this import.
-from jobfinder import config as jf_config, connector_vault
+# exactly "config", which would otherwise shadow this import. The owner's .env is
+# read once at import. Skip it, or real accounts and dates would steer the suite.
+with patch("dotenv.dotenv_values", return_value={}), patch("dotenv.load_dotenv"):
+    from jobfinder import config as jf_config, connector_vault, profile as jf_profile
 
 
 # A frozen synthetic master résumé for parser and pipeline regression tests. The
@@ -33,6 +36,24 @@ def master_tex() -> str:
 def _isolate_connector_accounts(tmp_path, monkeypatch):
     """Regression tests must never read or replace a real user's saved accounts."""
     monkeypatch.setattr(connector_vault, "directory", lambda: tmp_path / "connector-accounts")
+
+
+@pytest.fixture(autouse=True)
+def _ignore_owner_search_settings(monkeypatch):
+    """Saved preferences in this checkout belong to its owner. Tests supply their own.
+
+    A test that points config.ROOT at a temporary folder still reads the files
+    it writes there.
+    """
+    owner_files = {ROOT / "private" / "search-profile.json", ROOT / "jobfinder.yml"}
+    for name in ("read_search_preferences", "_load_yaml"):
+        original = getattr(jf_profile, name)
+
+        def read(path, original=original):
+            hosted_preferences = original.__name__ == "read_search_preferences" and jf_config.hosted()
+            return {} if path in owner_files and not hosted_preferences else original(path)
+
+        monkeypatch.setattr(jf_profile, name, read)
 
 
 @pytest.fixture(autouse=True)

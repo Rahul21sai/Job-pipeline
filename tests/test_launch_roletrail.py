@@ -148,7 +148,9 @@ def test_ready_app_opens_only_after_listening_and_releases_port(checkout, monkey
     def open_window(url):
         host, port = live["socket"].getsockname()
         assert host == "127.0.0.1"
-        assert live["socket"].getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+        # Connecting proves the port is listening on every platform. macOS cannot
+        # read SO_ACCEPTCONN.
+        socket.create_connection((host, port), timeout=5).close()
         assert url == f"http://127.0.0.1:{port}/"
         opened.append(url)
 

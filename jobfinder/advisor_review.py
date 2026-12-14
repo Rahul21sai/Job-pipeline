@@ -16,7 +16,7 @@ ZONE_NAME = "Asia/Kolkata"
 # India uses UTC+05:30 year-round. This also works on Windows without tzdata.
 ZONE = timezone(timedelta(hours=5, minutes=30), ZONE_NAME)
 RECENT_DAYS = 7
-INACTIVE = {"archived", "closed", "expired", "withdrawn"}
+INACTIVE = {"archived", "closed", "expired", "withdrawn", "delisted"}
 GENERIC_HEADINGS = {
     "about", "benefits", "company", "experience", "minimum", "preferred",
     "qualifications", "requirements", "responsibilities", "skills", "years",

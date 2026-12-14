@@ -14,9 +14,9 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urldefrag
 
-from . import config, database, eligibility, market, notify
+from . import alert_policy, config, database, eligibility, market, notify
 from .discover import ats_boards, board_registry
-from .profile import search_preferences_path, search_settings
+from .profile import load_profile, search_preferences_path, search_settings
 
 DAY = 86_400
 MIN_INTERVAL = 15 * 60
@@ -217,7 +217,8 @@ def alert_text(row, board, company, evidence):
 
 def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evidence,
           *, prefer_india=False, include_delayed=False, observe_only=False,
-          cooldown_key=None, observation_clock=None, target=None, on_snapshot=None):
+          cooldown_key=None, observation_clock=None, target=None, on_snapshot=None,
+          screen=None, on_decisions=None):
     preferences, _ = search_settings(search_preferences_path())
     platform = cooldown_key or board.partition(":")[0]
     # Persist the claim before I/O, so overlapping scheduler invocations skip.
@@ -263,6 +264,15 @@ def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evid
         gap_limit = 2 * DAY
     baseline = previous is None or now - previous > gap_limit
 
+    def screened(ident, observation):
+        try:
+            return bool(screen) and not screen(ident, observation)
+        except Exception as exc:
+            # Roll back this board only. Never alert on an unfinished check.
+            raise WatchError(
+                f"{board} eligibility check failed ({type(exc).__name__}). Prior snapshot kept."
+            ) from exc
+
     @lru_cache(maxsize=4096)
     def match(title, location):
         return target(title, location, preferences) if target else _target(title, preferences)
@@ -274,7 +284,8 @@ def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evid
         db.execute("UPDATE priority_posts SET live=0 WHERE board=?", (board,))
         pending = {r["ident"]: r for r in db.execute("""
             SELECT ident,title,location,first_seen,published,state FROM priority_posts
-            WHERE board=? AND state IN ('ready','undated','non_target')""", (board,))}
+            WHERE board=? AND state IN ('ready','undated','non_target','screened')""", (board,))}
+        qualified = []
         for ident, (title, loc, url, pub, end) in rows.items():
             live = int(end is None or end > now)
             prior = pending.get(ident)
@@ -292,27 +303,32 @@ def _scan(db, board, company, now, interval, fetch, send, undated, deliver, evid
                 state = "held"
             elif pub is not None and not floor <= pub <= now:
                 state = "backfill"
-            elif (prior and prior["state"] == "non_target" and prior["title"] == title
-                  and (not target or prior["location"] == loc)):
-                state = "non_target"
             elif not match(title, loc):
                 state = "non_target"
+            elif screened(ident, rows[ident]):
+                # Saved for the catalog without an alert. Checked again on every
+                # poll, so a corrected location can still qualify.
+                state = "screened"
             else:
                 state = "undated" if pub is None else "ready"
+                qualified.append(ident)
             db.execute(
                 """INSERT INTO priority_posts VALUES (?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(board,ident) DO UPDATE SET title=excluded.title,
                 location=excluded.location,url=excluded.url,deadline=excluded.deadline,
                 published=excluded.published,live=excluded.live,
                 state=CASE
-                    WHEN priority_posts.state IN ('ready','undated','non_target') THEN excluded.state
+                    WHEN priority_posts.state IN ('ready','undated','non_target','screened')
+                    THEN excluded.state
                     ELSE priority_posts.state END""",
                 (board, ident, title, loc, url, now, pub, end, live, state),
             )
+        if on_decisions:
+            on_decisions(db, board, qualified, now)
         # A disappeared or expired ID cannot return as a fresh alert later.
         db.execute(
             """UPDATE priority_posts SET state='held' WHERE board=? AND
-            state IN ('ready','undated','non_target') AND (live=0 OR first_seen<?)""",
+            state IN ('ready','undated','non_target','screened') AND (live=0 OR first_seen<?)""",
             (board, now - DAY),
         )
         db.execute("UPDATE priority_boards SET last_ok=? WHERE board=?", (now, board))
@@ -449,23 +465,26 @@ def main(argv=None):
                 if i:
                     time.sleep(0.3)
                 now = int(time.time())
-                raw = {} if args.prepare else None
+                raw = {}
 
                 def fetch(key):
-                    return snapshot(key, capture=raw) if raw is not None else snapshot(key)
+                    return snapshot(key, capture=raw)
 
                 try:
                     lines = _scan(db, board, registry[board], now, args.interval_minutes * 60,
                                   fetch, args.send, args.include_undated, notify.send, evidence,
-                                  prefer_india=args.prefer_india, include_delayed=args.include_delayed)
+                                  prefer_india=args.prefer_india, include_delayed=args.include_delayed,
+                                  screen=alert_policy.for_snapshot(
+                                      board, registry[board], raw, load_profile()))
                     print("\n".join(lines), flush=True)
                 except WatchError as exc:
                     rc = 1
                     print(exc, flush=True)
                 # Only a validated snapshot updates last_ok. An uncertain Telegram
                 # receipt must not suppress preparation, or cause an automatic resend.
-                if raw and db.execute("SELECT 1 FROM priority_boards WHERE board=? AND last_ok=?",
-                                      (board, now)).fetchone():
+                if args.prepare and raw and db.execute(
+                        "SELECT 1 FROM priority_boards WHERE board=? AND last_ok=?",
+                        (board, now)).fetchone():
                     try:
                         results = priority_prepare.capture(db, board, registry[board], raw, now,
                                                            args.include_undated, MAX_SEND,

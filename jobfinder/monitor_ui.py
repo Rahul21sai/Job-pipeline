@@ -34,6 +34,7 @@ _WORKER = {
 _ALERTS = {
     "ready": "Pending", "undated": "Pending · Undated", "sent": "Sent to Telegram",
     "uncertain": "Check Telegram", "duplicate": "Duplicate", "held": "Held",
+    "screened": "No alert · Check eligibility",
 }
 
 
@@ -169,6 +170,15 @@ def _event(row):
         <div class="diff">{" · ".join(detail)}</div></li>"""
 
 
+def _signal(signal):
+    """Separate the outside warning from the local heartbeat and the board checks."""
+    if not signal or not signal["enabled"]:
+        return "Off"
+    last = f'Last accepted {_time(signal["accepted"], "never")}'
+    problem = {"failed": "Last attempt failed", "withheld": "Held back · Boards are late"}.get(signal["result"])
+    return f"{problem}<small>{last}</small>" if problem else last
+
+
 def _snapshot(report):
     state = report["state"]
     tone, label, message = _WORKER[state]
@@ -201,6 +211,7 @@ def _snapshot(report):
       <div><dt>Last heartbeat</dt><dd>{_time(report["heartbeat"], "None yet")}</dd></div>
       <div><dt>Delivery mode</dt><dd>{delivery}</dd></div>
       <div><dt>Résumé preparation</dt><dd>{drafts}</dd></div>
+      <div><dt>Outside warning</dt><dd>{_signal(report.get("signal"))}</dd></div>
     </dl>
     {f'<p>Last worker settings · {configuration}</p>' if configuration else ''}
     <section>

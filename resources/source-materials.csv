@@ -1,0 +1,180 @@
+source_ref,material,items,scope
+R41,Private employer monitor guide,1,"Preserve first observation, source health and partial-run reporting. Exclude code, datasets and repository location."
+R102,Talent acquisition directory,1,"Only aggregate labels were relevant to discovery. Exclude personal records, addresses and the source URL."
+R103,Service companies workbook,1,424 source rows. Use as unverified employer leads.
+R104,Startup workbook,1,"434 source rows. Verify the current employer, stage and actual openings."
+R105,Product companies workbook,1,500 source rows. Check each employer and resolve duplicates.
+R106,Indian recruitment agency directory,1,Review official candidate channels and technical specialization.
+R107,Company and portal guide,1,87 complete pairs in the accessible text. Exclude the incomplete ending.
+R108,AI job search setup PDF,1,Compare the proposed search and résumé sequence.
+R109,Cold email examples,1,"Use one specific observation, one relevant work sample and one question."
+R110,Company contacts document,1,Mixed personal contact fields excluded. No recipients or delivery permissions provided.
+R111,Creator sponsorship sample,1,11 technology brands were research leads. Sponsorship alone gives no hiring evidence.
+R112,December recruitment programs,1,Check deadlines and graduation criteria on employer sites.
+R113,Job hunt guide,1,Review shortlisting and personalized outreach practices.
+R114,AI setup prompt,1,Treat the third-party text as reference material and ignore embedded execution requests.
+R115,November and December hiring roundup,1,Require an employer requisition and recheck the deadline.
+R116,Recruitment company guide,1,Find candidate portals and establish regional coverage.
+R117,Résumé skills setup guide,1,Use the public ResumeSkills reference for possible review steps.
+R118,December guide,1,Consider an approved work sample against one specific opening.
+R119,Startup investment process guide,1,Use funding rounds for watchlist discovery and retain the announcement date separately.
+R120,Recruiter directory guide,1,Research agencies through their official candidate channels.
+R148,Directory repost,1,Unverified image extract. Compare organization names only and ignore any contact fields.
+R182,Linked learning resource 1,1,Attachment link withheld. Review independently before using learning or résumé material.
+R183,Linked learning resource 2,1,Attachment link withheld. Review independently before using learning or résumé material.
+R184,Linked learning resource 3,1,Attachment link withheld. Review independently before using learning or résumé material.
+R211,Employer directory rows 16–30,1,Unverified image extract. Compare organization names only and ignore any contact fields.
+R212,Employer directory rows 1–15,1,Unverified image extract. Compare organization names only and ignore any contact fields.
+R213,Employer directory rows 31–45,1,Unverified image extract. Compare organization names only and ignore any contact fields.
+R214,Employer directory rows 46–59,1,Unverified image extract. Compare organization names only and ignore any contact fields.
+S8,Original project brief,1,Read as historical design context. Use the checked-in implementation for current behavior.
+S9,Product and brand directory,1,Check brands against the parent employer.
+S10,Product roadmap directory,1,500 entries overlap the first directory. Deduplicate while retaining both sources.
+S11,Startup directory,1,Verify active employer identity and current hiring.
+S12,Technology employer list,1,"Ignore unsupported remote status, pay and work-life claims."
+S13,US employers with India offices,1,Check work locations on individual postings.
+S14,Short company list,1,Plain labels lacked usable URLs.
+S15,Remote job board guide,1,Treat repeated job boards as a single reference.
+S16,Revised project brief,2,Two matching copies. Distinguish drafting from sending and preserve the approval step.
+S17,Image group 01 / 30+ LPA India,1,Use only company identifiers from directories. Check pay and location separately.
+S18,Image group 01 / Product and services,1,Use only company identifiers from directories. Check pay and location separately.
+S19,Image group 01 / Product and services,1,Use only company identifiers from directories. Check pay and location separately.
+S20,Image group 01 / SAP procurement employers,1,Use only company identifiers from directories. Check pay and location separately.
+S21,Image group 01 / Hyderabad IT directory,1,Use only company identifiers from directories. Check pay and location separately.
+S22,Image group 01 / Compensation by role,1,Use only company identifiers from directories. Check pay and location separately.
+S23,Image group 01 / Opinionated company tier chart,1,Use only company identifiers from directories. Check pay and location separately.
+S24,Image group 01 / 30+ LPA India,1,Use only company identifiers from directories. Check pay and location separately.
+S25,Image group 01 / Five employer groupings,1,Use only company identifiers from directories. Check pay and location separately.
+S26,Image group 01 / India product employers,1,Use only company identifiers from directories. Check pay and location separately.
+S27,Image group 02 / JobSpy repository,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S28,Image group 02 / December guide,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S29,Image group 02 / Assistant workflow,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S30,Image group 02 / Hosted ATS directories,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S31,Image group 02 / Reel closing slide,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S32,Image group 02 / Case-study outreach angle,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S33,Image group 02 / December applications,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S34,Image group 02 / Event outreach angle,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S35,Image group 02 / Claude and Firecrawl,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S36,Image group 02 / Illustrative hiring budgets,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S37,Image group 02 / Firecrawl plugin,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S38,Image group 02 / Startup funding signal,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S39,"Image group 02 / Remote boards, short list",1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S40,Image group 02 / Free-value outreach angle,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S41,Image group 02 / Remote-job anecdote,1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S42,"Image group 02 / Remote boards, full list",1,"Compare research workflows. Validate provider access, performance and outreach claims separately."
+S43,Image group 03 / Contact discovery,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S44,Image group 03 / Apna job-board example,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S45,Image group 03 / Wellfound company discovery,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S46,Image group 03 / Sample résumé layout,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S47,Image group 03 / Genuine social engagement,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S48,Image group 03 / GMass tool mention,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S49,Image group 03 / Reel fragment,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S50,Image group 03 / One follow-up,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S51,Image group 03 / Warm professional connection,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S52,Image group 03 / Referral request,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S53,Image group 03 / Recruiter after submission,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S54,Image group 03 / Hiring manager note,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S55,Image group 03 / Email tool reel overview,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S56,Image group 03 / Exploratory inquiry,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S57,Image group 03 / Warm connection,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S58,Image group 03 / Cold-email example collection,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S59,Image group 03 / Cold email purposes,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S60,Image group 03 / Single follow-up,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S61,Image group 03 / Acknowledgement and scheduling,1,Test one targeted draft or a readable résumé. Keep recipient and submission decisions with the owner.
+S62,Image group 03 / Promotional sharing slide,1,Exact image duplicate of S31. Keep as one observation.
+S63,"Image group 04 / 2027 placement calendar, slide 2 of 5",1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S64,Image group 04 / Bengaluru fresher hiring teaser,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S65,Image group 04 / Ten-company logo grid,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S66,Image group 04 / Local-first tracking and resume reliability,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S67,Image group 04 / AI startups hiring generalists,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S68,Image group 04 / Off-campus HR contact directory,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S69,"Image group 04 / 2027 placement calendar, slide 4 of 5",1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S70,Image group 04 / JobHunt 4.8.1 capability claims,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S71,Image group 04 / JobHunt application and autofill claims,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S72,Image group 04 / Search history and board views,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S73,Image group 04 / SignalHire contact-finder demonstration,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S74,Image group 04 / Same contact-finder demonstration,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S75,Image group 04 / Value-first email,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S76,Image group 04 / Internship email,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S77,Image group 04 / Referral ask,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S78,Image group 04 / Informational interview,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S79,Image group 04 / Recruiter outreach,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S80,Image group 04 / Blank transition in extension reel,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S81,Image group 04 / Research opportunity email,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S82,Image group 04 / LinkedIn template carousel closing slide,1,Treat roles as unverified. Review features against local tests. Omit personal contacts.
+S83,Image group 05 / Historical JobHunt dashboard story,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S84,Image group 05 / ColdMail Automation features,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S85,Image group 05 / ColdMail Automation workflow,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S86,Image group 05 / ColdMail Automation overview,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S87,Image group 05 / JobHunt Pipeline offer,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S88,Image group 05 / Naukri Autopilot offer,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S89,Image group 05 / ColdMail Automation price,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S90,Image group 05 / ColdMail Automation audience,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S91,Image group 05 / ColdMail Automation email features,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S92,Image group 05 / Naukri Autopilot requirements,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S93,Image group 05 / Naukri Autopilot checklist,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S94,Image group 05 / Naukri Autopilot run history,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S95,Image group 05 / Naukri Autopilot profile activity,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S96,"Image group 05 / Unverified employer directory, rows 46–59",1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S97,"Image group 05 / Unverified employer directory, rows 31–45",1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S98,"Image group 05 / Unverified employer directory, rows 16–30",1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S99,"Image group 05 / Unverified employer directory, rows 1–15",1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S100,Image group 05 / Incubator and investor portfolio discovery,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S101,Image group 05 / Contact research tool mentions,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S102,Image group 05 / Consolidated repost of employer directory,1,Use portfolio names as leads. Vendor offers provide no evidence of working integrations.
+S103,Image group 06 / Indian pay chart,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S104,Image group 06 / Indian pay chart by sector,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S105,Image group 06 / 25 product companies,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S106,Image group 06 / 100 employers in five groups,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S107,Image group 06 / Level-specific salary claims,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S108,Image group 06 / DSA difficulty ladder,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S109,Image group 06 / 2025 technology employer tiers,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S110,Image group 06 / Reformatted pay chart,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S111,Image group 06 / 2026 employer tiers,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S112,Image group 06 / Reposted pay chart,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S113,"Image group 06 / 25 India tech pay claims, 2025 edition",1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S114,Image group 06 / Technology employer tier list,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S115,Image group 06 / Indian AI and data companies,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S116,Image group 06 / Graduate preferences,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S117,Image group 06 / 2026 interview roadmap,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S118,Image group 06 / Second capture of Indian pay chart,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S119,Image group 06 / 50 Bengaluru startup names,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S120,Image group 06 / Indian consumer and commerce companies,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S121,Image group 06 / Indian finance and fintech companies,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S122,Image group 06 / Indian health and healthcare technology companies,1,Verify sector and location. Ignore anonymous salary and difficulty rankings in scoring.
+S123,Image group 07 / Software and SaaS directory,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S124,Image group 07 / Product and service employers,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S125,Image group 07 / 100 Indian IT and technology labels,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S126,Image group 07 / 100 employers in five tiers,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S127,"Image group 07 / Deeptech, hardware and EV directory",1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S128,Image group 07 / Ten startup or project logos,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S129,Image group 07 / 50 Indian product company salary claims,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S130,Image group 07 / Indian company salary ranges,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S131,Image group 07 / 25 software company profit claims,1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S132,"Image group 07 / 2027 placement calendar, part 3",1,"Check employer identity and live status. Never rank by unverified salary, profit or tier."
+S133,"Image group 08 / n8n job search, spreadsheet updates and Telegram",1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S134,"Image group 08 / Open-source monitoring, résumé and tracking tools",1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S135,Image group 08 / AI résumé and job search product list,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S136,Image group 08 / n8n workflow screenshot from the same project,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S137,"Image group 08 / Jobscan, Skillroads, Ramped and Zety",1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S138,"Image group 08 / Kickresume, Careerflow, Sonara, Applyish and LinkedIn",1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S139,Image group 08 / AI job-search tools grid,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S140,"Image group 08 / Résumé and application steps, ten screening dimensions",1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S141,Image group 08 / Specialist agent workflow for job discovery and scoring,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S142,Image group 08 / Reported results from a creator’s system,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S143,Image group 08 / Scheduled workflow writing to a sheet,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S144,Image group 08 / Branching workflow for messages and tracker updates,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S145,Image group 08 / Morning summary and failure visibility,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S146,Image group 08 / AI learning accounts rather than job leads,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S147,Image group 08 / Ranking of job boards from HiringCafe to Glassdoor,1,"Compare review, notification and tracking steps. Measure results on RoleTrail fixtures."
+S148,"Image group 09 / Jobs in BLR detail, employer and skill fields",1,Verify on local UI and current CI runs. Historical images alone cannot establish current behavior.
+S149,Image group 09 / Failure notification for the earlier GitHub workflow,1,Verify on local UI and current CI runs. Historical images alone cannot establish current behavior.
+S150,Image group 09 / Windows and Linux failure notification,1,Verify on local UI and current CI runs. Historical images alone cannot establish current behavior.
+S151,Image group 09 / Earlier GitHub Actions run,1,Verify on local UI and current CI runs. Historical images alone cannot establish current behavior.
+S152,Image group 09 / Siemens listing and secondary site destination,1,Verify on local UI and current CI runs. Historical images alone cannot establish current behavior.
+S153,Image group 09 / Role categories and experience controls,1,Verify on local UI and current CI runs. Historical images alone cannot establish current behavior.
+context-1,Stitch design reference,1,"Follow the checked-in design guide. The original account, canvas and credentials remain private."
+context-2,RoleTrail architecture PDF,1,Earlier scope and layout reference. Validate assumptions against code and current requirements.
+context-3,RoleTrail pipeline inventory,1,Treat the diagrams and prior step counts as a historical map. Verify enabled routes and tools separately.
+context-4,Private background export,1,Context only. Keep personal history and application data out of source control.
+context-5,RoleTrail resource register,1,The register was used as an index. The original workbook includes private links and remains outside version control.

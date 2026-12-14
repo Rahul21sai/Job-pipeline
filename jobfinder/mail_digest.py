@@ -238,7 +238,7 @@ def _snapshot(conn, now, has_ledger):
         else ""
     )
     # A standalone preview can open older snapshots without migrating them.
-    active = (store.active_job_sql("j") if "source_expires_at" in store._table_columns(conn, "jobs")
+    active = (store.active_job_sql("j") if "delisted_at" in store._table_columns(conn, "jobs")
               else "1=1")
     # Only the gate assigns eligibility. A better fit score cannot override it.
     # Keep the initial floor: a long-running scan can commit after an email has

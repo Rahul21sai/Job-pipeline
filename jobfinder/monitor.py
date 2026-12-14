@@ -13,9 +13,11 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-from . import (config, connector_vault, market, monitor_changes as changes, monitor_delivery, monitor_state as state,
-               priority_prepare, provider_setup_service, watch)
+from . import (alert_policy, config, connector_vault, market, monitor_changes as changes, monitor_delivery, monitor_state as state,
+               outage, priority_prepare, provider_setup_service, store, watch)
+from .discover.base import employer_identity
 from .monitor_state import status_report
+from .profile import load_profile
 
 DEFAULT_BOARDS = {"greenhouse:hackerrank": 1, "greenhouse:observeai": 1,
                   "greenhouse:groww": 3, "ashby:g2": 1, "lever:paytm": 3}
@@ -43,6 +45,7 @@ class Settings:
     change_alerts: bool = False
     collection: bool = False
     applications: bool = False
+    outage: bool = False
 
 
 def telegram_ready():
@@ -67,7 +70,8 @@ def load_settings(directory: Path | None = None, *, preview=False):
         options = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
     except (OSError, ValueError):
         raise ValueError("Check the JSON in private/monitor.json.") from None
-    return settings_from_options(directory, options, preview=preview)
+    settings = settings_from_options(directory, options, preview=preview)
+    return replace(settings, outage=bool(outage.address()))
 
 
 def settings_from_options(directory, options, *, preview=False):
@@ -152,12 +156,14 @@ def poll(source, prepare, *, fetch=None, clock=time.time, scope="profile", notif
     raw = {}
     attempted = False
     limited = False
+    rows = {}
 
     def read(_):
-        nonlocal attempted, limited
+        nonlocal attempted, limited, rows
         attempted = True
         try:
-            return (fetch or _fetch)(source, raw)
+            rows = (fetch or _fetch)(source, raw)
+            return rows
         except watch.Limited:
             limited = True
             raise
@@ -165,13 +171,20 @@ def poll(source, prepare, *, fetch=None, clock=time.time, scope="profile", notif
     def snapshot(db, board, rows, now, baseline, match):
         changes.observe(db, board, rows, now, baseline, match, raw, notify)
 
+    # The city-wide scope is a labelled title filter with no eligibility claim.
+    profile = None if scope == "bengaluru_tech" else load_profile()
+    screen = alert_policy.for_snapshot(source.board, source.company, raw, profile) if profile else None
+
+    def decided(db, board, qualified, now):
+        state.record_decisions(db, board, qualified, now, state.basis(profile))
+
     with closing(state.connect()) as db:
         try:
             watch._scan(db, source.board, source.company, int(clock()), source.seconds,
                         read, False, True, None, {}, include_delayed=True,
                         observe_only=True, cooldown_key=source.platform, observation_clock=clock,
                         target=changes.bengaluru_tech if scope == "bengaluru_tech" else None,
-                        on_snapshot=snapshot)
+                        on_snapshot=snapshot, screen=screen, on_decisions=decided)
         except watch.WatchError:
             now = int(clock())
             state.record_failure(db, source, now, limited)
@@ -181,7 +194,24 @@ def poll(source, prepare, *, fetch=None, clock=time.time, scope="profile", notif
         with db:
             db.execute("""UPDATE monitor_sources SET failures=0,last_error=''
                           WHERE board=?""", (source.board,))
+            checked = db.execute("SELECT last_ok FROM priority_boards WHERE board=?",
+                                 (source.board,)).fetchone()[0]
+        _sync_saved_jobs(source.board, rows, checked)
         return Observation(raw if prepare else None, int(clock()))
+
+
+def _sync_saved_jobs(board, rows, checked):
+    """Mark saved jobs that this complete check no longer lists."""
+    if not config.DB_PATH.is_file():
+        return
+    live = {employer_identity(board, row[2], ident[3:] if ident.startswith("id:") else "")
+            for ident, row in rows.items()}
+    try:
+        with store.session() as jobs:
+            store.sync_listings(jobs, board, live, checked)
+    except sqlite3.Error:
+        # The next complete check repeats the comparison. Alerts must not wait.
+        print(f"{board} saved jobs were busy. Their listing status updates on the next check.", flush=True)
 
 
 def prepare_observation(source, observation):
@@ -221,6 +251,10 @@ def service_tick(name, stop):
             from .approvals import worker_tick
 
             worker_tick()
+        elif name == "outage":
+            result = outage.tick()
+            if result in ("withheld", "failed"):
+                print(f"Outage signal {result}. Check the job boards and this computer's network.", flush=True)
     except Exception:
         print(f"{name.capitalize()} tick failed. Check the local dashboard.", flush=True)
 
@@ -229,8 +263,8 @@ def run(settings, *, once=False, stop=None):
     """Poll different hosts concurrently. Serialize same-host traffic and delivery."""
     stop = stop or threading.Event()
     if once:
-        settings = replace(settings, collection=False, applications=False)
-    services = {name: 0 for name in ("collection", "applications") if getattr(settings, name)}
+        settings = replace(settings, collection=False, applications=False, outage=False)
+    services = {name: 0 for name in ("collection", "applications", "outage") if getattr(settings, name)}
     running = {}
     with state.singleton(), closing(state.connect()) as db:
         state.start(db, settings, int(time.time()))
@@ -242,18 +276,19 @@ def run(settings, *, once=False, stop=None):
             with (ThreadPoolExecutor(max_workers=4, thread_name_prefix="source") as pool,
                   ThreadPoolExecutor(max_workers=1, thread_name_prefix="studio") as studio,
                   ThreadPoolExecutor(max_workers=1, thread_name_prefix="alerts") as alerts,
-                  ThreadPoolExecutor(max_workers=2, thread_name_prefix="services") as jobs):
+                  ThreadPoolExecutor(max_workers=3, thread_name_prefix="services") as jobs):
                 sending = None
                 last_beat = 0
                 while not stop.is_set():
                     now = int(time.time())
                     if now - last_beat >= 10 or last_beat > now:
+                        state.repair_clock(db, now)
                         state.beat(db, now)
                         last_beat = now
                     for name, next_tick in services.items():
                         if time.monotonic() >= next_tick and (name not in running or running[name].done()):
                             running[name] = jobs.submit(service_tick, name, stop)
-                            services[name] = time.monotonic() + 60
+                            services[name] = time.monotonic() + (outage.EVERY if name == "outage" else 60)
                     for source, future in list(fetching.items()):
                         if not future.done():
                             continue
@@ -324,6 +359,7 @@ def describe(settings):
         print("Mail and social collection enabled for previously opted-in schedules.")
     if settings.applications:
         print("Authorized application worker enabled. Approved email can be sent independently of Telegram.")
+    print(f"Outside outage warning: {'on' if settings.outage else 'off. Set JF_OUTAGE_URL to enable it'}")
     if settings.prepare and not priority_prepare.MASTER.is_file():
         print("Jobs will be saved without drafts. Add private/priority-master.txt for Studio.")
     for source in settings.sources:
@@ -342,7 +378,7 @@ def main(argv=None):
             cmd.add_argument("--with-applications", action="store_true",
                              help="process explicitly authorized application jobs")
             cmd.add_argument("--once", action="store_true", help="check currently due sources once")
-    for name in ("boards", "chat-id", "health", "status", "test-alert", "uncertain"):
+    for name in ("boards", "chat-id", "health", "status", "test-alert", "test-outage", "uncertain"):
         commands.add_parser(name)
     updates = commands.add_parser("resolve-change")
     updates.add_argument("id", type=int)
@@ -394,6 +430,13 @@ def main(argv=None):
             result = monitor_delivery.deliver("RoleTrail test alert. Your personal notification channel is connected.")
             print(f"Telegram test {result.status}.")
             return int(result.status != "accepted")
+        if args.command == "test-outage":
+            url = outage.address()
+            if not url:
+                raise ValueError(f"Set {outage.KEY} in your private .env first.")
+            sent = outage.signal(url)
+            print("Outage signal accepted." if sent else "Outage signal failed. Check the address and network.")
+            return int(not sent)
         settings = load_settings(preview=args.preview)
         if args.command == "run" and (args.with_collection or args.with_applications):
             if args.once or args.preview:

@@ -1,0 +1,22 @@
+provider,source,endpoint,checked_at_utc,snapshot_status,rows_returned,use
+amazon_search,Amazon - Applied Scientist search,https://www.amazon.jobs/en/search.json?base_query=Applied+Scientist&loc_query=Bengaluru%2C+India&country=IND&result_limit=100&sort=recent,2026-12-08T18:59:30+00:00,ok,70,historical_only
+amazon_search,Amazon - SDE I search,https://www.amazon.jobs/en/search.json?base_query=Software+Development+Engineer+I&loc_query=Bengaluru%2C+India&country=IND&result_limit=100&sort=recent,2026-12-08T18:59:23+00:00,ok,4,historical_only
+ashby,confluent,https://api.ashbyhq.com/posting-api/job-board/confluent?includeCompensation=true,2026-12-08T18:58:58+00:00,ok_empty,0,historical_only
+ashby,snowflake,https://api.ashbyhq.com/posting-api/job-board/snowflake?includeCompensation=true,2026-12-08T18:58:58+00:00,ok,398,historical_only
+greenhouse,appian,https://boards-api.greenhouse.io/v1/boards/appian/jobs,2026-12-08T18:58:06+00:00,ok,156,historical_only
+greenhouse,coinbase,https://boards-api.greenhouse.io/v1/boards/coinbase/jobs,2026-12-08T18:57:09+00:00,ok,256,historical_only
+greenhouse,databricks,https://boards-api.greenhouse.io/v1/boards/databricks/jobs,2026-12-08T18:57:04+00:00,ok,824,historical_only
+greenhouse,datadog,https://boards-api.greenhouse.io/v1/boards/datadog/jobs,2026-12-08T18:57:14+00:00,ok,395,historical_only
+greenhouse,gleanwork,https://boards-api.greenhouse.io/v1/boards/gleanwork/jobs,2026-12-08T18:58:07+00:00,ok,116,historical_only
+greenhouse,groww,https://boards-api.greenhouse.io/v1/boards/groww/jobs,2026-12-08T18:58:02+00:00,ok,10,historical_only
+greenhouse,hackerrank,https://boards-api.greenhouse.io/v1/boards/hackerrank/jobs,2026-12-08T18:58:02+00:00,ok,31,historical_only
+greenhouse,machinify-india,https://boards-api.greenhouse.io/v1/boards/machinify-india/jobs,2026-12-08T18:57:14+00:00,ok,7,historical_only
+greenhouse,mongodb,https://boards-api.greenhouse.io/v1/boards/mongodb/jobs,2026-12-08T18:57:56+00:00,ok,433,historical_only
+greenhouse,observeai,https://boards-api.greenhouse.io/v1/boards/observeai/jobs,2026-12-08T18:58:02+00:00,ok,10,historical_only
+greenhouse,okta,https://boards-api.greenhouse.io/v1/boards/okta/jobs,2026-12-08T18:57:04+00:00,ok,346,historical_only
+greenhouse,postman,https://boards-api.greenhouse.io/v1/boards/postman/jobs,2026-12-08T18:57:56.556865+00:00,http_404,,historical_only
+greenhouse,razorpaysoftwareprivatelimited,https://boards-api.greenhouse.io/v1/boards/razorpaysoftwareprivatelimited/jobs,2026-12-08T18:57:09+00:00,ok,14,historical_only
+greenhouse,rubrik,https://boards-api.greenhouse.io/v1/boards/rubrik/jobs,2026-12-08T18:57:09+00:00,ok,230,historical_only
+greenhouse,stripe,https://boards-api.greenhouse.io/v1/boards/stripe/jobs,2026-12-08T18:57:04+00:00,ok,737,historical_only
+greenhouse,twilio,https://boards-api.greenhouse.io/v1/boards/twilio/jobs,2026-12-08T18:57:14+00:00,ok,98,historical_only
+greenhouse,zscaler,https://boards-api.greenhouse.io/v1/boards/zscaler/jobs,2026-12-08T18:57:56+00:00,ok,359,historical_only
