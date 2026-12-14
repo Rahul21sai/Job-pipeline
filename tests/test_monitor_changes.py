@@ -178,7 +178,7 @@ def test_services_explicit_only_independent_and_redacted(monkeypatch, capsys):
     monitor.service_tick("applications", stop)
     stop.set()
     monitor.service_tick("applications", stop)
-    assert set(calls[0]) == {"x","instagram","gmail","telegram"}
+    assert set(calls[0]) == {"instagram","gmail","telegram"}
     assert calls[1:] == ["authorized"] and "private" not in capsys.readouterr().out
 
 

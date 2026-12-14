@@ -13,7 +13,8 @@ from textwrap import wrap
 from urllib.parse import urlsplit
 
 from . import config, hosted_files, store
-from .discover.base import posting_url_alias
+from .discover.base import canonical_job_url, posting_url_alias
+from .vacancy_identity import company_key, public_alias_url
 from .eligibility import is_qa_title
 
 CHANNELS = (
@@ -43,7 +44,8 @@ CREATE TABLE IF NOT EXISTS tracker_details (
     sha TEXT REFERENCES tracker_files(sha), follow_up TEXT
 );
 CREATE TABLE IF NOT EXISTS tracker_role_snapshots (
-    app INTEGER PRIMARY KEY REFERENCES applications(id), description TEXT NOT NULL
+    app INTEGER PRIMARY KEY REFERENCES applications(id), description TEXT NOT NULL,
+    location TEXT, source TEXT
 );
 CREATE TABLE IF NOT EXISTS tracker_answers (
     app INTEGER PRIMARY KEY REFERENCES applications(id),
@@ -66,11 +68,13 @@ END;
 
 QUERY = """
 SELECT a.id, a.company, a.role, COALESCE(NULLIF(d.posting,''),j.url) AS job_url,
-       j.source, j.location, a.created_at, a.outcome, a.channel, a.applied_at,
+       COALESCE(s.source,j.source) AS source, COALESCE(s.location,j.location) AS location,
+       a.created_at, a.outcome, a.channel, a.applied_at,
        a.first_response_at, a.response_kind, a.resume_version, a.ats_coverage,
        d.receipt, d.filename, d.sha AS resume_sha256, d.follow_up
 FROM applications a LEFT JOIN jobs j ON j.id=a.job_id
 LEFT JOIN tracker_details d ON d.app=a.id
+LEFT JOIN tracker_role_snapshots s ON s.app=a.id
 """
 
 FIELDS = (
@@ -185,6 +189,73 @@ def log(conn, app, event, detail):
     )
 
 
+def posting_key(link):
+    """Drop known campaign tags while preserving job identifiers in queries and fragments."""
+    # Lever reports a posting URL but its browser form appends /apply.
+    if link and "lever.co/" in link:
+        parts = urlsplit(link)
+        path = parts.path.rstrip("/")
+        if parts.netloc.lower() in {"jobs.lever.co", "jobs.eu.lever.co"} and path.endswith("/apply"):
+            form = public_alias_url(parts._replace(path=path[:-6]).geturl())
+            if form and posting_url_alias(form).startswith("board:"):
+                return posting_url_alias(form)
+    public = public_alias_url(link)
+    return posting_url_alias(public) if public else canonical_job_url(link) or link
+
+
+def _verified_links(conn, company, posting):
+    # Reuse the same employer and publisher corroboration as the job drawer.
+    from .catalog import vacancy_aliases
+
+    aliases, conflict = vacancy_aliases(conn, company, posting)
+    return aliases if aliases and not conflict else (posting,)
+
+
+def submitted(record):
+    return bool(record and (record["applied_at"] or record["outcome"] != "prepared"))
+
+
+def matching_records(conn, company, links, *, manual_only=False):
+    """Only match an employer's verified posting URLs. Never use a job title as identity."""
+    keys = {posting_key(link) for link in links if link}
+    if not keys:
+        return []
+    query = QUERY + " WHERE a.job_id IS NULL" if manual_only else QUERY
+    owner = company_key(company)
+    return [record for record in conn.execute(query)
+            if company_key(record["company"]) == owner and posting_key(record["job_url"]) in keys]
+
+
+def submitted_fingerprints(conn):
+    return {row[0] for row in conn.execute("""
+        SELECT fingerprint FROM jobs WHERE status='applied'
+        UNION SELECT j.fingerprint FROM jobs j JOIN applications a ON a.job_id=j.id
+        WHERE a.applied_at IS NOT NULL OR a.outcome!='prepared'""")}
+
+
+def manual_submissions(conn, *, alert_rows=()):
+    """Keep unlinked receipts visible even before the matching employer poll."""
+    results = {}
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='tracker_details'").fetchone():
+        for company, link in conn.execute("""
+                SELECT a.company, d.posting FROM applications a JOIN tracker_details d ON d.app=a.id
+                WHERE a.job_id IS NULL AND d.posting!=''
+                  AND (a.applied_at IS NOT NULL OR a.outcome!='prepared')"""):
+            results.setdefault(company_key(company), set()).add(posting_key(link))
+    # Alert candidates are raw provider rows. Expand a publisher URL only for
+    # employers in this batch and only when the catalog confirms the match.
+    if results and alert_rows:
+        from .catalog import _rows
+
+        for name in results.keys() & {company_key(row["company"]) for row in alert_rows}:
+            for job in _rows(conn, name):
+                if job["_cross_urls"] and not job["identity_review"]:
+                    keys = {posting_key(url) for url in job["_cross_urls"]}
+                    if not results[name].isdisjoint(keys):
+                        results[name].update(keys)
+    return results
+
+
 def _shared_posting(conn, company, posting):
     """A board may publish two distinct requisitions behind one posting URL."""
     alias = posting_url_alias(posting)
@@ -206,12 +277,7 @@ def add_external(conn, company, role, posting):
         raise ValueError("Enter the company and role.")
     if _shared_posting(conn, company, posting):
         raise ValueError("This link belongs to multiple requisitions. Save the specific posting from the catalog.")
-    existing = conn.execute(
-        "SELECT id FROM ("
-        + QUERY
-        + ") WHERE job_url=? AND lower(company)=lower(?) LIMIT 2",
-        (posting, company),
-    ).fetchall()
+    existing = matching_records(conn, company, _verified_links(conn, company, posting))
     if len(existing) > 1:
         raise ValueError("Several application records share this link. Open the intended record in the tracker.")
     if existing:
@@ -227,34 +293,43 @@ def add_discovered(conn, job_id):
     if job is None:
         raise KeyError(job_id)
     record = conn.execute(
-        "SELECT id FROM applications WHERE job_id=? "
+        "SELECT id, applied_at, outcome FROM applications WHERE job_id=? "
         "ORDER BY (applied_at IS NOT NULL OR outcome!='prepared') DESC, id DESC LIMIT 1", (job_id,)
     ).fetchone()
-    if record:
+    if submitted(record):
         return record["id"]
     if job["url"] and not _shared_posting(conn, job["company"], job["url"]):
-        manual = conn.execute(
-            "SELECT app FROM tracker_details d JOIN applications a ON a.id=d.app "
-            "WHERE d.posting=? AND a.job_id IS NULL AND lower(a.company)=lower(?) "
-            "LIMIT 2",
-            (job["url"], job["company"]),
-        ).fetchall()
-        if len(manual) == 1:
-            app = manual[0]["app"]
+        urls = _verified_links(conn, job["company"], job["url"])
+        manual = matching_records(conn, job["company"], urls, manual_only=True)
+        if len(manual) > 1:
+            raise ValueError("Several applications share this posting. Review them in Applications.")
+        if manual and (not record or submitted(manual[0])):
+            app = manual[0]["id"]
             conn.execute("UPDATE applications SET job_id=? WHERE id=?", (job_id, app))
             return app
+    if record:
+        return record["id"]
     app = store.record_application(conn, job_id=job_id, company=job["company"], role=job["title"])
     log(conn, app, "Saved posting", f"Job {job_id}")
     return app
 
 
-def _other_submission(conn, app):
-    """Another tailoring run can create a second draft for the same job."""
-    return conn.execute("""
+def _other_submission(conn, app, posting=None):
+    """Check the linked ID first, then manual records made before the job was linked."""
+    if conn.execute("""
         SELECT 1 FROM applications
         WHERE job_id=(SELECT job_id FROM applications WHERE id=?) AND id!=?
           AND (applied_at IS NOT NULL OR outcome!='prepared') LIMIT 1
-    """, (app, app)).fetchone() is not None
+    """, (app, app)).fetchone():
+        return True
+    current = row(conn, app)
+    for link in {posting, current["job_url"]}:
+        if link and not _shared_posting(conn, current["company"], link):
+            urls = _verified_links(conn, current["company"], link)
+            if any(other["id"] != app and submitted(other)
+                   for other in matching_records(conn, current["company"], urls)):
+                return True
+    return False
 
 
 def record_sent(
@@ -273,12 +348,12 @@ def record_sent(
         raise ValueError(
             "This record is already marked as sent. Its original details are preserved."
         )
-    if _other_submission(conn, app):
+    posting = url(posting) if posting else (r["job_url"] or "")
+    if _other_submission(conn, app, posting):
         raise ValueError("A submission is already recorded for this job. Open the existing application.")
     at, receipt = iso_time(at), clean(receipt, "confirmation reference")
     if channel not in CHANNELS or source not in {"prepared", "upload", "none"}:
         raise ValueError("Choose a valid channel and resume source.")
-    posting = url(posting) if posting else (r["job_url"] or "")
     sha = filename = None
     if source != "none":
         if source == "prepared":
@@ -325,15 +400,19 @@ def record_sent(
                     resume_version=?,updated_at=? WHERE id=?""",
         (at, channel, filename, store.now(), app),
     )
-    # Keep the linked role as it was when the owner recorded this submission.
-    # Catalog refreshes can replace the description. Never infer a match by title.
+    # Preserve the original location and source even when the same board ID is
+    # edited later. Only quote a full description from the exact verified role.
+    linked = conn.execute("SELECT j.url FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.id=?",
+                          (app,)).fetchone()
+    verified = linked[0] if linked and posting_key(linked[0]) == posting_key(posting) else None
     conn.execute("""
-        INSERT OR IGNORE INTO tracker_role_snapshots(app, description)
-        SELECT a.id, substr(j.description, 1, 65000)
-        FROM applications a JOIN jobs j ON a.job_id = j.id
-        WHERE a.id = ? AND j.url = ? AND a.company = j.company AND a.role = j.title
-            AND j.description_is_summary = 0 AND length(trim(j.description)) > 0
-    """, (app, posting))
+        INSERT OR IGNORE INTO tracker_role_snapshots(app, description, location, source)
+        SELECT a.id, CASE WHEN j.url = ? AND a.company = j.company AND a.role = j.title
+                           AND j.description_is_summary = 0 AND length(trim(j.description)) > 0
+                          THEN substr(j.description, 1, 65000) ELSE '' END,
+               COALESCE(j.location,''), COALESCE(j.source,'')
+        FROM applications a LEFT JOIN jobs j ON a.job_id=j.id WHERE a.id=?
+    """, (verified, app))
     log(conn, app, "Submission recorded", f"{at} via {channel}. PDF: {sha or 'no copy recorded'}")
 
 

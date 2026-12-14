@@ -48,7 +48,7 @@ flowchart TD
     B --> D[("Watch history")]
     B -->|Capture on| E[("Job catalog")]
     F["Broader employer collection"] --> E
-    G["Gmail, X, Instagram and Telegram"] --> H["Scheduled intake"]
+    G["Gmail, Instagram and Telegram"] --> H["Scheduled intake"]
     I["Public LinkedIn or WhatsApp links"] --> J["Owner import"]
     H --> K["Research inbox"]
     J --> K
@@ -59,7 +59,7 @@ flowchart TD
 | --- | --- |
 | Greenhouse, Ashby and Lever | The source picker has 93 configured IDs. HackerRank, Observe.AI and G2 default to one minute. Groww and Paytm default to three. These are targets. Live availability needs a successful check. |
 | Other career pages | Explicitly reviewed static pages use optional extraction rules and a minimum of 15 minutes. The broader catalog is separate from the priority list. A company in a spreadsheet is only a lead until connected. |
-| Gmail, X and Instagram | Opt in to a specific Gmail label, an authorized recent-search query or accessible hashtags. Schedules have a 15-minute minimum. Coverage depends on account grants. |
+| Gmail and Instagram | Opt in to a specific Gmail label or accessible hashtags. Schedules have a 15-minute minimum. Coverage depends on account grants. |
 | Telegram, LinkedIn and WhatsApp | Owner-forwarded bot messages and selected link imports preserve leads. Intake is separate from your alert destination. There is no continuous reader for private groups or unrestricted social timelines. |
 
 **Set the scope.** Use Bengaluru tech for broad city discovery across levels, including roles outside your personal target. A listing labeled only “India” may be missed. Use Saved profile for a narrower title filter. Select one priority scope per worker. Use saved job views for finer comparisons.

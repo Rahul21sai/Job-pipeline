@@ -47,7 +47,7 @@ The [Startups Map jobs page](https://startupsmap.co.in/jobs) is also a manual di
 | [Startup maps](https://startupsmap.co.in/) and [Bengaluru startup map](https://www.bangalorestartupmap.com/) | Build a company watchlist and follow the employer's careers page. | A promotional partnership or funding round is a research signal only. |
 | [Aarivi](https://aarivi.com/), [Monid](https://monid.ai/lp/job-search), [Wobo](https://www.wobo.ai/), [PrepKit](https://prepkit-arsh.web.app/#/guides) | Compare contact research, assistance and interview preparation. | Treat claims as product descriptions. PrepKit opened in Chrome and provides guides by region and career stage. No contact imports or purchases are needed. |
 | LinkedIn, Indeed and Naukri | Use job alerts, recognized posting URLs and manual saved links. | A redirect, private profile, login page or recruiter screenshot cannot establish that a vacancy remains open. |
-| Instagram, X and Telegram | Use approved API access or copy a public link. | Verify job title and employer URL separately. Restrict Telegram intake to the owner's private bot conversation. |
+| Instagram, X and Telegram | Copy a public link. Instagram and Telegram also support authorized API access. V1 keeps X manual. | Verify job title and employer URL separately. Restrict Telegram intake to the owner's private bot conversation. |
 
 The supplied cold-email examples illustrate a company-specific observation, a relevant proof point and a request. For an engineering job, a short message can carry all three. The résumé and scoring screenshots also suggest keeping an explicit list of gaps and a final human review. Use verified work, avoid hidden keywords and distinguish keyword coverage from an interview probability.
 

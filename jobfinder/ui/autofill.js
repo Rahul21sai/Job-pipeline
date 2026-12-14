@@ -60,7 +60,8 @@
     for (const [input, copy] of copyButtons) {
       copy.disabled = busy || !savedValues[input.name] || input.value !== savedValues[input.name];
     }
-    if (prepare) prepare.disabled = busy || dirty || !Object.values(savedValues).some(Boolean);
+    if (prepare) prepare.disabled = busy || dirty || locked || !Object.values(savedValues).some(Boolean);
+    if (portalToggle) portalToggle.disabled = busy || locked;
   }
 
   function clearPacket() {
@@ -76,7 +77,7 @@
   async function api(action, data) {
     const init = data === undefined ? {} : {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
+      headers: {"Content-Type": "application/json", "X-RoleTrail": "local"},
       body: JSON.stringify(data),
     };
     const response = await fetch("/api/autofill/" + action, init);
@@ -165,6 +166,7 @@
     message("packet-status", "Ready to review in the browser extension.");
     expiryTimer = setTimeout(() => {
       clearPacket();
+      refreshPortal();
       message("packet-status", "These details expired. Prepare autofill again to continue.");
     }, Math.max(0, packet.expires_at - Date.now()));
   }
@@ -176,7 +178,9 @@
     updateControls();
     message("packet-status", "Preparing contact details…");
     try {
-      displayPacket(await api("packet", {job: opening.dataset.job}));
+      const submit = !!portalToggle?.checked;
+      displayPacket(await api(submit ? "portal-prepare" : "packet", {job: opening.dataset.job}));
+      if (submit) await refreshPortal();
     } catch (error) {
       clearPacket();
       message("packet-status", error.message, true);
@@ -186,6 +190,86 @@
     }
   });
 
+  const portalToggle = byId("portal-enable");
+  const portal = byId("portal-panel");
+  const available = opening?.dataset.portal === "true";
+  let locked = false;
+  let current, revision = 0;
+
+  function renderPortal(item) {
+    const pending = item.state === "pending", prepared = item.state === "prepared";
+    const confirmed = item.state === "confirmed";
+    if (item.attempt !== current?.attempt || item.state !== current?.state) {
+      for (const radio of portal.querySelectorAll("input[type=radio]")) radio.checked = false;
+      byId("portal-receipt").value = "";
+      byId("portal-ref").hidden = byId("portal-record").disabled = true;
+    }
+    current = item;
+    locked = pending || confirmed;
+    portal.hidden = !(available || locked || prepared);
+    byId("portal-option").hidden = !available || locked || prepared;
+    byId("portal-cancel").hidden = !prepared;
+    byId("portal-result").hidden = !pending;
+    byId("portal-check").hidden = !(prepared || pending);
+    byId("job-review").hidden = !supported || locked || (prepared && !staged.textContent);
+    byId("manual-boundary").hidden = locked || prepared || portalToggle.checked;
+    if (locked || !prepared && staged.textContent && JSON.parse(staged.textContent).portal) clearPacket();
+    message("portal-note", pending
+      ? "Attempt pending. Check the employer page or confirmation email. Leave this unresolved if you’re unsure. Retries are blocked."
+      : confirmed ? "Application recorded. Open Applications for your receipt and résumé."
+      : prepared ? "Keep this tab open. In the extension, fill the form, attach your approved PDF and answer all questions. Choose Review completed form, then approve once. Return here to record the employer’s response. Cancel to start over."
+      : "Requires a recent verified job and its approved PDF. You’ll check the answers in the extension before it can submit. Other forms stay manual.");
+    updateControls();
+  }
+
+  async function refreshPortal() {
+    if (!opening || !portal) return;
+    const request = ++revision;
+    try {
+      const item = await api("portal-status", {job:opening.dataset.job});
+      if (request === revision) renderPortal(item);
+    } catch (error) {
+      if (request !== revision || !available && !current?.attempt) return;
+      portal.hidden = byId("portal-check").hidden = false;
+      message("portal-feedback", error.message, true);
+    }
+  }
+
+  async function recordPortal(outcome) {
+    if (!outcome || !current?.attempt || busy) return;
+    fieldset.disabled = byId("portal-result").disabled = byId("portal-cancel").disabled = busy = true;
+    updateControls();
+    try {
+      await api("portal-resolve", {job:opening.dataset.job, attempt:current.attempt, outcome,
+        checked:true, receipt:outcome === "confirmed" ? byId("portal-receipt").value.trim() : ""});
+      portalToggle.checked = false;
+      clearPacket();
+      message("portal-feedback", "");
+    } catch (error) {
+      message("portal-feedback", error.message, true);
+    } finally {
+      await refreshPortal();
+      fieldset.disabled = byId("portal-result").disabled = byId("portal-cancel").disabled = busy = false;
+      updateControls();
+    }
+  }
+
+  if (opening && portal) {
+    const chosen = () => portal.querySelector("input[type=radio]:checked")?.value;
+    portalToggle.addEventListener("change", () => {
+      clearPacket();
+      byId("manual-boundary").hidden = portalToggle.checked;
+    });
+    byId("portal-result").addEventListener("change", () => {
+      byId("portal-ref").hidden = chosen() !== "confirmed";
+      byId("portal-record").disabled = !chosen();
+    });
+    byId("portal-record").addEventListener("click", () => recordPortal(chosen()));
+    byId("portal-cancel").addEventListener("click", () => recordPortal("cancelled"));
+    byId("portal-check").addEventListener("click", refreshPortal);
+    addEventListener("focus", refreshPortal);
+    refreshPortal();
+  }
   addEventListener("pagehide", clearPacket);
   loadProfile();
 })();

@@ -99,6 +99,7 @@ def posting_from_row(row):
         annual_base_min=row["annual_base_min"],
         annual_base_currency=row["annual_base_currency"] or "",
         workplace_type=row["workplace_type"] or "",
+        employment_type=row["employment_type"] or "",
     )
 
 
@@ -116,7 +117,7 @@ def posting_freshness(row, market_info, today):
 
 def inactive(row, now):
     expiry = row["source_expires_at"]
-    return row["status"] in INACTIVE or (
+    return row["delisted_at"] is not None or row["status"] in INACTIVE or (
         isinstance(expiry, (int, float)) and expiry <= now.timestamp()
     )
 

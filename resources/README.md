@@ -45,7 +45,7 @@ In `companies.csv`, `source_ids` holds the primary link's host. `source_categori
 
 The employer data has 549 primary careers URLs, 3 board URLs and 746 organization links by URL pattern. **213 labels need extra identity review** because of shared links or multiple hosts. These are normalized labels, so aliases and subsidiaries may still overlap. The existing [company list](../data/targets/companies.json) and [board registry](../data/targets/ats_map.json) remain independent inputs. They overlap with these extracts.
 
-**Workflow coverage.** P01–P51 map to baseline code paths. A configured integration may be inactive. P52–P60 are design proposals, with manual recovery and quality checks promoted to release procedures. P48 stays in preview for reliability. P56 provides no authority to automate portal submission. All listed source paths are relative to the repository root.
+**Workflow coverage.** P01–P51 map to baseline code paths. A configured integration may be inactive. P11 live X search is off for V1 and P48 stays in preview. The later proposals include [one-time submission on compatible Lever forms](../docs/v1-setup.md#submit-one-approved-lever-application) (P56), interview practice (P57) and local backup (P59). A portal attempt requires the applicant’s separate approval of that completed form. All listed source paths are relative to the repository root.
 
 ## Find a reference by responsibility
 

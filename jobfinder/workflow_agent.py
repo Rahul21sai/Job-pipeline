@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 
-from . import autofill, catalog, leads, outreach, resume_workspace, store, tracker, workbench
+from . import autofill, catalog, config, leads, outreach, resume_workspace, store, tracker, workbench
 from .connector_setup import _origin
 from .hosted_access import is_hosted
 
@@ -54,7 +54,7 @@ _LINKS = {
     "connect_gmail": ("Open Gmail setup.", "/settings/connections#gmail"),
     "connect_telegram": ("Open Telegram intake setup.", "/settings/connections#telegram"),
     "connect_whatsapp": ("Open WhatsApp alerts setup.", "/settings/connections#whatsapp"),
-    "connect_x": ("Open X intake setup.", "/settings/connections#x"),
+    "connect_x": (config.X_SEARCH_NOTICE, "/connections#links"),
     "connect_instagram": ("Open Instagram intake setup.", "/settings/connections#instagram"),
     "connect_notion": ("Open Notion tracker setup.", "/settings/connections#notion"),
     "linkedin": ("Open Sources to paste LinkedIn posting links.", "/connections#linkedin"),
@@ -113,7 +113,8 @@ def _queues(conn, shortlist_count):
     has_schedules = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collection_schedules'"
     ).fetchone()
-    enabled = (conn.execute("SELECT count(*) FROM collection_schedules WHERE enabled!=0").fetchone()[0]
+    enabled = (conn.execute("SELECT count(*) FROM collection_schedules WHERE enabled!=0 AND (source!='x' OR ?)",
+                            (int(config.X_SEARCH_ENABLED),)).fetchone()[0]
                if has_schedules else 0)
     last_scan = conn.execute("SELECT scan_state, finished FROM workbench_runs ORDER BY id DESC LIMIT 1").fetchone()
     collection_detail = "Review scheduled sources and recent runs."
@@ -137,7 +138,7 @@ def _queues(conn, shortlist_count):
 
 
 def _tracking(conn, job):
-    # A linked application has a stronger identity than an unlinked URL-only record.
+    # A prior submission takes precedence over a newer draft, including manual receipts.
     keys = job["alias_ids"]
     marks = ",".join("?" for _ in keys)
     record = conn.execute(
@@ -145,7 +146,7 @@ def _tracking(conn, job):
         " ORDER BY (a.applied_at IS NOT NULL OR a.outcome!='prepared') DESC,a.id DESC LIMIT 1",
         (*keys, job.get("job_id")),
     ).fetchone()
-    if record:
+    if tracker.submitted(record):
         return record
 
     aliases, conflict = (), False
@@ -153,14 +154,9 @@ def _tracking(conn, job):
         related = catalog._rows(conn, job["company"])
         aliases, conflict = catalog.vacancy_identity.AliasIndex(related).lookup(job["company"], job["url"])
     if not job["url"] or conflict or job["identity_review"] or tracker._shared_posting(conn, job["company"], job["url"]):
-        return None
-    urls = tuple(sorted(set(aliases) | {job["url"]}))
-    marks = ",".join("?" for _ in urls)
-    rows = conn.execute(
-        tracker.QUERY + f" WHERE a.job_id IS NULL AND lower(a.company)=lower(?)"
-        f" AND job_url IN ({marks}) LIMIT 2", (job["company"], *urls)
-    ).fetchall()
-    return rows[0] if len(rows) == 1 else None
+        return record
+    rows = tracker.matching_records(conn, job["company"], [job["url"], *aliases], manual_only=True)
+    return rows[0] if len(rows) == 1 and (not record or tracker.submitted(rows[0])) else record
 
 
 def _add_run(conn, job, runs, command):
@@ -321,6 +317,8 @@ def _draft(job_id):
     with store.session() as conn:
         resume_workspace._schema(conn)
         job = catalog._lookup(conn, job_id)
+        if not catalog._submitted(conn, [job]).isdisjoint(job["alias_ids"]):
+            return "An application is already recorded for this vacancy. Open Applications to follow up."
         if resume_workspace._history(conn, job):
             return "This vacancy already has a résumé version. Open it to review the draft."
         if catalog._status(job, datetime.now(timezone.utc).timestamp()) in catalog._INACTIVE:

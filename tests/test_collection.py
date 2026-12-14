@@ -104,7 +104,7 @@ def test_roll_back_links_and_cursor_on_failure(tmp_path, monkeypatch):
     assert "secret-page" not in path.read_bytes().decode(errors="replace")
 
 
-def test_changing_scope_in_flight_discards_stale_private_leads(tmp_path):
+def test_changing_scope_in_flight_discards_stale_private_leads(tmp_path, offline_x_search):
     path = tmp_path / "job.db"
     setup_source(path, "x", "backend")
 
@@ -117,7 +117,7 @@ def test_changing_scope_in_flight_discards_stale_private_leads(tmp_path):
     assert tick(path, 130, lambda *_: collection.Batch()) == {"x": "ok"}
 
 
-def test_one_source_failure_never_stops_others_and_backoff_is_bounded(tmp_path):
+def test_one_source_failure_never_stops_others_and_backoff_is_bounded(tmp_path, offline_x_search):
     path = tmp_path / "job.db"
     setup_source(path, "x", "software")
     setup_source(path, "instagram", "hiring")
@@ -248,7 +248,7 @@ def test_external_database_cannot_borrow_owner_credentials(tmp_path):
         collection.run_due(path=path)
 
 
-def test_partial_x_response_keeps_valid_links_and_retries(tmp_path, monkeypatch):
+def test_partial_x_response_keeps_valid_links_and_retries(tmp_path, monkeypatch, offline_x_search):
     from jobfinder import connector_vault
 
     monkeypatch.setattr(connector_vault, "directory", lambda: tmp_path / "credentials")

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from types import SimpleNamespace
 
 from . import config, eligibility
 from .eligibility import Eligibility
@@ -35,16 +36,12 @@ def judge(posting, profile, *, today=None, summary_minimum=...) -> tuple[Eligibi
     if verdict.bucket == "rejected":
         checks = eligibility.explain(verdict.reasons)
         return verdict, [check["text"] for check in checks if check["kind"] == "fail"]
-    if (not eligibility.setting(cfg, "allow_ftc", False)
-            and eligibility.is_fixed_term("", getattr(posting, "employment_type", "") or "")):
-        return verdict, ["Fixed-term work is outside your search preferences"]
-    minimum = eligibility._experience_requirements(view.title)[0]
     if summary:
         minimum = stated_minimum(view.title, text) if summary_minimum is ... else summary_minimum
-    years = eligibility.candidate_yoe(profile, cfg, today)
-    if minimum is not None and years is not None and minimum > years:
-        return verdict, [f"The {'source summary' if summary else 'title'} states a minimum of "
-                         f"{minimum:g} years, above the experience in your profile"]
+        years = eligibility.candidate_yoe(profile, cfg, today)
+        if minimum is not None and years is not None and minimum > years:
+            return verdict, [f"The source summary states a minimum of {minimum:g} years, "
+                             "above the experience in your profile"]
     return verdict, []
 
 
@@ -55,6 +52,7 @@ class _View:
         self.title = posting.title
         self.location = posting.location or ""
         self.workplace_type = getattr(posting, "workplace_type", "") or ""
+        self.employment_type = getattr(posting, "employment_type", "") or ""
         self.description = description
 
 
@@ -65,6 +63,20 @@ def allows(posting, profile) -> bool:
         return False
     # A shortened description cannot qualify a job, but what it does say can exclude one.
     return eligibility.assess(posting, profile, config.ELIGIBILITY).bucket != "rejected"
+
+
+def ruled_out(row, profile_for_check, *, today=None):
+    """Recheck an assessed employer vacancy before using the saved decision.
+
+    A newer profile or rule can invalidate a positive verdict. An unassessed
+    manual capture remains available for the applicant's own review.
+    """
+    if row.get("eligibility") == "rejected":
+        return True
+    if not row.get("assessed_at") or not (row.get("fingerprint") or "").startswith("board:"):
+        return False
+    _, exclusions = judge(SimpleNamespace(**row), profile_for_check(), today=today)
+    return bool(exclusions)
 
 
 def revision(profile) -> str:

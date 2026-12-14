@@ -46,3 +46,17 @@ footer{font-size:11.5px;color:var(--muted);margin-top:14px}
   button:enabled:active{transform:translateY(1px)}
   @keyframes reveal{from{opacity:0;transform:translateY(-4px)}}
 }
+
+#portal{border-top:1px solid var(--rule);margin-top:14px;padding-top:14px}
+#portal h2{margin:0;font-size:16px;letter-spacing:-.02em}
+#portal-job{font-weight:650;color:var(--ink);margin:12px 0 4px}
+#portal-url{font:11.5px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+#portal-fields{overflow-wrap:anywhere;background:var(--panel);padding:10px;border-radius:6px}
+#portal-fields dt{font-size:12px;color:var(--muted);font-weight:600}
+#portal-fields dd{margin:0;white-space:pre-wrap;unicode-bidi:plaintext}
+#portal-fields dd+dt{border-top:1px solid var(--rule);margin-top:8px;padding-top:8px}
+#portal-confirm label{display:flex;align-items:start;gap:8px}
+#portal-check{width:auto;margin:3px 0 0}
+#portal-file{color:var(--ink)}
+#portal-submit{background:var(--ink);border-color:var(--ink);color:var(--canvas);width:100%;padding:10px}
+#portal-status:empty{display:none}

@@ -134,7 +134,7 @@ def test_live_access_requires_explicit_permission(client, monkeypatch, source):
     assert not config.DB_PATH.exists()
 
 
-def test_live_adapters_with_fictional_owner_and_public_posts(client, monkeypatch):
+def test_live_adapters_with_fictional_owner_and_public_posts(client, monkeypatch, offline_x_search):
     monkeypatch.setenv("JOBFINDER_X_BEARER_TOKEN", "test-token")
     monkeypatch.setenv("JOBFINDER_TELEGRAM_INTAKE_TOKEN", "11:test-token-telegram")
     monkeypatch.setenv("JOBFINDER_TELEGRAM_OWNER_ID", "11")

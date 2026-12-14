@@ -143,3 +143,12 @@ details .examples { margin-top: 8px; }
 #team-steps li { margin: 5px 0; font-size: 14px; }
 #team-steps p { color: var(--muted); margin: 0; }
 .receipt-job { margin-inline-start: 12px; }
+
+#screening-form { margin-block: 14px; }
+#screening-form label { font-size: 13px; }
+#screening-question { display:block; width:100%; resize:vertical; padding:10px; margin:6px 0; font:inherit; font-size:14px; color:var(--text); background:var(--surface); border:1px solid var(--input-line); border-radius:6px; }
+#screening-consent { display:flex; align-items:start; gap:8px; margin-top:10px; max-width:78ch; }
+#agent #screening-ai { flex:none; width:16px; height:16px; min-height:0; margin:2px 0; }
+#screening-form .job-actions { margin-top:14px; }
+#screening-excerpt { margin:12px 0; padding:12px; background:var(--soft); border-radius:6px; }
+#screening-copy { margin:0 10px 8px 0; }

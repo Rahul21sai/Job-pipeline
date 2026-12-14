@@ -1,15 +1,19 @@
 import {supportedPage, inspectOrFill, captureTarget, readJob} from "./assist.mjs";
 import {labels, localJob, readPacket, validatePacket} from "./packet.mjs";
 
+import {portalForm, reservePortal} from "./portal.mjs";
+
 const $ = id => document.getElementById(id);
 const keys = Object.keys(labels);
 const storagePrefix = "prepared:";
 let target, sourceId, packet, review, expiryTimer;
+let portalReview, portalTimer;
 let pageChanged = false;
 let revision = 0;
 let busy = false;
 
 function resetReview() {
+  resetPortal();
   revision += 1;
   review = undefined;
   $("fill").disabled = true;
@@ -19,6 +23,7 @@ function resetReview() {
 function status(message) { $("summary").textContent = message; }
 
 function showPacket(current) {
+  $("portal").hidden = Boolean(sourceId) || !current || !currentPortal(current);
   $("job").hidden = $("posting").hidden = $("forget").hidden = !current;
   $("job").textContent = current ? current.job.title + " · " + current.job.company : "";
   $("posting").textContent = current?.target || "";
@@ -164,6 +169,10 @@ $("import").addEventListener("click", async () => {
       status("Prepare fresh details for this posting in RoleTrail, then try again.");
       return;
     }
+    if (current.portal) {
+      if (!response.documentId) throw new Error();
+      current.source = {tabId:target.id, documentId:response.documentId, url:target.url};
+    }
     usePacket(current);
     status("Verify the posting and employer address before opening the form.");
   } catch {
@@ -220,6 +229,115 @@ chrome.tabs.onUpdated.addListener((id, change) => {
     resetReview();
     showPacket();
     status("The page changed. Reopen the assistant.");
+  }
+});
+
+function resetPortal(message = "") {
+  clearTimeout(portalTimer);
+  portalReview = undefined;
+  $("portal-confirm").hidden = true;
+  $("portal-check").checked = false;
+  $("portal-submit").disabled = true;
+  $("portal-fields").replaceChildren();
+  $("portal-job").textContent = $("portal-url").textContent = $("portal-file").textContent = "";
+  $("portal-status").textContent = message;
+}
+
+function portalBinding(current) {
+  return {target:current.target, expires_at:current.expires_at, ...current.portal};
+}
+
+function currentPortal(current) {
+  return !pageChanged && current === packet && current?.portal &&
+    current.target === target.url && validatePacket(current, current.job.id) &&
+    localJob(current.source?.url) === current.job.id && Number.isInteger(current.source.tabId) &&
+    current.source.tabId !== target.id && typeof current.source.documentId === "string" &&
+    Boolean(current.source.documentId);
+}
+
+async function checkForm(current, phase, approved) {
+  if (!currentPortal(current) || !await sameTab() || !currentPortal(current))
+    throw new Error();
+  const [response] = await chrome.scripting.executeScript({
+    target:phase === "review" ? {tabId:target.id,frameIds:[0]}
+      : {tabId:target.id,documentIds:[approved.documentId]},
+    world:"ISOLATED", func:portalForm,
+    args:[portalBinding(current), approved.token, phase, approved.digest || ""]
+  });
+  if (!response?.documentId || !response.result) throw new Error();
+  return {...response.result, documentId:response.documentId};
+}
+
+$("portal-preview").addEventListener("click", async () => {
+  if (busy || !currentPortal(packet)) return;
+  const current = packet;
+  resetReview();
+  const start = revision;
+  busy = $("portal-preview").disabled = true;
+  $("portal-status").textContent = "Checking the form and matching the attached PDF…";
+  try {
+    const token = crypto.randomUUID();
+    const result = await checkForm(current, "review", {token});
+    if (!currentPortal(current) || start !== revision) return;
+    if (result.error) return resetPortal(result.error);
+    if (!result.rows?.length || !Number.isSafeInteger(result.expires) ||
+        !/^[a-f0-9]{64}$/.test(result.digest)) throw new Error();
+    $("portal-job").textContent = current.job.company + " · " + current.job.title;
+    $("portal-url").textContent = current.target;
+    for (const [field,value] of result.rows) {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = field;
+      dd.textContent = value;
+      $("portal-fields").append(dt,dd);
+    }
+    $("portal-file").textContent = "PDF verified · Approved version " + current.portal.version_id +
+      ". Check all answers on the employer page. This action cannot be undone.";
+    $("portal-status").textContent = "";
+    $("portal-confirm").hidden = false;
+    portalReview = {token, documentId:result.documentId, digest:result.digest, expires:result.expires};
+    portalTimer = setTimeout(() => resetPortal("The review expired. Review the form again."),
+      Math.max(0, result.expires - Date.now()));
+  } catch {
+    if (start === revision) resetPortal("Unable to verify this form. Check it on the employer page.");
+  } finally {
+    busy = $("portal-preview").disabled = false;
+  }
+});
+
+$("portal-check").addEventListener("change", () => {
+  $("portal-submit").disabled = busy || !portalReview || !$("portal-check").checked;
+});
+$("portal-submit").addEventListener("click", async () => {
+  const approved = portalReview, current = packet;
+  if (busy || !approved || !currentPortal(current) || !$("portal-check").checked ||
+      $("portal-submit").disabled || Date.now() >= approved.expires) return;
+  busy = $("portal-preview").disabled = true;
+  resetReview();
+  const start = revision;
+  const stillApproved = () => start === revision && currentPortal(current) && Date.now() < approved.expires;
+  let reserving = false;
+  $("portal-status").textContent = "Rechecking this application…";
+  try {
+    const verified = await checkForm(current, "verify", approved);
+    if (!verified.ready || !stillApproved()) throw new Error();
+    const {tabId, documentId, url} = current.source;
+    const reservation = {...portalBinding(current), job:current.job.id, form_sha256:approved.digest};
+    reserving = true;
+    const [reply] = await chrome.scripting.executeScript({
+      target:{tabId, documentIds:[documentId]}, world:"ISOLATED", func:reservePortal, args:[url,reservation]
+    });
+    if (reply?.result !== true || !stillApproved()) throw new Error();
+    const result = await checkForm(current, "submit", approved);
+    if (!result.attempted) throw new Error();
+    await forget("Submit requested once. Check the employer’s confirmation, then return to Autofill to record the result.");
+  } catch {
+    if (reserving) {
+      await forget("Check the employer page and RoleTrail Autofill before retrying. No automatic retry will run.");
+    } else if (start === revision) {
+      resetPortal("The application changed or expired. Review the completed form again.");
+    }
+  } finally {
+    busy = $("portal-preview").disabled = false;
   }
 });
 
@@ -343,6 +461,7 @@ try {
     const saved = stored[storagePrefix + target.id];
     const current = validatePacket(saved, saved?.job?.id);
     if (!pageChanged && current?.target === target.url) {
+      if (current.portal) current.source = saved.source;
       usePacket(current);
       $("details").hidden = false;
       $("guidance").textContent = "Preview the available fields and select what you want to fill.";

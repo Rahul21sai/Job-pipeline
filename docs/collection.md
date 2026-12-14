@@ -7,7 +7,7 @@ The Collection screen lets the owner choose a source, input and polling interval
 | Employer boards | One ordinary discovery sweep with optional model classification and detail fetches disabled. Shares the dashboard and morning workflow's scan reservation. | Existing catalog and ranking records. The receipt reports distinct postings returned by the sweep and the sweep's new count. |
 | Gmail | Up to ten messages from one exact custom label using the read-only account. Each successful page saves the next page token. At the end of the label or after Gmail rejects an expired page token, scanning starts again at the newest page. | Recognized posting and public social links. Message bodies and addresses stay out of the collection ledger. |
 | Telegram | Up to 100 pending updates from a dedicated bot. Only private messages from the configured owner contribute links. The next request acknowledges the committed batch using its offset. | Recognized links and eligible forwarded public channel posts. Give this bot a single polling consumer. |
-| X | The latest ten posts for one API search query. | Public post permalinks and recognized posting links. Heavy traffic can exceed this window. |
+| X | V1 skips X, including previously enabled schedules. | Paste public links in **Sources**. Automated search is planned for V2. |
 | Instagram | Up to ten recent media records for one hashtag with authorized hashtag search access. | Public Instagram post and reel permalinks. Heavy traffic can exceed this window. |
 
 Social and email items appear in the research inbox for review. Repeated links retain their existing review state. These receipts count recognized links. A successful request can yield zero. LinkedIn and WhatsApp links can also enter through manual intake. Provider access and quotas depend on the owner's account.
@@ -15,7 +15,7 @@ Social and email items appear in the research inbox for review. Repeated links r
 ## Windows pilot
 
 1. Run the existing setup and open the local dashboard. Start with its fictional pilot data and leave all schedules off. The Collection screen requires no network, credentials or paid keys.
-2. To try a live employer sweep later, enable **Employer boards**. Choose each private source individually after setting up that account. The Gmail input is an existing user-created label, the X input is a recent-search query and the Instagram input is one hashtag.
+2. To try a live employer sweep later, enable **Employer boards**. Choose each private source individually after setting up that account. The Gmail input is an existing user-created label and the Instagram input is one hashtag.
 3. Read the last check, next check and recent runs. Pause the source to stop subsequent requests. A request already in progress can finish. Pending private links are discarded if its scope changed during collection. An in-flight employer sweep may finish updating the catalog.
 4. Optionally install the per-checkout Windows task to poll every five minutes while signed in, including when the dashboard server is closed. The computer must be awake for collection. This command registers a scheduler only. Individual sources remain under the Collection screen's control.
 

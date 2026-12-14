@@ -1,5 +1,13 @@
 # RoleTrail
 
+## V1 testing on the rahul branch
+
+[Start on Windows and set up accounts](docs/v1-setup.md) · [Review the pilot results](docs/v1-verification.md) · [Product and GitHub references](docs/v1-references.md)
+
+Open **Search preferences** and save your roles, cities and professional start date. On an empty **Jobs** page choose **Import existing jobs**. Search **All jobs**, save a relevant opening, and approve your PDF in **Résumé Studio**. **Agent team** can find evidence for screening questions and suggest when to follow up. **Applications** keeps your submission record.
+
+Contact autofill is the default. One-time submission is experimental on compatible Lever forms only, with separate approval for each completed form. Employer sign-in, verification challenges and unsupported forms stay manual. X search is disabled in V1. Core search and preparation work without paid credentials.
+
 ## Balaji handoff
 
 Check [plan.md](plan.md) for current progress and the next step. Start with the [engineering specification](ENGINEERING.md) and the [organized resource data](resources/README.md). For an offline first run, replay the company and historical opening imports in a separate database. [Browse the 60 workflows](resources/workflows.csv) to find their code and recovery steps. All historical listings need a fresh employer check.
@@ -26,7 +34,7 @@ A private dashboard for finding software engineering and AI jobs, deciding which
 
 On Windows, extract the project and double-click **Start RoleTrail.cmd**. It runs the local Python server and opens a dedicated browser window. [Windows launcher and first setup](docs/desktop.md)
 
-Open **Sources** to preview links from WhatsApp, LinkedIn, Telegram, Gmail, Instagram, X or a saved email. Approve selected links for the research inbox. Confirm the employer posting before adding a snapshot to All jobs. **Alerts & sync** shows account setup, local delivery history and a preview of personal digests. [Source capabilities and permissions](docs/source-workspace.md)
+Open **Sources** to preview links from WhatsApp, LinkedIn, Telegram, Gmail, Instagram or a saved email. Approve selected links for the research inbox. Confirm the employer posting before adding a snapshot to All jobs. **Alerts & sync** shows account setup, local delivery history and a preview of personal digests. [Source capabilities and permissions](docs/source-workspace.md)
 
 Open **Account setup** to configure and check a provider. Use **Schedules** to opt into recurring checks, then choose **Prepare résumé** from a captured job. The résumé studio runs locally, shows which terms your master supports and exports the reviewed version. [Architecture, first-run walkthrough and verification](docs/collection-architecture.md)
 
@@ -49,7 +57,7 @@ Open an opportunity in **All jobs**. Use the previous and next controls to move 
 | Ask for a referral | **Referral draft** | Confirm the employer, requisition or posting ID, saved contact and any quoted achievement. Edit and copy the message before leaving the job. The app sends nothing from this panel. |
 | Compare employers | Select a company in the table or **Compare companies** in navigation | Compare up to four employers. Check India eligibility, profile matches, available pay, saved funding news and monitor coverage separately. Local monitoring changes require a restart. |
 | Save a public job | **Capture job** in the local workspace | [Install or reload the browser extension](tools/apply-assist/README.md), copy the reviewed posting and paste it for preview. Confirm the employer before promoting a research link to a job. |
-| Review form values | **Autofill** and the extension | Check the source of each contact value, make corrections, preview again and select the fields to fill. Attach documents and submit on the employer site yourself. |
+| Review form values | **Autofill** and the extension | Check the source of each contact value, make corrections, preview again and select the fields to fill. Attach documents yourself. Where supported, [approve one Lever submission](docs/v1-setup.md#submit-one-approved-lever-application). |
 | Practise for an interview | **Applications** → a submitted application → **Interview practice** | Work through six questions. A saved description and a verified copy of the submitted PDF can personalize them. Without those records the practice uses the available evidence and role title. Notes clear on refresh. |
 
 These features use your workspace data and deterministic rules. No extra model key, delivery permission or background process is required. For a limited local evaluation of 11 Keka, Zoho Recruit and Workable boards, follow the [India source pilot](docs/source-pilot.md). It accepts reviewed CSV observations and adds no scheduled polling.
@@ -120,7 +128,7 @@ python -m jobfinder.connections
 | [Research decisions](docs/research-decisions.md) | Which ideas came from videos, repositories and social posts |
 | [Discovery](docs/discovery.md) and [market filters](docs/market.md) | Employer boards, remote eligibility, pay evidence and source dates |
 | [Morning workflow](docs/workbench.md) and [priority watch](docs/priority-watch.md) | Local schedules, scan health and earlier alerts |
-| [Mail, social posts and interviews](docs/inbox.md) | Gmail, calendar, X, Instagram, Telegram and pasted links |
+| [Mail, social posts and interviews](docs/inbox.md) | Gmail, calendar, Instagram, Telegram and pasted links |
 | [Connections](docs/connections.md) and [owner email](docs/email-digest.md) | Notion, WhatsApp, email and Telegram configuration |
 | [Application tracker](docs/application-tracker.md) | Submissions, stages, exact résumé copies and Excel exports |
 | [Privacy](docs/privacy.md) and [remote access](docs/remote-access.md) | Data boundaries, credentials and local access |

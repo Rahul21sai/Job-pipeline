@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from . import inbox_sources as sources
-from . import leads, mail_import, store
+from . import config, leads, mail_import, store
 from .inbox_calendar import InboxProblem
 from .hosted_access import is_hosted, require_owner
 
@@ -174,6 +174,8 @@ def _read(payload):
             raise HTTPException(422, "Telegram intake uses the configured owner and bot.")
         return sources.telegram_signals(sources.request, 100), False
     if source == "x":
+        if not config.X_SEARCH_ENABLED:
+            raise HTTPException(403, config.X_SEARCH_NOTICE)
         return sources.x_signals(sources.request, value, 10), False
     if source == "instagram":
         return sources.instagram_signals(sources.request, value, 10), False

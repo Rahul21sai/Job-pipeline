@@ -15,7 +15,7 @@ globalThis.fetch = async (url, options) => {
   const data = options?.body ? JSON.parse(options.body) : null;
   requests.push([url,data]);
   if (url === '/api/sources/overview') return Response.json({
-    intake:{gmail:{state:'configured'},x:{state:'needs_setup'}},
+    intake:{gmail:{state:'configured'},instagram:{state:'needs_setup'},x:{state:'disabled'}},
     research:{pending:1,recent:[]},boards:[{label:'Workday',group:'Employer boards',count:3,enabled:true}],
     scan:{latest:null},board_count:3
   });
@@ -51,6 +51,9 @@ VERIFY = """<pre id="fixture-status" hidden>RUNNING</pre><script>
   };
   await wait(()=>select('#queue-count').textContent==='1');
   await go('x');
+  check(select('#setup').hidden && select('#inputs').hidden && select('#preview').disabled,'X inactive');
+  check(select('#intake-state').textContent.includes('V2'),'show X deferral');
+  await go('instagram');
   check(!select('#setup').hidden, 'unconfigured source missing setup');
   await go('gmail');
   select('#value').value='Fictional';

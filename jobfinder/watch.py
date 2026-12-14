@@ -39,12 +39,7 @@ def _stamp(ts):
     return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
 
 
-def _time(value):
-    try:
-        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        return int(t.timestamp()) if t.tzinfo is not None else None
-    except (ValueError, OSError, OverflowError):
-        return None
+_time = ats_boards.timestamp
 
 
 def _pause(value, now):

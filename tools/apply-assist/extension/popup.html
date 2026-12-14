@@ -24,6 +24,20 @@
 <div class="buttons"><button id="preview" type="button">Preview</button><button id="fill" type="button" disabled>Fill reviewed fields</button></div>
 <ul id="results"></ul>
 </div>
+<section id="portal" hidden>
+  <h2>One-time submission</h2>
+  <p>Finish the form and attach the approved PDF on Lever. Keep the original RoleTrail tab open. Only use this where the employer permits assistance.</p>
+  <button type="button" id="portal-preview">Review completed form</button>
+  <div id="portal-confirm" hidden>
+    <p id="portal-job"></p>
+    <p id="portal-url"></p>
+    <dl id="portal-fields"></dl>
+    <p id="portal-file"></p>
+    <label><input type="checkbox" id="portal-check">I reviewed all answers, consent choices and the attached PDF. I approve one submission to this employer.</label>
+    <button type="button" id="portal-submit" disabled>Submit application once</button>
+  </div>
+  <p id="portal-status" role="status"></p>
+</section>
 <details id="capture" hidden>
 <summary>Capture a job</summary>
 <p id="capture-note">Preview this public posting. Nothing is saved or sent while you review.</p>
@@ -46,5 +60,5 @@
 <a id="local-import" href="http://127.0.0.1:8765/autofill#capture" target="_blank" rel="noopener noreferrer" hidden>Open local import ↗</a>
 </details>
 <p id="summary" aria-live="polite"></p>
-<footer>Review the employer form, attach your chosen PDF, answer screening questions and submit it yourself.</footer>
+<footer>Contact autofill never submits. Submit on the employer site unless you separately enable and approve one-time submission in RoleTrail.</footer>
 <script type="module" src="popup.mjs"></script></body></html>

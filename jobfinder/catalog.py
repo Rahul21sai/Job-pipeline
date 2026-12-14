@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, StrictBool
 
 from .workspace_ui import workspace
-from . import alert_policy, config, eligibility, market, scoring, store, vacancy_identity
+from . import alert_policy, config, eligibility, market, scoring, store, tracker, vacancy_identity
 from .discover.base import html_to_text
 from .hosted_access import is_hosted, require_owner
 from .profile import load_profile
@@ -320,7 +320,7 @@ def _raw_rows(conn, company=None):
                     job[key] = capture[key]
             if capture["source"] == job["source"]:
                 job["req_id"] = job.get("req_id") or capture["req_id"]
-                job["employment_type"] = capture["employment_type"]
+                job["employment_type"] = job.get("employment_type") or capture["employment_type"]
                 job["requisition_id"] = job["requisition_id"] or capture["requisition_id"]
             job["first_seen"] = min(job["first_seen"], capture["first_seen"])
             job["last_seen"] = max(job["last_seen"], capture["last_seen"])
@@ -354,13 +354,17 @@ def _rows(conn, company=None):
     return vacancy_identity.project(_raw_rows(conn, company))
 
 
-def _submitted(conn):
-    # The ledger may have a second, newer draft. A prior submission still stands.
-    return {_catalog_id(row[0]) for row in conn.execute("""
-        SELECT fingerprint FROM jobs WHERE status='applied'
-        UNION SELECT j.fingerprint FROM jobs j JOIN applications a ON a.job_id=j.id
-        WHERE a.applied_at IS NOT NULL OR a.outcome!='prepared'""")}
-
+def _submitted(conn, candidates=None):
+    # Include manually recorded applications without changing their link or receipt.
+    submitted = {_catalog_id(key) for key in tracker.submitted_fingerprints(conn)}
+    manual = tracker.manual_submissions(conn)
+    if manual:
+        for job in _rows(conn) if candidates is None else candidates:
+            links = manual.get(vacancy_identity.company_key(job["company"]))
+            if links and not job["identity_review"] and any(
+                    tracker.posting_key(url) in links for url in (job["url"], *job["_cross_urls"]) if url):
+                submitted.add(job["catalog_id"])
+    return submitted
 
 
 def vacancy_alias_index(conn):
@@ -368,7 +372,7 @@ def vacancy_alias_index(conn):
 
 
 def vacancy_aliases(conn, company, url):
-    return vacancy_alias_index(conn).lookup(company, url)
+    return vacancy_identity.AliasIndex(_rows(conn, company)).lookup(company, url)
 
 
 def _personalize(row, profile, now):
@@ -596,8 +600,9 @@ def catalog_jobs(
     with store.session() as conn:
         conn.execute("BEGIN")
         bookmarks = _saved_ids(conn)
-        submitted = _submitted(conn)
-        for row in _rows(conn):
+        rows = list(_rows(conn))
+        submitted = _submitted(conn, rows)
+        for row in rows:
             if saved and bookmarks.isdisjoint(row["alias_ids"]):
                 continue
             if terms:
@@ -637,7 +642,7 @@ def catalog_jobs(
                     heading = scoring._normalise(f"{item['title']} {item['company']}")
                     item["_priority"] += sum(term in heading for term in terms) * 100
                 items.append(item)
-    sort = sort or ("relevance" if view == "for_you" else "newest")
+    sort = sort or ("relevance" if view == "for_you" or terms else "newest")
     _sort_catalog(items, sort, direction)
     page = items[offset:offset + limit]
     if explain and not profile:
@@ -659,7 +664,7 @@ def catalog_jobs(
         key = "market" if field == "location" else field
         facets[field] = [{"value": value, "label": label, "count": counts[key][value]}
                          for value, label in labels.items()]
-    return {"jobs": [_public_item(item) for item in page], "total": len(items),
+    return {"jobs": [_public_item(item) for item in page], "total": len(items), "catalog_total": len(rows),
             "limit": limit, "offset": offset, "facets": facets, "view": view}
 
 
@@ -722,7 +727,7 @@ def catalog_job(job_id: str):
         conn.execute("BEGIN")
         row = _lookup(conn, job_id)
         saved = _saved_ids(conn)
-        submitted = _submitted(conn)
+        submitted = _submitted(conn, [row])
     return _single(row, saved, submitted)
 
 
@@ -750,5 +755,5 @@ def set_bookmark(job_id: str, change: Bookmark):
         else:
             conn.executemany("DELETE FROM catalog_bookmarks WHERE catalog_id=?",
                              ((key,) for key in row["alias_ids"]))
-        submitted = _submitted(conn)
+        submitted = _submitted(conn, [row])
     return _single(row, {job_id} if change.saved else set(), submitted)

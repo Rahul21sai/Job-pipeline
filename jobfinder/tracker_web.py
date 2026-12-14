@@ -369,6 +369,14 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
     q = q.strip()
     with t.session() as conn:
         d = t.dashboard(conn)
+        pending = ""
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name='portal_attempts'").fetchone():
+            for attempt in conn.execute("""SELECT p.job,a.company,a.role FROM portal_attempts p
+                    JOIN applications a ON a.id=p.tracker_id WHERE p.state='pending'
+                    AND a.applied_at IS NULL ORDER BY p.id DESC"""):
+                link = "/autofill?" + urlencode({"job": attempt["job"]})
+                pending += (f'<p class="panel">Awaiting employer confirmation · {esc(attempt["company"])} · '
+                            f'{esc(attempt["role"])} · <a href="{esc(link)}">Check submission in Autofill</a></p>')
         rows, due = d["rows"], set(d["due"])
         counts = {"all": len(rows), "draft": d["counts"]["prepared"], **d["counts"]}
         if view == "due":
@@ -484,6 +492,7 @@ def page(view: str = "all", id: int = 0, job_id: int = 0, p: int = 1, q: str = "
           <button id="new-app" type="button" aria-haspopup="dialog">{icon("add")}Add job</button>
         </div>
       </header>
+      {pending}
       <div class="tabs" role="group" aria-label="Application views">{tabs}</div>
       <div class="spread toolbar">
         <form class="line search" action="/tracker" method="get">
@@ -534,11 +543,7 @@ def from_catalog(catalog_key: str = Form(...)):
         vacancy = catalog._lookup(conn, catalog_key)
         aliases, conflict = catalog.vacancy_aliases(conn, vacancy["company"], vacancy["url"])
         if aliases and not conflict:
-            placeholders = ",".join("?" for _ in aliases)
-            matched = conn.execute(
-                "SELECT id FROM (" + t.QUERY + ") WHERE lower(company)=lower(?) "
-                + f"AND job_url IN ({placeholders}) LIMIT 2", (vacancy["company"], *aliases),
-            ).fetchall()
+            matched = t.matching_records(conn, vacancy["company"], aliases)
             if len(matched) > 1:
                 raise ValueError("Multiple tracking records exist for this vacancy. Review them in Applications.")
             if matched:

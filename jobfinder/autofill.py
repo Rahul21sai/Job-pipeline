@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import catalog, market, store
+from . import alert_policy, catalog, market, store
 from .connector_setup import _origin as local_owner_origin
 from .discover.base import canonical_job_url, employer_identity
 
@@ -163,7 +163,7 @@ def job_destination(row, now=None):
         return "", "This vacancy is closed or expired. Check the original posting.", posting
     if row.get("identity_review"):
         return "", "This vacancy needs an identity check. Verify it on the original posting.", posting
-    if row.get("eligibility") == "rejected":
+    if alert_policy.ruled_out(row, catalog._profile, today=now):
         return "", "This vacancy was ruled out by your eligibility review. Check the original posting.", posting
     if not (target := _board_target(row, posting)):
         return "", "A supported employer form could not be verified. Open the posting to continue manually.", posting

@@ -67,3 +67,14 @@ test("the packet validator confirms the job, expiry, exact employer posting and 
     assert.equal(validate({values}),null);
   }
 });
+
+test("a portal packet needs an exact Lever form, approved version and PDF fingerprint", () => {
+  const target = "https://jobs.lever.co/example/" + uuid + "/apply";
+  const portal = {version_id:4,pdf_sha256:"a".repeat(64)};
+  const valid = {...packet, target, portal};
+  assert.deepEqual(validatePacket({...valid,source:{tabId:123}}, packet.job.id, now),valid);
+  assert.equal(validatePacket({...packet,portal}, packet.job.id, now),null);
+  for (const malformed of [null, [], {}, {...portal,version_id:0}, {...portal,version_id:"4"},
+    {...portal,version_id:1.1}, {...portal,pdf_sha256:"short"}, {...portal,pdf_sha256:"A".repeat(64)}])
+    assert.equal(validatePacket({...valid,portal:malformed},packet.job.id,now),null);
+});

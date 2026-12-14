@@ -25,7 +25,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from starlette.concurrency import run_in_threadpool
 
-from . import catalog, leads, pdfmeta, scoring, store
+from . import alert_policy, catalog, leads, pdfmeta, scoring, store
 from .hosted_access import is_hosted, require_owner
 from .workspace_ui import workspace
 
@@ -96,6 +96,7 @@ def _snapshot(row):
     return {key: row.get(key) or "" for key in (
         "catalog_id", "company", "title", "location", "source", "url", "req_id",
         "description", "description_is_summary", "requirements", "last_seen",
+        "employment_type", "workplace_type",
     )}
 
 
@@ -110,7 +111,7 @@ def _posting_evidence(snapshot):
     Observation timestamps and verified URL aliases can change on a routine scan.
     A material change to the role or its requirements needs a fresh review.
     """
-    fields = ("company", "title", "location")
+    fields = ("company", "title", "location", "employment_type", "workplace_type")
     return tuple(" ".join(str(snapshot.get(key) or "").split()) for key in fields) + (
         " ".join(_source_jd(_snapshot(snapshot)).split()),
         bool(snapshot.get("description_is_summary")),
@@ -377,6 +378,9 @@ def _approve(version, reviewed):
                 reason = "no longer listed" if status == "delisted" else status
                 raise HTTPException(409, f"This job is {reason}. The draft is kept. "
                                          "Confirm with the employer and run a new scan before approving.")
+            if alert_policy.ruled_out(job, catalog._profile):
+                raise HTTPException(409, "The posting is outside your current eligibility criteria. "
+                                         "Check the employer details and recheck the saved job.")
             conn.execute("UPDATE resume_versions SET approved_at=? WHERE id=?",
                          (datetime.now(timezone.utc).isoformat(), version))
         return _version(_get(conn, version))

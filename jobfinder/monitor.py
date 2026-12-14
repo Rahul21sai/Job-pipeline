@@ -196,19 +196,28 @@ def poll(source, prepare, *, fetch=None, clock=time.time, scope="profile", notif
                           WHERE board=?""", (source.board,))
             checked = db.execute("SELECT last_ok FROM priority_boards WHERE board=?",
                                  (source.board,)).fetchone()[0]
-        _sync_saved_jobs(source.board, rows, checked)
+        _sync_saved_jobs(source, rows, raw, checked, profile)
         return Observation(raw if prepare else None, int(clock()))
 
 
-def _sync_saved_jobs(board, rows, checked):
-    """Mark saved jobs that this complete check no longer lists."""
+def _sync_saved_jobs(source, rows, raw, checked, profile):
+    """Refresh known jobs even when no new alert or draft is due."""
     if not config.DB_PATH.is_file():
         return
-    live = {employer_identity(board, row[2], ident[3:] if ident.startswith("id:") else "")
+    board = source.board
+    live = {employer_identity(board, row[2], ident[3:] if ident.startswith("id:") else ""): ident
             for ident, row in rows.items()}
+
+    def read(key):
+        ident = live[key]
+        title, _, url, _, deadline = rows[ident]
+        return priority_prepare._posting(board, source.company, raw[ident],
+                                         {"title": title, "url": url, "deadline": deadline})
+
     try:
         with store.session() as jobs:
-            store.sync_listings(jobs, board, live, checked)
+            jobs.execute("BEGIN IMMEDIATE")
+            store.sync_listings(jobs, board, live, checked, read, profile or load_profile())
     except sqlite3.Error:
         # The next complete check repeats the comparison. Alerts must not wait.
         print(f"{board} saved jobs were busy. Their listing status updates on the next check.", flush=True)
@@ -246,7 +255,7 @@ def service_tick(name, stop):
         if name == "collection":
             from . import collection
 
-            collection.run_due(stop=stop, sources=tuple(collection.PROVENANCE))
+            collection.run_due(stop=stop, sources=collection.available_sources(collection.PROVENANCE))
         elif name == "applications":
             from .approvals import worker_tick
 

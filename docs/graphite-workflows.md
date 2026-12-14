@@ -15,7 +15,7 @@ Opening a dashboard starts the local web application. It can run the existing en
 | Public employer boards | Choose from 93 configured board IDs. Public feeds need no personal login. | Direct Greenhouse, Lever and Ashby adapters. Five are selected initially. A one-minute interval is a target where permitted. |
 | Additional career pages | Configure reviewed public pages using the [crawler guide](crawl-pages.md). | Optional static checks have a 15-minute minimum. The watcher does not cover every careers site. |
 | Gmail | Connect a personal account with its supported OAuth flow and enable only the target label. | Scheduled label intake and existing workspace records. No company Outlook access is assumed. |
-| X | Configure an authorized recent-search bearer token and a query. | Coverage is limited by search access and the configured query. |
+| X | Paste a public link in Sources. | Automated search is planned for V2. |
 | Instagram | Configure an authorized Meta account, token and hashtags. | Hashtag discovery depends on the permissions of the connected account. |
 | Telegram | Set up the owner bot and allowed chat for intake. Configure the alert destination separately. | Forward posts to the configured bot. No arbitrary private channel reading. |
 | LinkedIn and WhatsApp | Paste supported public post or job links into the Inbox preview. | Select the intended links and save them for review. No automated access to private groups, sessions or direct messages. |

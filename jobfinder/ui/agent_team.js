@@ -9,6 +9,12 @@
   const cards = $('#agent-cards');
   const result = $('#team-result');
   const retry = $('#team-run-retry');
+  const screening = $('#screening-form');
+  const question = $('#screening-question');
+  const useAI = $('#screening-ai');
+  const answer = $('#screening-answer');
+  const excerpt = $('#screening-excerpt');
+  const copy = $('#screening-copy');
   let team;
   let loading;
   let running = false;
@@ -44,6 +50,7 @@
     $('#manager-cycle').disabled = value || !team;
     $('#team-reload').disabled = value;
     for (const button of cards.querySelectorAll('button')) button.disabled = value;
+    for (const control of screening.elements) control.disabled = value;
     retry.disabled = value;
     $('#team-refresh').disabled = value;
   }
@@ -144,6 +151,16 @@
       const data = await getJSON(url, {signal: controller.signal});
       if (controller.signal.aborted) return;
       team = data;
+      const version = data.agents.find(item => item.id === 'screening')?.version;
+      if (!screening.hidden && (screening.dataset.job !== selectedJob ||
+          screening.dataset.version !== String(version))) {
+        screening.hidden = true;
+        screening.reset();
+        answer.hidden = true;
+        excerpt.textContent = '';
+        result.hidden = true;
+        if (retryTask?.input) retryTask = null;
+      }
       const recommendation = data.agents.find(agent => agent.id === data.recommended);
       $('#manager-recommendation').textContent = recommendation?.name || 'Choose a specialist';
       $('#manager-detail').textContent = recommendation ? recommendation.detail || recommendation.description : '';
@@ -172,13 +189,19 @@
     }
   }
 
-  async function dispatch(agent, job = selectedJob) {
+  async function dispatch(agent, job = selectedJob, input = null) {
     if (running || (!team && !retryTask)) return;
     setBusy(true);
     const key = taskKey(agent, job);
     const message = $('#team-result-message');
     const link = $('#team-result-link');
     const name = team?.agents.find(item => item.id === agent)?.name || 'Team manager';
+    answer.hidden = true;
+    excerpt.textContent = '';
+    if (agent !== 'screening') {
+      screening.reset();
+      screening.hidden = true;
+    }
     result.hidden = false;
     result.classList.remove('error');
     retry.hidden = true;
@@ -190,7 +213,8 @@
     message.textContent = isCycle ? 'Running the review cycle…' : name + ' is working…';
     result.focus();
     try {
-      const body = {request_id: requestID(key)};
+      // Screening prompts and their retries stay only in this tab's memory.
+      const body = input ? {...input} : {request_id: requestID(key)};
       if (!isCycle) body.agent = agent;
       if (job) body.job = job;
       const outcome = await getJSON('/api/agent/team/' + (isCycle ? 'cycle' : 'run'), {
@@ -208,18 +232,23 @@
         steps.hidden = !receipts.length;
       }
       message.textContent = isCycle ? outcome.stop_reason : statusLabel(outcome.status) + ' · ' + outcome.summary;
+      if (outcome.answer) {
+        answer.hidden = false;
+        excerpt.textContent = outcome.answer;
+        copy.textContent = 'Copy excerpt';
+      }
       result.classList.toggle('error', receipts.some(receipt => receipt.status === 'failed'));
       setLink(link, isCycle ? outcome.next_href : outcome.href);
       if (receipts.some(receipt => receipt.status === 'running')) {
-        retryTask = {agent, job};
+        retryTask = {agent, job, input};
         retry.hidden = false;
       } else {
         retryTask = null;
-        finishRequest(key);
+        if (!input) finishRequest(key);
       }
       await Promise.all([loadTeam(), loadState()]);
     } catch (error) {
-      retryTask = {agent, job};
+      retryTask = {agent, job, input};
       retry.hidden = false;
       result.classList.add('error');
       message.textContent = 'Unable to confirm this run. ' + error.message;
@@ -230,12 +259,55 @@
 
   cards.addEventListener('click', event => {
     const button = event.target.closest('button[data-run]');
-    if (button) dispatch(button.dataset.run);
+    if (button?.dataset.run === 'screening') {
+      const card = team.agents.find(agent => agent.id === 'screening');
+      screening.hidden = false;
+      screening.dataset.version = card.version;
+      screening.dataset.job = selectedJob;
+      $('#screening-source').textContent = 'Uses only approved résumé v' + card.version +
+        '. Give personal details, eligibility and numeric answers yourself.';
+      $('#screening-consent').hidden = !card.allow_ai;
+      useAI.checked = false;
+      question.focus();
+      screening.scrollIntoView({block:'center'});
+    } else if (button) dispatch(button.dataset.run);
+  });
+  screening.addEventListener('submit', event => {
+    event.preventDefault();
+    if (selectedJob !== screening.dataset.job) return;
+    if (!question.value.trim()) return question.focus();
+    const input = {question:question.value.trim(), version:Number(screening.dataset.version),
+                   use_ai:useAI.checked, request_id:crypto.randomUUID()};
+    useAI.checked = false;
+    dispatch('screening', selectedJob, input);
+  });
+  screening.addEventListener('input', () => {
+    if (document.activeElement === question) useAI.checked = false;
+    if (retryTask?.input) {
+      retryTask = null;
+      retry.hidden = true;
+    }
+    if (!answer.hidden) result.hidden = true;
+  });
+  $('#screening-close').addEventListener('click', () => {
+    screening.reset();
+    screening.hidden = true;
+    result.hidden = true;
+    if (retryTask?.input) retryTask = null;
+    cards.querySelector('[data-run="screening"]')?.focus();
+  });
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(excerpt.textContent);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = 'Select the excerpt to copy it';
+    }
   });
   manager.addEventListener('click', () => dispatch('manager'));
   $('#manager-cycle').addEventListener('click', () => dispatch('cycle'));
   retry.addEventListener('click', () => {
-    if (retryTask) dispatch(retryTask.agent, retryTask.job);
+    if (retryTask) dispatch(retryTask.agent, retryTask.job, retryTask.input);
   });
   $('#team-refresh').addEventListener('click', loadTeam);
   $('#team-reload').addEventListener('click', loadTeam);

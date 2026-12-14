@@ -86,7 +86,7 @@ These flags require a continuous run. The CLI rejects both with `--once` or `--p
 
 | Flag | What it does |
 | --- | --- |
-| `--with-collection` | Checks once per minute for enabled, due Gmail label, owner-forwarded Telegram, X and Instagram schedules. Their configured interval stays at least 15 minutes. The source lock and cursor are shared with the dashboard. |
+| `--with-collection` | Checks once per minute for enabled, due Gmail label, owner-forwarded Telegram and Instagram schedules. Their configured interval stays at least 15 minutes. The source lock and cursor are shared with the dashboard. |
 | `--with-applications` | Checks at most once per minute for one locally authorized application in the approval queue. This can send a real email. The approval policy, item authorization and delivery safeguards still apply. |
 
 The **Delivery** dropdown controls Telegram alerts only. Explicitly enabling the application worker can send authorized email even without Telegram. Neither optional worker starts from the included service template. Configuring a social account alone does not enable its schedule. LinkedIn and WhatsApp rely on owner-provided eligible links through **Import social links**, email or owner-forwarded messages. RoleTrail has no direct access to private groups or unrestricted timelines. Social leads are for review and do not enter the priority alert queue automatically.

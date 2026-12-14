@@ -124,7 +124,7 @@ def test_gmail_unexpected_id_never_reaches_transport():
     assert calls == [sources.GMAIL + "/labels", sources.GMAIL + "/messages"]
 
 
-def test_transport_rejects_redirects_without_logging_the_target(monkeypatch, capsys):
+def test_transport_rejects_redirects_without_logging_the_target(monkeypatch, capsys, offline_x_search):
     class Redirect:
         status_code = 302
 
@@ -306,7 +306,7 @@ def test_telegram_owner_only_pasted_and_forwarded_links(monkeypatch):
     ]
 
 
-def test_x_and_instagram_use_only_official_api_hosts(monkeypatch):
+def test_x_and_instagram_use_only_official_api_hosts(monkeypatch, offline_x_search):
     monkeypatch.setenv("JOBFINDER_X_BEARER_TOKEN", ACCESS)
     monkeypatch.setenv("JOBFINDER_INSTAGRAM_ACCESS_TOKEN", ACCESS)
     monkeypatch.setenv("JOBFINDER_INSTAGRAM_USER_ID", "123456")

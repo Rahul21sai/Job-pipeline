@@ -46,7 +46,7 @@ def _parser():
     interview.add_argument("file", type=Path, metavar="FILE")
     _actions(interview, interviews=True, leads=False)
 
-    x = sub.add_parser("x", help="read a single page of X recent search results")
+    x = sub.add_parser("x", help="X recent search (planned for V2)")
     x.add_argument("--query", required=True)
     x.add_argument("--limit", type=_limits(10, 100), default=10)
     _actions(x)

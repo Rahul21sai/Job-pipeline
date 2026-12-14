@@ -39,7 +39,7 @@ def _plan(payload):
     # A source check may change the catalog. Each specialist checks current
     # evidence again when dispatched. Preserve this plan for retries.
     selected = [card["id"] for card in cards if card["id"] in ("boards", "social") and card["status"] == "ready"]
-    if vacancy and recommended in ("resume", "apply"):
+    if vacancy and recommended in ("resume", "apply", "follow_up"):
         selected.append(recommended)
     with store.session() as conn:
         conn.execute("INSERT OR IGNORE INTO agent_review_cycles (id,job,plan) VALUES (?,?,?)",
@@ -62,7 +62,7 @@ def run_cycle(payload):
         if receipt["status"] == "running":
             return {"steps": steps, "stop_reason": "A specialist is running. Check this cycle again.",
                     "next_href": next_href, "finished": False}
-        if receipt["status"] in ("blocked", "failed", "review"):
+        if specialist == "follow_up" or receipt["status"] in ("blocked", "failed", "review"):
             reason = receipt["summary"]
             break
         reason = "Enabled sources were checked. Open the catalog to choose a vacancy."

@@ -66,6 +66,11 @@ def capture(db, board, company, raw, now, include_undated, limit, prefer_india):
 
     if config.hosted():
         raise ValueError("Priority preparation is local only.")
+    # A slow Studio task can finish after a newer poll. Never replay an older
+    # description against the newer queue state.
+    last = db.execute("SELECT last_ok FROM priority_boards WHERE board=?", (board,)).fetchone()
+    if last and last[0] and last[0] > now:
+        return []
     db.execute("""CREATE TABLE IF NOT EXISTS priority_captures(
         board TEXT, ident TEXT, created INTEGER, job_id INTEGER, version_id INTEGER,
         outcome TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(board,ident))""")
@@ -95,7 +100,7 @@ def capture(db, board, company, raw, now, include_undated, limit, prefer_india):
             continue
         fields = [posting.title, posting.location, posting.url, posting.description,
                   posting.description_is_summary, posting.employment_type, posting.workplace_type,
-                  posting.source_expires_at,
+                  posting.source_expires_at, posting.requisition_id,
                   bool(master), based_on]
         digest = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
         if row["digest"] != digest:

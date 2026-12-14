@@ -29,7 +29,10 @@ def _official(conn, job):
     parsed = urlsplit(clean)
     if job.get("identity_review") or parsed.scheme != "https" or parsed.query or parsed.fragment:
         return None
-    req = (job.get("req_id") or "").strip()
+    # Greenhouse can list one requisition under several public posting IDs.
+    # It belongs in the referral text only, never in posting identity checks.
+    native = job.get("requisition_id") if source.startswith("greenhouse:") else ""
+    req = (native or job.get("req_id") or "").strip()
     if not _REFERENCE.fullmatch(req) or tracker_answers._SECRETS.search(req):
         req = ""
     posting = leads._posting(raw)

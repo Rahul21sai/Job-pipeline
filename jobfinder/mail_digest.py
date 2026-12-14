@@ -21,8 +21,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import config, connector_vault, eligibility, market, store
-from .profile import search_preferences_path, search_settings
+from . import alert_policy, config, connector_vault, eligibility, market, store, tracker
+from .profile import load_profile
+from .vacancy_identity import company_key
 
 
 class MailError(Exception):
@@ -251,9 +252,20 @@ def _snapshot(conn, now, has_ledger):
         ORDER BY assessed_at DESC, fit_score DESC, id""",
         (floor, _stamp(now)),
     ).fetchall()
-    preferences, _ = search_settings(search_preferences_path())
-    return floor, [dict(row) for row in rows
-                   if eligibility.matches_target_title(row["title"], preferences)]
+    if not rows:
+        return floor, []
+    profile = load_profile()
+    submitted = tracker.submitted_fingerprints(conn)
+    manual = tracker.manual_submissions(conn, alert_rows=rows)
+    matches = []
+    for job in map(dict, rows):
+        if job["fingerprint"] in submitted or not eligibility.matches_target_title(job["title"], profile):
+            continue
+        if manual and tracker.posting_key(job["url"]) in manual.get(company_key(job["company"]), ()):
+            continue
+        if not alert_policy.ruled_out(job, lambda: profile, today=now):
+            matches.append(job)
+    return floor, matches
 
 
 def run(path, *, send=False, now=None, zone="Asia/Kolkata", deliver=_smtp, coverage=""):

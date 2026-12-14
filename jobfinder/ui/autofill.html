@@ -77,6 +77,21 @@
         <p id="capture-status" class="feedback" role="status"></p>
         <a class="action secondary" id="capture-job" hidden>Review this job ↗</a>
       </details>
+      <section id="portal-panel" hidden aria-labelledby="portal-title">
+        <h3 id="portal-title">One-time submission</h3>
+        <label id="portal-option" class="confirm" hidden><input type="checkbox" id="portal-enable">Enable one submission for this Lever job after I review the completed form.</label>
+        <p class="muted" id="portal-note" role="status"></p>
+        <button type="button" class="action secondary" id="portal-cancel" hidden>Cancel preparation</button>
+        <fieldset id="portal-result" hidden>
+          <legend>What did the employer confirm?</legend>
+          <label class="confirm"><input type="radio" name="result" value="confirmed">I have confirmation the employer received it.</label>
+          <label class="confirm"><input type="radio" name="result" value="not_sent">I verified the application was never sent.</label>
+          <label id="portal-ref" hidden>Confirmation reference (optional)<input type="text" id="portal-receipt" maxlength="200"></label>
+          <button type="button" class="action primary" id="portal-record" disabled>Record result</button>
+        </fieldset>
+        <button type="button" id="portal-check" class="action secondary" hidden>Refresh status</button>
+        <p id="portal-feedback" class="feedback" role="status"></p>
+      </section>
       <div id="job-review" hidden>
         <p class="muted">Prepare your saved details for this posting, then use the extension to review the fields it can fill.</p>
         <button id="prepare" type="button" class="action primary" disabled>Prepare autofill</button>
@@ -101,7 +116,7 @@
         </ol>
       </details>
       <!-- EXTENSION END -->
-      <p class="boundary">Attach your résumé, answer questions, and submit on the employer’s site yourself.</p>
+      <p id="manual-boundary" class="boundary">Attach your résumé, answer questions, and submit on the employer’s site yourself.</p>
     </section>
   </div>
   <noscript><p class="feedback error">Enable JavaScript to save your contact profile and prepare autofill.</p></noscript>

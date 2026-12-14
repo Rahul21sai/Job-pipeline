@@ -13,7 +13,7 @@ from jobfinder import collection, config, connector_vault, inbox_sources
 from jobfinder.web import app
 
 
-def test_schedule_browser_save_pause_history_and_mobile(tmp_path, monkeypatch):
+def test_schedule_browser_save_pause_history_and_mobile(tmp_path, monkeypatch, offline_x_search):
     chromium = (
         os.environ.get("CHROMIUM") or shutil.which("chromium") or shutil.which("google-chrome")
     )
@@ -59,9 +59,24 @@ def test_schedule_browser_save_pause_history_and_mobile(tmp_path, monkeypatch):
 
                 page.route("**/*", route)
                 page.clock.install()
-                page.goto(base + "/collection")
                 expect = playwright.expect
                 edit = page.get_by_role("button", name="Edit X / Twitter schedule")
+                with monkeypatch.context() as v1:
+                    v1.setattr(config, "X_SEARCH_ENABLED", False)
+                    page.goto(base + "/collection")
+                    expect(page.locator("#schedules")).to_contain_text("V2")
+                    expect(edit).to_have_count(0)
+                    connector_vault.replace("x", {"JOBFINDER_X_BEARER_TOKEN": "fixture"})
+                    page.goto(base + "/settings/connections#x")
+                    expect(page.locator("#provider-state")).to_contain_text("V2")
+                    for control in ("#credentials-form", "#edit", "#verify"):
+                        expect(page.locator(control)).to_be_hidden()
+                    page.locator("#forget").click()
+                    page.locator("#confirm-forget").click()
+                    expect(page.locator("#remove-section")).to_be_hidden()
+                    assert not connector_vault.account("x")
+                    assert not read.is_set()
+                page.goto(base + "/collection")
                 expect(page.locator(".schedule")).to_have_count(5)
                 expect(
                     page.get_by_text("Run history will appear after the first collection.")

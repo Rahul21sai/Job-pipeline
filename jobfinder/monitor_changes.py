@@ -148,12 +148,12 @@ def reserve(db, now):
         JOIN priority_posts p ON p.board=e.board AND p.ident=e.ident
         JOIN monitor_options o ON o.id=1 AND o.change_alerts=1
         WHERE e.status='pending' AND e.due<=? AND e.detected>=?
-          AND b.last_ok>=?-max(600,2*s.seconds)
+          AND b.last_ok BETWEEN ?-max(600,2*s.seconds) AND ? AND e.detected<=?
           AND (p.live=1)=(e.kind IN ('edited','relisted'))
           AND NOT EXISTS (SELECT 1 FROM monitor_events a
               WHERE a.board=e.board AND a.ident=e.ident
               AND (a.status='uncertain' OR a.accepted>?))
-        ORDER BY e.id LIMIT 1""", (now, now-watch.DAY, now, now-300)).fetchone()
+        ORDER BY e.id LIMIT 1""", (now, now-watch.DAY, now, now, now, now-300)).fetchone()
     if row:
         db.execute("UPDATE monitor_events SET status='uncertain',attempts=attempts+1 WHERE id=?",
                    (row["id"],))

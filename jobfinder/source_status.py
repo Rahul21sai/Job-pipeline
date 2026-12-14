@@ -46,7 +46,8 @@ def _intake():
     return {
         "gmail": _intake_state(inbox_sources.google_access_token,
                                "JOBFINDER_GMAIL_OAUTH_FILE", inbox_sources.GMAIL_SCOPE),
-        "x": _intake_state(inbox_sources.x_signals, "hiring", 10),
+        "x": (_intake_state(inbox_sources.x_signals, "hiring", 10) if config.X_SEARCH_ENABLED
+              else {"state": "disabled", "reason": config.X_SEARCH_NOTICE}),
         "instagram": _intake_state(inbox_sources.instagram_signals, "hiring", 1),
         "telegram": _intake_state(inbox_sources.telegram_signals, 1),
         **{name: {"state": "manual"} for name in ("links", "eml", "linkedin", "whatsapp")},

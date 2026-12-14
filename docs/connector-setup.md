@@ -1,12 +1,12 @@
 # Connect accounts on this computer
 
-Start RoleTrail and open **Connections → Account settings**. For the default install the direct link is [Account settings](http://127.0.0.1:8765/settings/connections). Open the dashboard from the same computer as the app. The free pilot works offline with fictional data while all eight accounts are disconnected.
+Start RoleTrail and open **Connections → Account settings**. For the default install the direct link is [Account settings](http://127.0.0.1:8765/settings/connections). Open the dashboard from the same computer as the app. The free pilot works offline with fictional data without connecting any accounts.
 
 Choose one account, enter its settings and save. Saving uses local storage. **Run read-only check** makes the provider request described in the form. Each check has its own result and timestamp. A successful identity probe says which account resource RoleTrail could read at that time. Quotas, grants and service availability can change afterward. Configure collection separately from the [collection schedule](collection.md).
 
 | Account | What to prepare | What the check proves |
 | --- | --- | --- |
-| X | An app bearer token entitled to recent post search | One recent search for “hiring” succeeds. This consumes provider read quota. [X recent search](https://docs.x.com/x-api/posts/search-recent-posts) |
+| X | In V1, use **Sources → Paste links** for public posts. | Automated search and account checks are planned for V2. You can still remove an old saved token with **Forget saved settings**. |
 | Instagram | An authorized Meta token and the numerical professional Instagram account ID | Meta returns the selected account ID. An actual hashtag scan additionally requires hashtag-search access. |
 | Telegram intake | A dedicated bot token and your numeric Telegram user ID | Telegram identifies the selected bot via getMe. Intake admits eligible links only from your private conversation. [Telegram Bot API](https://core.telegram.org/bots/api#getme) |
 | Telegram alerts | A second bot token and your positive private chat ID. Start that bot first. | Telegram identifies the bot and the selected private chat. |

@@ -593,7 +593,7 @@ def regate_stored(profile, *, classify=None, fetch_jds=False, verbose=False,
     """
     query = (
         "SELECT id, source, company, title, location, url, description, posted_at, "
-        "workplace_type, description_is_summary, eligibility, assessed_at, last_seen "
+        "workplace_type, employment_type, description_is_summary, eligibility, assessed_at, last_seen "
         f"FROM jobs WHERE {store.active_job_sql()}"
     )
     with store.session() as conn:
@@ -611,7 +611,8 @@ def regate_stored(profile, *, classify=None, fetch_jds=False, verbose=False,
             location=row["location"] or "", url=row["url"] or "",
             description=row["description"] or "",
             description_is_summary=bool(row["description_is_summary"]),
-            posted_at=row["posted_at"] or "", workplace_type=row["workplace_type"] or "")
+            posted_at=row["posted_at"] or "", workplace_type=row["workplace_type"] or "",
+            employment_type=row["employment_type"] or "")
         posting.fit_score, posting.fit_reasons = scoring.fit_score(
             posting, profile)
         postings.append(posting)

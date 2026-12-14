@@ -12,7 +12,7 @@ import ssl
 from uuid import UUID
 
 from . import connector_vault as vault
-from . import mail_digest
+from . import config, mail_digest
 from .connector_vault import fingerprint
 from . import inbox_sources as sources
 from .connection_providers import NOTION_FIELDS, NOTION_STAGES, NOTION_VERSION
@@ -78,7 +78,13 @@ SPECS = {
 }
 
 
+def _check_available(provider):
+    if provider == "x" and not config.X_SEARCH_ENABLED:
+        raise Invalid(config.X_SEARCH_NOTICE)
+
+
 def validate(provider, raw):
+    _check_available(provider)
     specs = SPECS[provider][1]
     if not isinstance(raw, dict) or set(raw).difference(f.name for f in specs):
         raise Invalid("Check the submitted connector fields.")
@@ -103,6 +109,8 @@ def validate(provider, raw):
 
 
 def effective(provider):
+    if provider == "x" and not config.X_SEARCH_ENABLED:
+        return {}
     saved = vault.account(provider)
     if saved:
         return saved
@@ -156,6 +164,10 @@ def identity_guard(provider, expected):
 
 
 def status(provider):
+    if provider == "x" and not config.X_SEARCH_ENABLED:
+        return {"id": provider, "label": "X search · V2", "verify_supported": False, "fields": [],
+                "oauth": False, "configured": False, "managed": bool(vault.account(provider)),
+                "verification": "disabled", "checked_at": None, "check_description": config.X_SEARCH_NOTICE}
     label, fields, scope = SPECS[provider]
     data = effective(provider)
     key = fingerprint(data, initialize=False) if data else None
@@ -192,6 +204,7 @@ def smtp_probe(values):
 
 
 def probe(provider, values):
+    _check_available(provider)
     http = sources.request
     if provider == "email":
         return smtp_probe(values)
@@ -232,6 +245,7 @@ def probe(provider, values):
 
 
 def verify(provider):
+    _check_available(provider)
     with vault.serialized():
         values = auth_snapshot(provider)
         if not values:

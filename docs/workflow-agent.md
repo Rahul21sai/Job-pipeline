@@ -11,12 +11,12 @@ flowchart TD
   P --> S["Stage packet in browser"]
   S --> V["Preview matching employer form"]
   V --> F["Fill reviewed fields"]
-  R --> H["Candidate reviews and submits"]
+  R --> H["Candidate reviews and authorizes submission"]
   F --> H
   H --> T["Record confirmed application"]
 ```
 
-The [agent team](agent-team.md) coordinates six specialists and records review-cycle results. The sequence below describes the employer web-form path. Email applications have a separate reviewed flow when the employer explicitly provides an application mailbox.
+The [agent team](agent-team.md) coordinates eight specialists and records review-cycle results. The sequence below describes the employer web-form path. Email applications have a separate reviewed flow when the employer explicitly provides an application mailbox.
 
 ## What crosses each boundary
 
@@ -26,7 +26,7 @@ The [agent team](agent-team.md) coordinates six specialists and records review-c
 | Prepare a résumé | The résumé workspace uses the selected job and private master to prepare a version for review. The studio selects evidence from the master text locally and checks page fit before PDF export. | Verify claims, choose the exact file and attach it to the employer form. |
 | Prepare contact details | Build a packet for one selected vacancy from the local candidate profile. | Review which details to share and stage the packet explicitly. |
 | Preview and fill | Inspect a supported top-level form and report each recognized field. Fill only eligible blank fields after preview. | Check the employer, field statuses and final page values. A site may save changes as soon as a field is filled. |
-| Submit and track | The tracker records an application and its résumé when the candidate confirms the submission. | Review screening answers, consent and attachments, submit personally and record the result. |
+| Submit and track | The tracker records an application and its résumé when the candidate confirms the submission. | Complete screening answers, consent and attachments. Submit manually by default or approve one supported Lever attempt. Verify the result. |
 
 ## Pick up a job later
 
@@ -44,6 +44,14 @@ A closed, expired, rejected or identity-disputed catalog entry cannot produce a 
 
 The popup previews the top-level document. On fill it checks the active job page, targets the document that was previewed and rechecks field eligibility. An existing field value, ambiguous label or missing control can produce a partial fill. Check the individual statuses and finish remaining fields on the employer page. After navigation or a reload, preview the form again. The employer owns any values already entered.
 
+### Optional one-time submission on Lever
+
+Contact autofill alone cannot submit. To use the optional local Lever route, approve the latest résumé in Studio and prepare the single-use Lever packet in Autofill. Complete the form on the employer page, including screening answers and consent choices. Attach the exact approved PDF yourself.
+
+Open the extension and choose **Review completed form**. Check the company, role, destination, answers and file. Confirm the checkbox and choose **Submit application once** only when you want to submit. A changed form, changed PDF or expired review requires another check. Unsupported forms stay manual.
+
+Review the employer confirmation and return to Autofill. An attempted submission remains pending until you verify the outcome. Leave an uncertain attempt pending and check the application portal or confirmation email before trying another route. The manager, screening specialist and review cycle cannot approve a portal attempt.
+
 ## Developer map
 
 | Contract | Implementation |
@@ -52,6 +60,7 @@ The popup previews the top-level document. On fill it checks the active job page
 | Candidate and job review | `jobfinder/autofill_screen.py` serves `/autofill`. The page exposes a prepared packet through the `roletrail-autofill-packet` JSON element on the selected local page. |
 | Profile and preparation | `jobfinder/autofill.py` serves `GET/POST /api/autofill/profile` and `POST /api/autofill/packet`. The `autofill_profile` table holds approved fields. The separate `autofill_prepared` table records only job identity and preparation time. |
 | Browser transfer | `tools/apply-assist/extension/packet.mjs` validates schema `roletrail.autofill.v1`, job identity, expiry, destination and field values. |
+| Single-use Lever attempt | `jobfinder/portal.py` prepares, reserves and reconciles local attempts. `portal.mjs` verifies the approved PDF and reviewed form before requesting one native submission. |
 | Employer form | `popup.mjs` coordinates user actions. `assist.mjs` validates supported application routes and inspects or fills visible controls. |
 
 ## Verification

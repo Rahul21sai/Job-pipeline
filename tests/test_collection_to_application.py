@@ -11,7 +11,7 @@ from jobfinder import collection, config, connector_vault, inbox_sources, store
 from jobfinder.web import app
 
 
-def test_owner_workflow_survives_source_replay(tmp_path, monkeypatch):
+def test_owner_workflow_survives_source_replay(tmp_path, monkeypatch, offline_x_search):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "pilot.db")
     monkeypatch.setattr(connector_vault, "directory", lambda: tmp_path / "accounts")
     origin = "http://127.0.0.1:8765"

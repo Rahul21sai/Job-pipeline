@@ -21,6 +21,7 @@ const broaderRoles = [
 let roleOptions = [...roles, ...broaderRoles];
 let currentFacets = {};
 const feedTotals = new Map();
+const localCatalog = Boolean($('.capture')) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const workModes = [
   ['', 'Any work mode'], ['remote', 'Remote'], ['hybrid', 'Hybrid'],
   ['onsite', 'On-site'], ['unknown', 'Not stated'],
@@ -49,7 +50,7 @@ const sortLabels = {
   source: ['Source A–Z', 'Source Z–A'], mode: ['Work mode A–Z', 'Work mode Z–A'],
 };
 const defaultDirection = sort => ['relevance', 'newest', 'posted', 'updated'].includes(sort) ? 'desc' : 'asc';
-const effectiveSort = () => state.sort || (state.view === 'all' ? 'newest' : 'relevance');
+const effectiveSort = () => state.sort || (state.view === 'all' && !state.q ? 'newest' : 'relevance');
 const effectiveDirection = () => state.direction || defaultDirection(effectiveSort());
 const columnDefs = {
   title: ['Role', 'minmax(var(--cw-title,180px),2.4fr)', 'title'],
@@ -657,6 +658,12 @@ function emptyList() {
     return emptyState('save', 'Your saved list is empty', 'Use the bookmark on a job to keep track of it here.',
       '<a href="/jobs?view=all" class="button dark" data-view="all">Browse all jobs</a>');
   }
+  if (localCatalog && feedTotals.get('all') === 0) {
+    return emptyState('compass', 'Start with jobs already open',
+      'Check HackerRank, Observe.AI, Groww, G2 and Paytm. See your matches here and every opening in All jobs. This import sends no alerts or applications.',
+      `<button class="button dark" type="button" data-first-visit>${icon('plus')}<span>Import existing jobs</span></button>
+       <a href="/profile" class="button">Search preferences</a>`);
+  }
   if (state.view === 'for_you') {
     return emptyState('compass', 'No jobs in your feed yet', 'Scan your sources for openings, or update the titles and locations in your search preferences.',
       `<button class="button dark" type="button" data-scan>${icon('refresh')}<span>Scan sources</span></button>
@@ -692,7 +699,7 @@ async function loadList({focus = false, background = false} = {}) {
   if (!background) cards.setAttribute('aria-busy', 'true');
   if (!listLoaded) cards.innerHTML = '<p class="loading">Loading jobs…</p>';
   try {
-    const {jobs, total, facets} = await getJSON(root + '?' + params, {signal: request.signal});
+    const {jobs, total, facets, catalog_total} = await getJSON(root + '?' + params, {signal: request.signal});
     if (request.signal.aborted) return;
     if (background && !safeToRefresh()) return;
     lastRead = Date.now();
@@ -700,7 +707,7 @@ async function loadList({focus = false, background = false} = {}) {
       hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata'
     });
     $('#catalog-time').textContent = `Catalog checked ${when} IST · Refreshes every minute when idle`;
-    const snapshot = JSON.stringify([jobs, total, facets]);
+    const snapshot = JSON.stringify([jobs, total, facets, catalog_total]);
     if (background && listLoaded && lastSnapshot === snapshot) {
       for (const time of cards.querySelectorAll('time[data-kind]')) {
         time.outerHTML = displayTime(time.dateTime, time.dataset.kind);
@@ -716,6 +723,8 @@ async function loadList({focus = false, background = false} = {}) {
     if (facets?.role_family?.length) {
       roleOptions = [['', 'All roles'], ...facets.role_family.map(({value, label}) => [value, label])];
     }
+    // An empty personal feed does not mean a first visit.
+    if (Number.isInteger(catalog_total)) feedTotals.set('all', catalog_total);
     if (!state.preset && !state.q && !Object.keys(filters).some(field => state[field])) feedTotals.set(feedKey(), total);
     paintControls();
     listJobs = jobs;
@@ -975,6 +984,37 @@ function paintScanButtons() {
     button.disabled = scanRunning;
     button.querySelector('span').textContent = scanRunning ? 'Scanning sources…' : 'Scan sources';
   }
+  for (const button of document.querySelectorAll('[data-first-visit]')) {
+    button.disabled = scanRunning;
+    button.querySelector('span').textContent = scanRunning ? 'Checking boards…' : 'Import existing jobs';
+  }
+}
+
+async function importExistingJobs() {
+  if (scanRunning || !localCatalog) return;
+  scanRunning = true;
+  paintScanButtons();
+  const status = $('#scan-status');
+  status.textContent = 'Checking five employer boards. You can keep browsing while they load.';
+  try {
+    const result = await getJSON('/api/catalog/first-visit', {
+      method: 'POST', headers: {'X-RoleTrail': 'local'},
+    });
+    if (!result.successful) {
+      status.textContent = 'None of the five boards responded with a complete list. Check your connection and retry later.';
+      return;
+    }
+    const missed = result.unavailable.length ? ' Couldn’t check ' + result.unavailable.join(', ') + '.' : '';
+    status.textContent = `Added ${result.new} ${result.new === 1 ? 'job' : 'jobs'} from ${result.successful} of 5 boards. No alerts sent.${missed}`;
+    feedTotals.clear();
+    if (!state.job) await loadList({focus: true});
+  } catch (error) {
+    status.textContent = error.status === 409 ? 'A scan is already running. Refresh the job list in a moment.'
+      : 'Import interrupted. Check search preferences and local storage, then retry.';
+  } finally {
+    scanRunning = false;
+    paintScanButtons();
+  }
 }
 
 async function monitorScan(task) {
@@ -1126,6 +1166,8 @@ document.addEventListener('click', event => {
     setState({...clearFilters, page: 1});
   } else if ('retry' in data) {
     render({focus: true});
+  } else if ('firstVisit' in data) {
+    importExistingJobs();
   } else if ('scan' in data) {
     scanSources();
   } else if (action.tagName === 'BUTTON' && data.page) {

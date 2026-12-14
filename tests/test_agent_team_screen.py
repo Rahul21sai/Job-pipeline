@@ -21,7 +21,7 @@ def test_team_screen_routes_and_recovers_receipt(chromium, agent_workspace, widt
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(origin + "/agent")
-            expect(page.locator("#agent-cards > li")).to_have_count(6)
+            expect(page.locator("#agent-cards > li")).to_have_count(8)
             assert page.evaluate("document.documentElement.scrollWidth") <= width
             expect(page.locator("#agent-cards [data-agent='resume'] a")).to_have_attribute("href", "/agent#job-query")
             page.get_by_role("button", name="Run review cycle").click()
@@ -68,3 +68,53 @@ def test_team_screen_routes_and_recovers_receipt(chromium, agent_workspace, widt
     with store.session() as conn:
         assert conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM outreach_log").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("width", [320, 1366])
+def test_question_preview_and_submitted_handoff(chromium, agent_workspace, width, monkeypatch):
+    from jobfinder import llm, resume_workspace as studio, tracker
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    expect = playwright.expect
+    origin, posting = agent_workspace
+    model_requests = []
+    monkeypatch.setattr(llm, "call_llm", lambda *a, **kw: model_requests.append(a) or '{"line": 4}')
+    master = "Sample Applicant\nExperience\n- Built Python tools.\n- Tuned Python performance."
+    version = studio._prepare(studio.Prepare(job=posting.fingerprint, jd=posting.description, master=master))
+    studio._approve(version["id"], True)
+    with playwright.sync_playwright() as driver:
+        browser = driver.chromium.launch(executable_path=chromium, args=["--no-sandbox"])
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 850})
+            page.set_default_timeout(5000)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(origin + "/agent?" + urlencode({"job": posting.fingerprint}))
+            page.get_by_role("button", name="Find an example").click()
+            question = page.get_by_label("Paste one technical question")
+            expect(question).to_be_focused()
+            question.fill("Describe your Python tools.")
+            consent = page.locator("#screening-ai")
+            expect(consent).not_to_be_checked()
+            page.get_by_role("button", name="Draft answer").click()
+            expect(page.locator("#screening-excerpt")).to_have_text("Built Python tools.")
+            expect(page.locator("#screening-copy")).to_be_visible()
+            assert not model_requests
+            consent.check()
+            page.get_by_role("button", name="Draft answer").click()
+            expect(page.locator("#screening-excerpt")).to_have_text("Tuned Python performance.")
+            expect(consent).not_to_be_checked()
+            expect(page.locator("#team-receipts li")).to_have_count(2)
+            assert len(model_requests) == 1
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+            with tracker.session(write=True) as conn:
+                app_id = tracker.add_discovered(conn, conn.execute("SELECT id FROM jobs").fetchone()[0])
+                tracker.record_sent(conn, app_id, at="2025-02-01T10:30Z", channel="careers_page", source="none")
+            page.reload()
+            expect(page.locator("#manager-recommendation")).to_have_text("Follow-up planner")
+            expect(page.get_by_role("button", name="Find an example")).to_have_count(0)
+            page.get_by_role("button", name="Delegate next task").click()
+            expect(page.locator("#team-result-link")).to_have_attribute("href", f"/tracker?id={app_id}#record")
+            assert len(model_requests) == 1 and not errors
+        finally:
+            browser.close()

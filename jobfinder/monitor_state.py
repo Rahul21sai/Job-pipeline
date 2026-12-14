@@ -163,6 +163,28 @@ def repair_clock(db, now):
         db.execute("UPDATE monitor_state SET send_after=? WHERE send_after>?", (now, horizon))
 
 
+def _already_applied(rows):
+    """Consult the ledger before reserving an alert, even when Studio is disabled."""
+    if not rows or not config.DB_PATH.is_file():
+        return set()
+    from . import tracker
+
+    with closing(sqlite3.connect(config.DB_PATH.resolve().as_uri() + "?mode=ro", uri=True,
+                                timeout=0.2)) as jobs:
+        jobs.row_factory = sqlite3.Row
+        jobs.execute("BEGIN")
+        if not jobs.execute("SELECT 1 FROM sqlite_master WHERE name='applications'").fetchone():
+            return set()
+        applied = tracker.submitted_fingerprints(jobs)
+        manual = tracker.manual_submissions(jobs, alert_rows=rows)
+        for row in rows:
+            links = manual.get(tracker.company_key(row["company"]))
+            if links and tracker.posting_key(row["url"]) in links:
+                if not tracker._shared_posting(jobs, row["company"], row["url"]):
+                    applied.add(_identity(row))
+        return applied
+
+
 def reserve(db, now):
     """Reserve at most one send, committing before any provider I/O."""
     with db:
@@ -178,13 +200,26 @@ def reserve(db, now):
             WHERE coalesce(t.due,0)<=? AND p.live=1 AND p.state IN ('ready','undated') AND p.first_seen>=?
               AND (p.deadline IS NULL OR p.deadline>?)
               AND (p.published IS NULL OR p.published BETWEEN ? AND ?)
-              AND b.last_ok>=?-max(600,2*s.seconds)
-            ORDER BY p.first_seen,p.board,p.ident""", (now, now-watch.DAY, now, now-watch.DAY, now, now)).fetchall()
+              AND b.last_ok BETWEEN ?-max(600,2*s.seconds) AND ? AND p.first_seen<=?
+            ORDER BY p.first_seen,p.board,p.ident""", (now, now-watch.DAY, now, now-watch.DAY, now, now, now, now)).fetchall()
         # Send only on a full check of the latest snapshot with today's preferences.
-        # Anything else stays queued until the next poll decides again.
+        # Remove stale decisions from the visible queue. A complete new poll can
+        # promote a screened row again, including after preferences are widened.
         current = _current_basis(db) if rows else None
-        for row in watch.priority_order([row for row in rows if row["basis"] == current], True):
+        db.executemany("UPDATE priority_posts SET state='screened' WHERE board=? AND ident=?",
+                       [(r["board"], r["ident"]) for r in rows if r["basis"] != current])
+        ready = [row for row in rows if row["basis"] == current]
+        try:
+            applied = _already_applied(ready)
+        except (OSError, sqlite3.Error):
+            # A busy ledger is retried on the next dispatch without recording a send.
+            return None
+        for row in watch.priority_order(ready, True):
             key = _identity(row)
+            if key in applied:
+                db.execute("UPDATE priority_posts SET state='duplicate' WHERE board=? AND ident=?",
+                           (row["board"], row["ident"]))
+                continue
             existing = db.execute("SELECT * FROM monitor_receipts WHERE identity=?", (key,)).fetchone()
             if existing:
                 if existing["accepted_at"] is not None:

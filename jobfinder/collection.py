@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS collection_runs(
 """
 
 
+def available_sources(sources=SOURCES):
+    return tuple(source for source in sources if source != "x" or config.X_SEARCH_ENABLED)
+
+
 def _open(path, *, read=False):
     conn = database.connect(path, read_only=read, timeout=10)
     conn.row_factory = sqlite3.Row
@@ -109,12 +113,16 @@ def status(path=None):
                             added=row["added"],
                         )
                     )
+    if not config.X_SEARCH_ENABLED:
+        schedules["x"] = {**_default("x"), "disabled_reason": config.X_SEARCH_NOTICE}
     return {"schedules": list(schedules.values()), "runs": runs}
 
 
 def configure(source, enabled, interval_minutes=DEFAULT_INTERVAL, value="", *, path=None, now=None):
     if source not in SOURCES or type(enabled) is not bool:
         raise ValueError("Choose a supported source and schedule state.")
+    if enabled and source not in available_sources():
+        raise ValueError(config.X_SEARCH_NOTICE)
     if type(interval_minutes) is not int or not MIN_INTERVAL <= interval_minutes <= MAX_INTERVAL:
         raise ValueError("Choose an interval from 15 minutes to 7 days.")
     if not isinstance(value, str) or any(ord(c) < 32 or ord(c) == 127 for c in value):
@@ -193,6 +201,8 @@ def _boards():
 
 def collect(source, value, cursor):
     """Use the same scoped credentials, protocol validation and link allowlist as live intake."""
+    if source == "x" and not config.X_SEARCH_ENABLED:
+        raise ValueError(config.X_SEARCH_NOTICE)
     api = inbox_sources
     if source == "boards":
         return _boards()
@@ -390,7 +400,7 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
     for (source,) in due:
         if stop is not None and stop.is_set():
             break
-        if source not in SOURCES or source not in sources:
+        if source not in available_sources() or source not in sources:
             continue
         try:
             # A SQLite lock on a separate file holds across network I/O without locking the app DB.

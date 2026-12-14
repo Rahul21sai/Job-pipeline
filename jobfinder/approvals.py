@@ -131,7 +131,7 @@ def _watch_guard(job, observed, authorized):
 def _check(conn, job, now, authorized=None):
     """Match the assessed employer listing and recompute against today's profile."""
     _local()
-    if not set(job["alias_ids"]).isdisjoint(catalog._submitted(conn)):
+    if not set(job["alias_ids"]).isdisjoint(catalog._submitted(conn, [job])):
         raise HTTPException(409, "An application is already recorded for this vacancy.")
     if job["identity_review"] or not job.get("job_id"):
         raise HTTPException(409, "Verify the employer and posting identity before applying.")
@@ -139,7 +139,7 @@ def _check(conn, job, now, authorized=None):
         AND assessed_at IS NOT NULL AND eligibility='eligible' AND {store.active_job_sql()} AND {store.verified_eligibility_sql()}""",
                            (job["job_id"], job["catalog_id"])).fetchone()
     if not current or catalog._status(job, now.timestamp()) != "captured":
-        raise HTTPException(409, "Level 4 requires an active employer listing with verified eligibility.")
+        raise HTTPException(409, "Automatic submission requires an active employer listing with verified eligibility.")
     if not _recent(current["last_seen"], now):
         raise HTTPException(409, "Refresh the employer listing. Its last observation must be under 24 hours old.")
     _watch_guard(job, current["last_seen"], authorized)

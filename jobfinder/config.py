@@ -9,6 +9,11 @@ from pathlib import Path
 
 from . import connector_vault
 
+# V1 accepts manually pasted public posts. An old token or restored schedule
+# must never start paid X searches.
+X_SEARCH_ENABLED = False
+X_SEARCH_NOTICE = "X search is planned for V2. Paste public post links in Sources for now."
+
 # ── Paths ────────────────────────────────────────────────────────────────────
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -46,13 +46,14 @@ def test_read_only_even_on_first_visit(client, page):
         assert data["scan"]["latest"] is None
         assert data["research"] == {"total": 0, "pending": 0, "recent": []}
         assert all(data["intake"][k]["state"] == "manual" for k in ("links", "whatsapp", "linkedin", "eml"))
-        assert all(data["intake"][k]["state"] == "needs_setup" for k in ("gmail", "x", "instagram", "telegram"))
+        assert all(data["intake"][k]["state"] == "needs_setup" for k in ("gmail", "instagram", "telegram"))
+        assert data["intake"]["x"]["state"] == "disabled"
     else:
         assert data["preview_only"] is True
         assert data["eligible"] == data["review"] == data["follow_ups"] == 0
 
 
-def test_adapter_configuration_is_local_and_redacted(client, monkeypatch, tmp_path):
+def test_adapter_configuration_is_local_and_redacted(client, monkeypatch, tmp_path, offline_x_search):
     oauth = tmp_path / "private-oauth.json"
     oauth.write_text(json.dumps({"client_id": "secret_client", "client_secret": "secret_secret",
                                  "refresh_token": "secret_refresh"}), encoding="utf-8")

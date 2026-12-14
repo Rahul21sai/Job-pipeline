@@ -45,6 +45,7 @@ async function popup(initialUrl, {staged, stored = {}, fields = {first:"ready", 
     scripting:{executeScript:async opts => {
       calls.push(opts);
       if (state.during) state.during();
+      if (state.respond) return state.respond(opts);
       return [{documentId:"doc1", result:opts.func.name === "readPacket" ? staged : {fields}}];
     }}
   };
@@ -215,4 +216,89 @@ test("reviewed one-off corrections require a fresh preview and leave the profile
   assert.deepEqual(p.calls[2].args[1],{email:"corrected@example.test"});
   assert.equal(p.stored["prepared:22"].values.email,"ada@example.test");
   await p.$("forget").events.click();
+});
+
+const lever = "https://jobs.lever.co/example/f73a5698-ab17-4ea6-b4c8-87c24b7684a5/apply";
+const portal = {version_id:1,pdf_sha256:"a".repeat(64)};
+const fingerprint = "b".repeat(64);
+const armed = () => packet({target:lever,portal,source:{url:local,tabId:12,documentId:"local-document"}});
+
+function simulateForm(p, reserved = true) {
+  p.state.respond = ({func, args, target}) => {
+    if (func.name === "reservePortal") {
+      assert.deepEqual(target,{tabId:12,documentIds:["local-document"]});
+      assert.equal(args[0],local);
+      assert.deepEqual(args[1],{
+        job:"10",target:lever, ...portal, form_sha256:fingerprint, expires_at:p.stored["prepared:22"].expires_at
+      });
+      return [{documentId:"local-document",result:reserved}];
+    }
+    assert.equal(func.name,"portalForm");
+    const phase = args[2];
+    if (phase !== "review") {
+      assert.deepEqual(target,{tabId:22,documentIds:["employer"]});
+      assert.equal(args[1],p.calls[0].args[1]);
+      assert.equal(args[3],fingerprint);
+    }
+    const result = {review:{digest:fingerprint, rows:[["Email","ada@example.test"]],expires:Date.now()+40_000},
+      verify:{ready:true}, submit:{attempted:true}};
+    return [{documentId:"employer", result:result[phase]}];
+  };
+}
+
+test("only an armed packet can open a one-time submission review", async () => {
+  for (const data of [packet({target:lever}), {...armed(),source:undefined},
+    {...armed(),source:{tabId:3,url:"https://example.test",documentId:"local"}}]) {
+    const p = await popup(lever,{stored:{"prepared:22":data}});
+    assert.equal(p.$("portal").hidden,true);
+    await p.$("portal-preview").events.click();
+    assert.equal(p.calls.length,0);
+    await p.$("forget").events.click();
+  }
+  const source = await popup(local,{staged:JSON.stringify(armed())});
+  await source.$("import").events.click();
+  assert.equal(source.$("portal").hidden,true);
+  await source.$("open").events.click();
+  assert.deepEqual(source.stored["prepared:23"].source,{tabId:22,documentId:"doc1",url:local});
+  await source.$("forget").events.click();
+});
+
+test("an approved review reserves once on the original document and submits once on the employer tab", async () => {
+  const p = await popup(lever,{stored:{"prepared:22":armed()}});
+  assert.equal(p.$("portal").hidden,false);
+  simulateForm(p);
+  await p.$("portal-preview").events.click();
+  assert.equal(p.$("portal-fields").items[1].textContent,"ada@example.test");
+  assert.equal(p.$("portal-url").textContent,lever);
+  await p.$("portal-submit").events.click();
+  assert.equal(p.calls.length,1);
+  p.$("portal-check").checked = true;
+  p.$("portal-check").events.change();
+  await Promise.all([p.$("portal-submit").events.click(),p.$("portal-submit").events.click()]);
+  await p.$("portal-submit").events.click();
+  assert.deepEqual(p.calls.map(c => c.args[2] || c.func.name),["review","verify","reservePortal","submit"]);
+  assert.deepEqual(p.stored,{});
+  assert.match(p.$("summary").textContent,/Check the employer/);
+  assert.equal(p.$("portal-url").textContent,"");
+  assert.deepEqual(p.$("portal-fields").items,[]);
+});
+
+test("a refused reservation or an edited review cannot reach Submit", async () => {
+  const p = await popup(lever,{stored:{"prepared:22":armed()}});
+  simulateForm(p,false);
+  await p.$("portal-preview").events.click();
+  p.$("portal-check").checked = true;
+  p.$("portal-check").events.change();
+  p.$("first").events.input();
+  await p.$("portal-submit").events.click();
+  assert.equal(p.calls.length,1);
+  assert.equal(p.$("portal-check").checked,false);
+  p.calls.length = 0;
+  await p.$("portal-preview").events.click();
+  p.$("portal-check").checked = true;
+  p.$("portal-check").events.change();
+  await p.$("portal-submit").events.click();
+  assert.deepEqual(p.calls.map(c => c.args[2] || c.func.name),["review","verify","reservePortal"]);
+  assert.match(p.$("summary").textContent,/before retrying/);
+  assert.deepEqual(p.stored,{});
 });

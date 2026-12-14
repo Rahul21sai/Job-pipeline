@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import leads, store
+from . import config, leads, store
 from .hosted_access import is_hosted, require_owner
 from .workspace_ui import workspace
 
@@ -232,6 +232,8 @@ def _sources(conn, tables, report):
     if "collection_schedules" in tables:
         for r in conn.execute("""SELECT source,last_state,finished FROM collection_schedules
                 WHERE enabled=1 AND last_state IN ('failed','partial')"""):
+            if r["source"] == "x" and not config.X_SEARCH_ENABLED:
+                continue
             yield _item("Issues", r["source"], "Last collection " + r["last_state"],
                         "Schedules", r["finished"], "/collection")
     if "workbench_runs" in tables:

@@ -65,7 +65,7 @@ def test_appearance_search_and_status_in_browser(chromium, agent_workspace, widt
             page.locator("#specialist-filter").select_option("running")
             expect(page.locator("#team-empty")).to_be_visible()
             page.locator("#specialist-filter").select_option("all")
-            expect(page.locator("#agent-cards li:visible")).to_have_count(6)
+            expect(page.locator("#agent-cards li:visible")).to_have_count(8)
             page.goto(origin + "/jobs/import")
             page.locator("#rt-search").click()
             field = page.locator("#rt-query")

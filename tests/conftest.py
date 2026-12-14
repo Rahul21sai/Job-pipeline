@@ -32,6 +32,12 @@ def master_tex() -> str:
     return FIXTURE_MASTER.read_text(encoding="utf-8")
 
 
+@pytest.fixture
+def offline_x_search(monkeypatch):
+    """Exercise the dormant adapter only with synthetic data and a stubbed transport."""
+    monkeypatch.setattr(jf_config, "X_SEARCH_ENABLED", True)
+
+
 @pytest.fixture(autouse=True)
 def _isolate_connector_accounts(tmp_path, monkeypatch):
     """Regression tests must never read or replace a real user's saved accounts."""

@@ -142,7 +142,7 @@ def test_manager_reports_due_followup_for_sent_application(browser):
         tracker.record_sent(conn, record, at="2025-02-01T10:30Z", channel="careers_page", source="none")
         tracker.action(conn, record, "schedule", "2025-02-06")
     receipt = dispatch(browser, "manager", job=JOB.fingerprint).json()
-    assert receipt["agent"] == "apply" and receipt["status"] == "review"
+    assert receipt["agent"] == "follow_up" and receipt["status"] == "review"
     assert receipt["href"] == f"/tracker?id={record}#record"
     assert "follow-up is due (2025-02-06)" in receipt["summary"]
 

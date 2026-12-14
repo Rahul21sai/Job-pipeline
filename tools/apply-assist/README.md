@@ -1,6 +1,6 @@
 # RoleTrail application assistant
 
-Use this local Chrome or Edge extension to save a public job for review in RoleTrail or to fill selected contact fields on a supported employer application.
+Use this local Chrome or Edge extension to save a public job for review in RoleTrail or to fill selected contact fields on a supported employer application. V1 also supports an optional, one-time submission on compatible Lever forms after you approve the specific job, attached PDF and completed form.
 
 ## Install
 
@@ -26,6 +26,20 @@ Capture runs on the active tab only when you ask. The extension reads visible po
 
 You can also open a supported employer form directly, type your details into the extension and follow the same preview and selection steps. The employer may save edits as you fill. Removing prepared details from the extension leaves the employer form as you see it.
 
+## Optional one-time submission
+
+The default is manual. Use the optional flow only when the employer permits application assistance. The extension never applies in bulk. It does not decide screening answers, attach files or give consent on your behalf.
+
+1. On a supported Lever job, approve the latest résumé in RoleTrail and download that exact PDF. Save your contact fields in **Autofill**. Under **One-time submission**, check **Enable one submission for this Lever job** and click **Prepare autofill**. Leave the original local Autofill tab open.
+2. Use **Use prepared application** and **Open employer application** in the extension. On the employer tab, select the contact fields to fill. Finish any remaining questions and consent choices on the employer page. Attach the approved PDF yourself. The employer may upload your file as soon as you select it.
+3. Reopen the extension on that employer tab. Choose **Review completed form**. Confirm the employer, role, URL, visible answers, consent choices and verified attachment. The review expires after 90 seconds or when the original ten-minute handoff expires, whichever comes first.
+4. Only when ready, check the approval box and click **Submit application once**. The extension rechecks the form, reserves one attempt with RoleTrail and asks the browser to submit the reviewed form. Closing the popup or losing a connection can leave an attempt pending.
+5. Check the employer page and receipt. Return to **Autofill**, click **Refresh status** if needed, select the verified outcome and choose **Record result**. A request to submit is not proof of acceptance. Leave uncertain attempts pending until you verify what happened. Only clear an attempt as unsent when you are sure. There is no automatic retry.
+
+The extension requires an exact supported Lever URL and one native single-step form with a multipart POST to that same URL, standard name, email and résumé fields, and one enabled submit button. The attached PDF must match the approved bytes. Employer variants using a different destination, sign-in, CAPTCHA, custom widgets or unsupported controls need manual review and submission. Other portals remain contact-only or manual. If blocked before an attempt, select **Cancel preparation** in Autofill and complete the application directly. Never repeat an uncertain attempt manually.
+
+**Compatibility note.** The public Lever form we inspected had a scripted Submit button and hCaptcha. It stays manual even though its contact fields and upload look standard. We verified the one-time path using an offline browser fixture. We have yet to confirm a compatible live employer form.
+
 ## Supported forms
 
 Supported fields are first name, last name, full name, email, phone, LinkedIn profile, GitHub profile, portfolio and city.
@@ -40,8 +54,8 @@ The assistant checks exact English field labels on a single visible form with bo
 
 ## Data handling
 
-Prepared details can be read only on an HTTP RoleTrail Autofill page at a loopback address (`127.0.0.1`, `localhost` or `[::1]`). The extension stores them in browser session memory for the exact employer tab and posting you open. Access expires at the time set by RoleTrail. **Forget prepared details** removes the extension’s copy. Manually entered details last for the current popup. The extension uses no network requests, persistent profile, background process or host permissions. It does not upload files or submit applications.
+Prepared details can be read only on an HTTP RoleTrail Autofill page at a loopback address (`127.0.0.1`, `localhost` or `[::1]`). The extension stores them in browser session memory for the exact employer tab and posting you open. Access expires at the time set by RoleTrail. **Forget prepared details** removes the extension’s copy. Manually entered details last for the current popup. The extension requests no persistent host permissions and has no background process. On a separately approved one-time submission, the original local tab sends RoleTrail the role, employer URL, version, expiry and SHA-256 fingerprints of the PDF and form. The popup displays visible fields for review. Raw employer answers and file bytes are excluded from this reservation. The employer receives the completed application through its own native form. RoleTrail records an attempt separately from a confirmed application.
 
 ## Offline verification
 
-Run `node --test tools/apply-assist/tests/*.mjs` from the repository root with Node 18 or newer. The native DOM test runs on a local fixture and requires Chromium. Set `CHROMIUM` to its executable path if it is not detected. Tests do not change any live applications.
+Run `node --test tools/apply-assist/tests/*.mjs` from the repository root with Node 18 or newer. The native DOM test runs on a local fixture and requires Chromium. Set `CHROMIUM` to its executable path if it is not detected. The submission fixture also needs Python Playwright. Set `PYTHON` to the interpreter with Playwright if needed. Chromium runs offline with all requests intercepted. The fixture verifies one native form POST and rejection of invalid, changed or repeated attempts. Tests do not change any live applications.

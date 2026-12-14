@@ -45,7 +45,15 @@ export function validatePacket(packet, expectedId, now = Date.now()) {
     if (value && key === "email" && !/^[^\s@]+@[^\s@]+$/.test(value)) return null;
     values[key] = value;
   }
-  return {schema:packet.schema, target:target.href, job:{id, company, title}, values, expires_at:packet.expires_at};
+  const result = {schema:packet.schema, target:target.href, job:{id, company, title}, values, expires_at:packet.expires_at};
+  if (packet.portal !== undefined) {
+    const portal = packet.portal;
+    if (!record(portal) || !["jobs.lever.co","jobs.eu.lever.co"].includes(target.hostname) ||
+        !Number.isSafeInteger(portal.version_id) || portal.version_id <= 0 ||
+        typeof portal.pdf_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(portal.pdf_sha256)) return null;
+    result.portal = {version_id:portal.version_id, pdf_sha256:portal.pdf_sha256};
+  }
+  return result;
 }
 
 function profileUrl(key, value) {

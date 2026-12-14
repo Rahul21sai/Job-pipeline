@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from datetime import date
+from datetime import date, datetime
 
 from .. import config
 from .base import JobPosting, fetch, html_to_text
@@ -76,6 +76,15 @@ def _lever_description(job: dict) -> tuple[str, bool]:
     parts.append(job.get("additionalPlain") or job.get("additional"))
     description, incomplete = _description(*parts)
     return description, malformed or incomplete
+
+
+def timestamp(value):
+    """Convert only zoned employer timestamps to Unix seconds."""
+    try:
+        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return int(t.timestamp()) if t.tzinfo is not None else None
+    except (ValueError, OSError, OverflowError):
+        return None
 
 
 def _iso_day(value):
@@ -148,6 +157,7 @@ def greenhouse(token: str, company: str | None = None,
             description=description, description_is_summary=incomplete,
             posted_at=_iso_day(job.get("updated_at")),
             first_published=_iso_day(job.get("first_published")),
+            source_expires_at=timestamp(job.get("application_deadline")),
             requisition_id=_requisition(job.get("requisition_id")),
         ))
     return out

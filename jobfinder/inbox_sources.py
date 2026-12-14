@@ -222,6 +222,8 @@ def text_links(value):
 
 
 def x_signals(http, query, limit):
+    if not config.X_SEARCH_ENABLED:
+        raise InboxProblem(config.X_SEARCH_NOTICE)
     token = config.env("JOBFINDER_X_BEARER_TOKEN")
     if not _token(token):
         raise InboxProblem("Set JOBFINDER_X_BEARER_TOKEN to an authorized X API bearer token.")

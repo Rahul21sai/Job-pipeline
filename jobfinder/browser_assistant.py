@@ -11,7 +11,7 @@ from .resume_workspace import _local
 
 router = APIRouter(dependencies=[Depends(_local)])
 _EXTENSION = Path(__file__).resolve().parents[1] / "tools" / "apply-assist" / "extension"
-_FILES = ("manifest.json", "popup.html", "popup.css", "popup.mjs", "assist.mjs", "packet.mjs")
+_FILES = ("manifest.json", "popup.html", "popup.css", "popup.mjs", "assist.mjs", "packet.mjs", "portal.mjs")
 
 
 @router.get("/autofill/extension.zip", include_in_schema=False)

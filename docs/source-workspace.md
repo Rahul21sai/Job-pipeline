@@ -11,7 +11,7 @@ Run [the Windows app](desktop.md) or the existing FastAPI server. Open **Sources
 | Email on disk | Pick one saved .eml up to 2 MB | Supported direct job links. No subject, sender or original message in the workspace. |
 | Gmail | [Configure read access](inbox.md), label selected messages, enter the label and approve the fetch | Direct job links from up to 10 labeled messages. Mailbox permission covers more than the label. |
 | Telegram | Forward posts to a dedicated intake bot and approve the fetch | Public links from your own private conversation within up to 100 updates. No arbitrary group history. |
-| X | Supply a recent search query and approve the request | Up to 10 posts and their supported public links. The API may use paid quota. |
+| X | Choose **Paste links** and paste a public post URL. | One research link per post. Automated X search is planned for V2. |
 | Instagram | Give a single hashtag and approve the request | Up to 10 public post links using authorized app access. For a specific reel, paste its public link. |
 | Greenhouse, Lever, Ashby, Workday and other configured sources | Review **Job boards**, then use **Scan sources** in Discover | The existing scanner writes captured listings. Endpoints, successful requests and open positions are different measures. |
 | Jobs in BLR | Open the saved-page importer from Job boards | A confirmed local import goes to All jobs. Confirm availability on the employer site. |

@@ -62,6 +62,7 @@ function allowPreview() {
 function drawInput() {
   const info = sources[selected];
   const state = overview?.intake[selected]?.state;
+  const disabled = state === 'disabled' || (selected === 'x' && !state);
   const needsSetup = info.setup && state !== 'configured';
   $('#intake-title').textContent = info.title;
   $('#help').textContent = info.help;
@@ -72,6 +73,13 @@ function drawInput() {
   $('#inputs').hidden = Boolean(needsSetup);
   $('#intake-form .form-actions').hidden = Boolean(needsSetup);
   $('#inputs').replaceChildren();
+  if (disabled) {
+    $('#intake-state').textContent = 'Planned for V2';
+    $('#help').textContent = overview?.intake[selected]?.reason || 'Use Paste links to save public X posts.';
+    $('#setup').hidden = true;
+    $('#preview').disabled = true;
+    return;
+  }
   if (needsSetup) {
     $('#configure-source').href = '/settings/connections#' + selected;
     $('#preview').disabled = true;

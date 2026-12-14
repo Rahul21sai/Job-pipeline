@@ -46,7 +46,7 @@ def save(user, name, **fields):
     return action(user, name, "save", {"fields": fields})
 
 
-def test_read_setup_save_verify_forget_and_worker_restart(user, monkeypatch):
+def test_read_setup_save_verify_forget_and_worker_restart(user, monkeypatch, offline_x_search):
     assert not vault.directory().exists()
     items = user.get(BASE).json()["connectors"]
     assert {p["id"] for p in items} == set(service.SPECS)
@@ -88,7 +88,7 @@ assert config.env("JOBFINDER_X_BEARER_TOKEN") == "fictional-only-token"
     assert config.env("JOBFINDER_X_BEARER_TOKEN") == "fallback-x-token"
 
 
-def test_loopback_origin_header_size_and_sensitive_error_handling(user, monkeypatch):
+def test_loopback_origin_header_size_and_sensitive_error_handling(user, monkeypatch, offline_x_search):
     url = BASE + "/x/save"
     for headers in ({"Origin": "null"}, {"Origin": "http://localhost:8765"}, {"X-RoleTrail": ""},
                     {"Sec-Fetch-Site": "cross-site"}, {"Host": "example.invalid"}):
@@ -244,7 +244,7 @@ def test_google_rejects_extra_scopes_and_superseded_grants(user, monkeypatch):
     assert not service.status("gmail")["configured"]
 
 
-def test_read_only_probe_invalidates_receipt_if_external_credential_changes(user, monkeypatch):
+def test_read_only_probe_invalidates_receipt_if_external_credential_changes(user, monkeypatch, offline_x_search):
     monkeypatch.setenv("JOBFINDER_X_BEARER_TOKEN", "fixture-token-one")
     monkeypatch.setattr(sources, "request", lambda *a, **k: {"meta": {"result_count": 0}})
     assert action(user, "x", "verify").json()["verification"] == "verified"
@@ -262,7 +262,7 @@ def test_in_flight_worker_keeps_one_coherent_delivery_account(user):
     assert config.env("TELEGRAM_CHAT_ID") == "123"
 
 
-def test_superseded_probe_cannot_overwrite_newer_result(user, monkeypatch):
+def test_superseded_probe_cannot_overwrite_newer_result(user, monkeypatch, offline_x_search):
     save(user, "x", token=TOKEN)
     calls = []
 

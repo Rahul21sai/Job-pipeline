@@ -67,9 +67,29 @@
       </section>
     </div>
 
+    <form id="screening-form" class="panel" hidden autocomplete="off">
+      <h2>Screening answers</h2>
+      <label for="screening-question">Paste one technical question from the application</label>
+      <textarea id="screening-question" required maxlength="1000" rows="3" spellcheck="false"
+                placeholder="Describe a service you built with Python."></textarea>
+      <p id="screening-source" class="help"></p>
+      <label id="screening-consent" class="help">
+        <input id="screening-ai" type="checkbox">
+        Use AI to rank multiple matches for this question. This shares the question and up to five matching bullets with your configured model provider and may cost credits.
+      </label>
+      <div class="job-actions">
+        <button class="button primary" type="submit">Draft answer</button>
+        <button id="screening-close" type="button" class="button secondary">Cancel</button>
+      </div>
+    </form>
+
     <section id="team-result" class="team-result panel" aria-labelledby="team-result-title" tabindex="-1" hidden>
       <h2 id="team-result-title">Run result</h2>
       <p id="team-result-message" role="status"></p>
+      <div id="screening-answer" hidden>
+        <blockquote id="screening-excerpt"></blockquote>
+        <button class="button secondary" id="screening-copy" type="button">Copy excerpt</button>
+      </div>
       <ol id="team-steps" hidden></ol>
       <a id="team-result-link" hidden>Continue in workspace →</a>
       <button id="team-run-retry" type="button" class="button secondary" hidden>Check this request again</button>

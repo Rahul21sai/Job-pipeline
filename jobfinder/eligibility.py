@@ -884,7 +884,11 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
     allow_ftc = bool(setting(cfg, "allow_ftc", False))
 
     # -- fixed term -----------------------------------------------------------
-    ftc = is_fixed_term(title, description)
+    # Restrict standalone labels to the structured field. Descriptions often
+    # mention software contracts and other teams' hiring arrangements.
+    employment = _tokens(str(getattr(job, "employment_type", "") or ""))
+    ftc = (is_fixed_term(title, description) or is_fixed_term("", employment)
+           or bool(re.search(r"\b(?:contract|contractor|temporary)\b", employment)))
     if ftc and not allow_ftc:
         rejections.append("fixed-term contract role and allow_ftc is false")
     elif ftc:
@@ -936,6 +940,10 @@ def assess(job, profile, cfg, *, today=None, classify=None) -> Eligibility:
 
     # -- Step 1, then Step 3.5: how many years, and does he have them? --------
     required, alternative, experience_review = _experience_requirements(description)
+    title_minimum, _, _ = _experience_requirements(title)
+    # A heading can restate a degree alternative. Keep those cases reviewable.
+    if title_minimum is not None and (alternative is None or title_minimum > alternative):
+        required = max(required or 0, title_minimum)
     if experience_review:
         unknowns.append(experience_review)
     candidate_years = candidate_yoe(profile, cfg, today)

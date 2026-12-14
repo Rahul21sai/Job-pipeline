@@ -17,7 +17,7 @@ def test_local_schedule_setup_and_protected_status(tmp_path, monkeypatch):
         assert client.get("/api/collection").json() == collection.status(path)
         assert not path.exists()
         payload = {"enabled": True, "interval_minutes": 45, "value": "backend"}
-        endpoint = "/api/collection/x"
+        endpoint = "/api/collection/instagram"
         for headers in (
             {"Origin": "null"},
             {"X-RoleTrail": "missing"},
@@ -27,7 +27,7 @@ def test_local_schedule_setup_and_protected_status(tmp_path, monkeypatch):
         assert client.post(endpoint, json={**payload, "interval_minutes": 1}).status_code == 422
         response = client.post(endpoint, json=payload)
         assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
-        assert next(s for s in response.json()["schedules"] if s["source"] == "x")["enabled"]
+        assert next(s for s in response.json()["schedules"] if s["source"] == "instagram")["enabled"]
         assert client.post(endpoint, json={**payload, "enabled": False}).status_code == 200
     monkeypatch.setenv("JF_ALLOWED_ORIGINS", "https://private.example")
     with TestClient(app, base_url="https://private.example") as remote:

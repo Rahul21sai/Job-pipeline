@@ -67,11 +67,12 @@ def _job_panel(job, row, target, reason, posting, version):
     manual = (f'<a class="action secondary" target="_blank" rel="noopener noreferrer" href="{escape(posting)}">'
               "Open original posting ↗</a>" if posting else
               '<p class="muted">Open the employer’s careers site to find the application.</p>')
+    lever = bool(target and urlsplit(target).hostname in {"jobs.lever.co", "jobs.eu.lever.co"})
     status = "Supported employer form" if target else "Manual application"
     reason_html = f'<p class="muted">{escape(reason)}</p>' if reason else ""
     return f"""
     <section class="panel opening" aria-labelledby="opening-title" data-job="{escape(job)}"
-             data-supported="{str(bool(target)).lower()}">
+             data-supported="{str(bool(target)).lower()}" data-portal="{str(lever).lower()}">
       <div>
         <p class="company">{company}</p>
         <h2 id="opening-title">{title}</h2>

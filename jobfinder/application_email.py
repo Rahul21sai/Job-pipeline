@@ -114,6 +114,9 @@ def _settings():
 
 
 def _packet(conn, vacancy, settings):
+    from .portal import avoid_duplicate
+
+    avoid_duplicate(conn, vacancy)
     evidence = instructions(conn, vacancy)
     if not evidence:
         raise HTTPException(409, "An active verified employer posting must explicitly invite applications at one email address.")

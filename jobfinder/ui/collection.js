@@ -25,6 +25,10 @@ function render(data) {
   const focusSource = document.activeElement?.dataset?.edit;
   const rows = records.filter(r => sources[r.source]).map(r => {
     const row = el('div', undefined, 'schedule'), name = el('div');
+    if (r.disabled_reason) {
+      row.append(el('strong', 'X search · V2'), el('small', r.disabled_reason, 'timing'));
+      return row;
+    }
     name.append(el('strong', sources[r.source][0]), el('small', r.running ? 'Running' : r.enabled ? 'Enabled' : 'Paused'));
     const timing = el('div', undefined, 'timing');
     timing.append(el('small', r.enabled ? 'Next check · ' + (localTime(r.next_run_at) || 'Pending') : 'Schedule paused'));
@@ -64,7 +68,7 @@ async function refresh() {
   }
 }
 function openEditor(r) {
-  if (saving) return;
+  if (saving || r.disabled_reason) return;
   editing = r.source;
   const [label, field, help] = sources[editing];
   $('editor').hidden=false; $('title').textContent=label+' schedule'; $('title').focus();

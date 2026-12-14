@@ -85,7 +85,7 @@ def test_downloaded_extension_consumes_actual_server_packet(pilot, tmp_path):
     assert response.headers["content-type"] == "application/zip"
     with ZipFile(io.BytesIO(response.content)) as bundle:
         names = set(bundle.namelist())
-        assert names == {"manifest.json", "popup.html", "popup.css", "popup.mjs", "assist.mjs", "packet.mjs"}
+        assert names == {"manifest.json", "popup.html", "popup.css", "popup.mjs", "assist.mjs", "packet.mjs", "portal.mjs"}
         manifest = json.loads(bundle.read("manifest.json"))
         assert manifest["action"]["default_popup"] in names
         assert not manifest.get("host_permissions")

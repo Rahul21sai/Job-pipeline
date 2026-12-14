@@ -229,7 +229,7 @@ def test_connector_and_export_requests_return_links_without_side_effects(workspa
         "Connect Gmail": "/settings/connections#gmail",
         "Connect Telegram": "/settings/connections#telegram",
         "Connect WhatsApp": "/settings/connections#whatsapp",
-        "Connect X": "/settings/connections#x",
+        "Connect X": "/connections#links",
         "Connect Instagram": "/settings/connections#instagram",
         "Connect Notion": "/settings/connections#notion",
         "Import LinkedIn links": "/connections#linkedin",

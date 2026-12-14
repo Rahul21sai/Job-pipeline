@@ -100,17 +100,18 @@
       else link.removeAttribute('aria-current');
     }
     const state = item.verification;
+    const disabled = state === 'disabled';
     byId('provider-title').textContent = item.label;
     byId('provider-state').dataset.state = state;
-    byId('provider-state').textContent = !item.configured ? 'Needs setup'
+    byId('provider-state').textContent = disabled ? 'Planned for V2' : !item.configured ? 'Needs setup'
       : state === 'verified' ? 'Access verified' : state === 'failed' ? 'Check failed' : 'Ready to check';
-    byId('purpose').textContent = details[id][0];
+    byId('purpose').textContent = disabled ? item.check_description : details[id][0];
     byId('setup-guide').textContent = details[id][1];
     byId('account-location').textContent = item.managed ? 'Saved on this computer'
       : item.configured ? 'Supplied in your local environment' : 'None configured';
     const when = item.checked_at ? new Date(item.checked_at) : null;
     const checked = when && Number.isFinite(when.getTime());
-    byId('last-check').textContent = state === 'untested' ? 'Never checked'
+    byId('last-check').textContent = disabled ? 'Disabled' : state === 'untested' ? 'Never checked'
       : (state === 'verified' ? 'Passed' : 'Failed') + (checked ? ' · ' + when.toLocaleString() : '');
     byId('check-description').textContent = item.check_description;
     byId('check-section').hidden = !item.configured;
@@ -126,7 +127,8 @@
     byId('remove-section').hidden = !item.managed;
     byId('forget').hidden = false;
     byId('confirm-remove').hidden = true;
-    edit(!item.configured);
+    form.closest('.credentials').hidden = disabled;
+    edit(!disabled && !item.configured);
     setBusy(pending);
     showMessage('');
     if (focus) byId('provider-title').focus({preventScroll: window.innerWidth > 690});
@@ -201,6 +203,7 @@
   async function perform(action, payload = {}) {
     if (pending) return;
     const id = activeId;
+    if (providers.get(id)?.verification === 'disabled' && action !== 'clear') return;
     setBusy(true);
     showMessage(action === 'verify' ? 'Checking access with the provider…' : 'Updating local settings…');
     try {

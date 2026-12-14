@@ -41,7 +41,7 @@ In plain text, an authorized source produces either an employer posting or a res
 
 ## One opening appearing three times
 
-Suppose a founder posts a role on X, YC links to it and Ashby lists it for the employer. The X API can save a post and a posting link for review. If a Gmail alert and a Telegram forward also contain the same URL, the inbox keeps one research entry, lists the channels that supplied it, and records first and last capture per channel. Repeated polls preserve the owner’s review decision. At this point the post alone has added zero vacancies. A confirmed employer posting can enter the catalog immediately.
+Suppose a founder posts a role on X, YC links to it and Ashby lists it for the employer. You can paste the public X post and the employer link in Sources for review. If a Gmail alert and a Telegram forward also contain the same URL, the inbox keeps one research entry, lists the channels that supplied it, and records first and last capture per channel. Repeated polls preserve the owner’s review decision. At this point the post alone has added zero vacancies. A confirmed employer posting can enter the catalog immediately.
 
 For the YC copy to join the Ashby opening, the import needs the specific application destination. The publisher ID, board tenant and posting path must agree with the captured evidence. For example, an AiPrise snapshot containing only the YC listing has insufficient evidence. An enriched YC snapshot naming the matching Ashby posting can resolve the pair. A matching role title and city alone leave separate records for review. Independently observed employer postings can also share a native requisition, subject to disagreement checks. Different native requisitions stay distinct. A bookmark or résumé version saved before reconciliation can still use its old catalog key. Details and test cases live in the [catalog implementation](../jobfinder/vacancy_identity.py) and [identity regressions](../tests/test_vacancy_identity.py).
 
@@ -54,7 +54,8 @@ Tracking uses its own stable IDs. Where a Notion page already holds another veri
 | Configured employer boards including Workday, Greenhouse, Lever and Ashby | Run the existing sweep on a schedule. Keep source coverage and job observations. | Enable Employer boards. The configured watchlist determines coverage. |
 | Gmail | Read a named custom label, extract supported links and advance through bounded pages. | Complete the desktop read-only OAuth flow or supply an existing credential. Gmail grants mailbox read scope. The label limits RoleTrail's requests. |
 | Telegram | Read the owner’s forwarded links from a dedicated bot. A separate bot can deliver an owner digest. | Configure the intake bot and owner identity. Set up alert delivery separately. |
-| Instagram and X | Look up a configured hashtag or recent search; collect supported posts and destinations. | Use an authorized account with the required endpoint access. High-volume queries can exceed the window. |
+| Instagram | Look up a configured hashtag and collect supported posts. | Use an authorized account with the required endpoint access. High-volume queries can exceed the window. |
+| X | Paste a public post link in Sources. | Automated search is planned for V2. V1 ignores restored schedules. |
 | WhatsApp | Paste public links from a chat. Configure and check a Business sender for optional owner digests. | Select which inbound link to share. An actual outbound send uses the separate delivery workflow. |
 | LinkedIn and Indeed | Import a posting link or supported links in a saved alert email. | The user selects the link or alert. |
 | Jobs in BLR | Preview and confirm a saved page or job detail. | The imported date records an observation. Verify availability before applying. |
@@ -70,7 +71,7 @@ Tracking uses its own stable IDs. Where a Notion page already holds another veri
 ## Walk through the pilot
 
 1. Start a clean installation with **Start RoleTrail.cmd**. Open **Schedules**. Each source starts paused. **Account setup** shows the credential fields and the scope of each verification.
-2. For a fictional, key-free pass, run the cross-workflow regression below. It saves a fictional X credential to a temporary store and exercises the real collector against an in-process provider fixture. Two runs produce two research links, one confirmed opening and one reviewed PDF. The test records a submission only at the final explicit tracker step.
+2. For a fictional, key-free pass, run the cross-workflow regression below. The test temporarily enables the dormant X adapter. It uses a temporary store, a fictional token and an in-process provider fixture. Two runs produce two research links, one confirmed opening and one reviewed PDF. The test records a submission only at the final explicit tracker step.
 3. For your first actual shortlist, configure search preferences, enable **Employer boards** and inspect the first run receipt. Open **For you** and review a posting. **All jobs** includes roles outside the personal focus. A fresh installation has an empty history until the first import or collection completes.
 4. From the details page select **Prepare résumé**, enter the job description and master, review the draft and approve a specific version. Download its PDF or UTF-8 text. Return to the application tracker after submitting at the employer. If you want a copy of exactly what you sent, upload that file when logging the submission.
 

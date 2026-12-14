@@ -30,6 +30,8 @@ from .agent_team import router as agent_team_router
 from .approvals import router as approvals_router
 from .work_inbox import router as work_inbox_router
 from .autofill import router as autofill_router
+from .first_visit import router as first_visit_router
+from .portal import router as portal_router
 from .autofill_screen import router as autofill_screen_router
 from .browser_assistant import router as browser_assistant_router
 from .blr_import import router as blr_import_router
@@ -72,6 +74,8 @@ app.include_router(agent_team_router)
 app.include_router(approvals_router)
 app.include_router(work_inbox_router)
 app.include_router(autofill_router)
+app.include_router(first_visit_router)
+app.include_router(portal_router)
 app.include_router(autofill_screen_router)
 app.include_router(browser_assistant_router)
 app.include_router(collection_router)
