@@ -8,7 +8,6 @@ from contextlib import closing
 import hashlib
 import io
 import json
-import socket
 import time
 
 from fastapi.testclient import TestClient
@@ -42,11 +41,8 @@ def listing(ident, now, location=CITY):
 
 @pytest.fixture
 def journey(tmp_path, monkeypatch):
-    def denied(*args, **kwargs):
-        raise AssertionError("No network in a synthetic tracker test")
-
-    monkeypatch.setattr(socket.socket, "connect", denied)
-    monkeypatch.setattr(socket, "getaddrinfo", denied)
+    # The shared no_network fixture blocks outbound calls while allowing
+    # the loopback socket pair used by Windows asyncio and TestClient.
     monkeypatch.setattr(watch, "STATE", tmp_path / "watch.db")
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "jobs.db")
     monkeypatch.setattr(config, "ROOT", tmp_path)
