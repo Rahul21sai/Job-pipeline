@@ -13,13 +13,14 @@ from threading import Lock
 from types import SimpleNamespace
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, StrictBool
 
 from .workspace_ui import workspace
 from . import alert_policy, config, eligibility, market, scoring, store, vacancy_identity
 from .discover.base import html_to_text
+from .hosted_access import is_hosted, require_owner
 from .profile import load_profile
 
 router = APIRouter()
@@ -160,9 +161,15 @@ class Bookmark(BaseModel):
 
 @router.get("/jobs", response_class=HTMLResponse)
 def catalog_page():
+    capture = '' if is_hosted() else (
+        '<a class="button header-import capture" href="/autofill#capture">'
+        '<svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Capture job</a>')
     return (workspace(_UI.joinpath("catalog.html").read_text(encoding="utf-8"), "jobs")
+            .replace("{{CAPTURE}}", capture)
+            .replace("{{REVIEW_CSS}}", _UI.joinpath("job_review.css").read_text(encoding="utf-8"))
             .replace("{{CATALOG_CSS}}", _UI.joinpath("catalog.css").read_text(encoding="utf-8"))
-            .replace("{{CATALOG_JS}}", _UI.joinpath("catalog.js").read_text(encoding="utf-8")))
+            .replace("{{CATALOG_JS}}", _UI.joinpath("catalog.js").read_text(encoding="utf-8"))
+            .replace("/* JOB REVIEW */", _UI.joinpath("job_review.js").read_text(encoding="utf-8")))
 
 
 def role_family(title):
@@ -717,6 +724,19 @@ def catalog_job(job_id: str):
         saved = _saved_ids(conn)
         submitted = _submitted(conn)
     return _single(row, saved, submitted)
+
+
+@router.get("/api/catalog/jobs/{job_id}/review", dependencies=[Depends(require_owner)])
+def job_review(job_id: str):
+    """Only the owner can read résumé lines and relationship hints for the selected job."""
+    from . import job_insights
+
+    with store.session() as conn:
+        conn.execute("BEGIN")
+        job = _lookup(conn, job_id)
+        info = job_insights.insights(conn, job)
+    return JSONResponse({"job_id": job["catalog_id"], **info},
+                        headers={"Cache-Control": "private, no-store"})
 
 
 @router.post("/api/catalog/jobs/{job_id}/bookmark")

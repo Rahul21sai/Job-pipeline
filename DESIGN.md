@@ -6,7 +6,7 @@ RoleTrail helps a developer spend time preparing for interviews. A new opening s
 
 The existing Python and FastAPI workspace renders HTML, CSS and JavaScript from local files. Preserve its URLs, owner checks, server-side decisions, private SQLite data, hosted storage adapter and application receipts. The browser can report an action only after the corresponding service confirms it.
 
-The starting build at `30877fb` used several green palettes, inconsistent navigation on phones, independent theme scripts and one large tile per specialist. Discovery, résumé review and tracker records already had useful data. The shared shell, denser rows and contextual actions build on those routes. The supplied brief and the archived review of the Stitch screens informed this pass. The original shared pages could not be reopened for pixel comparison.
+The starting build at `30877fb` used several green palettes, inconsistent navigation on phones, independent theme scripts and one large tile per specialist. Discovery, résumé review and tracker records already had useful data. The shared shell, denser rows and contextual actions build on those routes. The supplied brief and the archived review of the Stitch screens informed this pass. The December opportunity review follows the shared Graphite & Cobalt conversation. The separate original Stitch screens were unavailable for pixel comparison.
 
 | Influence | What to carry into RoleTrail |
 | --- | --- |
@@ -71,6 +71,23 @@ The theme initializer runs before the page body. Light, Dark and System are stor
 Use native controls and dialogs. Show a 2 px focus ring with a 2 px offset. Every icon-only operation needs an accessible name. Status text accompanies color. Target at least 4.5 to 1 for ordinary text and 3 to 1 for large text and control boundaries. Keep keyboard behavior independent of dragging. Respect reduced motion, preserve logical tab order and return focus after closing a panel. Avoid background refresh while the user edits, reads a dialog or has hidden the page.
 
 A loading label or busy state precedes a request. Bind results to the latest query. Debounce search by 180 ms and cancel obsolete requests. Escape untrusted text and use explicit internal destinations. A failed request offers a retry or clear recovery step. Distinguish empty results from unconfigured inputs and failed requests. Never turn missing data into a score, a successful scan or a job submission.
+
+### Job review and 2D motion
+
+Keep job details in one reading column. A 628 px drawer expands to the viewport width on phones. Its top bar keeps the current position, previous and next controls, and close action visible. The selected job stays in the URL, and moving through the page replaces that selection in browser history. Opening a different job discards the previous draft and cancels its pending review. A failed review leaves the original posting, filters and bookmark available.
+
+| Focus | Keys | Result |
+| --- | --- | --- |
+| Result title | Up or Down, then Enter | Move to an adjacent title and open its job |
+| Open job, outside text entry | Alt + Up or Down | Inspect an adjacent job on this page |
+| Review tab | Left, Right, Home or End | Activate and focus a tab while preserving draft edits for this job |
+| Job panel | Escape | Return to the feed and focus the selected job when it remains in the results |
+
+The three tabs share a cobalt underline. Translate it horizontally in 175 ms. A new section enters from the direction of travel over 150 ms. The panel enters by 52 px over 200 ms, with a separate backdrop fade. Keep the rail stationary during supported same-origin page transitions. The command palette, filters and layout switch use small translations. Browsers without page transitions navigate normally. With reduced motion enabled, render the final positions immediately.
+
+**Evidence** uses a text count and a small strip in required-item order. Preferred items stay outside this count. The panel lists the captured wording, the decision, a relevant approved line when available and the reason for review. An unsupported claim only describes a gap in this résumé. No matching text can prove work authorization, change eligibility or authorize a send.
+
+**Comparison** keeps employer names in column headings and labels in the first column. Narrow screens scroll the matrix independently. Funding news, contacts and market categories describe employer context. Each role still needs job-specific evidence.
 
 ## Implementation and review
 

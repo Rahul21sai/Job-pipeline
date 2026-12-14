@@ -34,6 +34,7 @@ from .autofill_screen import router as autofill_screen_router
 from .browser_assistant import router as browser_assistant_router
 from .blr_import import router as blr_import_router
 from .catalog import router as catalog_router
+from .company_compare import router as company_compare_router
 from .collection_web import router as collection_router
 from .connector_setup import callback as gmail_callback, gmail_return, router as connector_setup_router
 from .resume_workspace import router as resume_router
@@ -82,6 +83,7 @@ app.include_router(resume_router)
 app.include_router(advisor_router)
 app.include_router(blr_import_router)
 app.include_router(catalog_router)
+app.include_router(company_compare_router)
 app.include_router(intake_web_router)
 app.include_router(leads_router)
 app.include_router(market_router)

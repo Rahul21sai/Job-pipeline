@@ -541,7 +541,12 @@ function cells(job, key) {
   switch (key) {
     case 'title':
       return `<h3><a class="clip" href="${safe(urlFor({...state, job: job.id}))}" data-job="${safe(job.id)}" title="${safe(job.title)}">${safe(job.title)}</a></h3>`;
-    case 'company': return employerMark(job.company) + text(job.company || 'Employer not listed');
+    case 'company': {
+      if (!job.company) return employerMark('') + text('Employer not listed');
+      return `<a class="employer-link" href="/compare?company=${encodeURIComponent(job.company)}"
+        aria-label="Compare ${safe(job.company)}" title="Compare ${safe(job.company)}">
+        ${employerMark(job.company)}<span class="clip">${safe(job.company)}</span>${icon('arrow')}</a>`;
+    }
     case 'location': return text(job.location);
     case 'fit': {
       const fit = job.profile_fit || 'unavailable';
@@ -714,6 +719,7 @@ async function loadList({focus = false, background = false} = {}) {
     if (!state.preset && !state.q && !Object.keys(filters).some(field => state[field])) feedTotals.set(feedKey(), total);
     paintControls();
     listJobs = jobs;
+    if (state.job) paintJobPager();
     listLoaded = true;
     const orderedBy = document.activeElement?.dataset?.order;
     drawResults();
@@ -757,8 +763,12 @@ function externalURL(value) {
   }
 }
 
+/* JOB REVIEW */
+
 function backLink() {
-  return `<div class="detail-bar"><a class="detail-link" data-back href="${safe(urlFor({...state, job: ''}))}">${icon('back')} Back to ${state.saved ? 'saved jobs' : 'jobs'}</a><button type="button" class="icon-button" data-back aria-label="Close job details" title="Close (Esc)">${icon('close')}</button></div>`;
+  return `<div class="detail-bar"><a class="detail-link" data-back href="${safe(urlFor({...state, job: ''}))}">${icon('back')} Back to ${state.saved ? 'saved jobs' : 'jobs'}</a>
+    <div id="job-pager"></div>
+    <button type="button" class="icon-button" data-back aria-label="Close job details" title="Close (Esc)">${icon('close')}</button></div>`;
 }
 
 function updateAgentNavigation(jobId) {
@@ -802,19 +812,24 @@ function detailHTML(job) {
   ];
   return `${backLink()}
     <header class="detail-top">
-      <div class="detail-head">${employerMark(job.company)}<span>${safe(job.company || 'Employer not listed')}</span></div>
+      <div class="detail-head">${employerMark(job.company)}<span>${safe(job.company || 'Employer not listed')}</span>
+        ${job.company ? `<a class="compare-link" href="/compare?company=${encodeURIComponent(job.company)}">${icon('building')}Compare</a>` : ''}
+        ${bookmarkButton(job, true)}
+      </div>
       <h1 tabindex="-1">${safe(job.title)}</h1>
       ${meta(job)}
-      ${badges(job, true)}
+      ${job.status !== 'captured' || job.review_status === 'Needs review' ? badges(job, true) : ''}
+      <div id="availability" role="status">${icon('clock')} Checking saved activity…</div>
       <nav class="detail-actions" aria-label="Opportunity actions">
-        ${original ? `<a class="button dark posting-link" href="${safe(original)}" target="_blank" rel="noopener noreferrer"><span>Open posting site <small>${safe(hostname)}</small></span>${icon('external')}</a>` : ''}
+        ${original ? `<a class="button dark posting-link" title="${safe(hostname)}" href="${safe(original)}" target="_blank" rel="noopener noreferrer">Open posting site${icon('external')}</a>` : ''}
         <a class="button" data-page="agent" href="/agent?job=${encodeURIComponent(job.id)}">Work on this job ${icon('arrow')}</a>
         <a class="button" href="${safe(resumeUrl)}">Prepare résumé ${icon('arrow')}</a>
-        ${bookmarkButton(job, true)}
       </nav>
       <p id="detail-feedback" role="status"></p>
     </header>
-    <div class="detail-body">
+    ${reviewTabs()}
+    <div class="detail-body" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0">
+      <div id="review-summary"></div>
       <div>
         ${job.match_reasons?.length ? `<section><h2>How this fits your search</h2><ul>${job.match_reasons.map(reason => `<li>${safe(reason)}</li>`).join('')}</ul></section>` : ''}
         <section><h2>Timing and source</h2>${factsHTML(timing)}</section>
@@ -843,7 +858,9 @@ function detailHTML(job) {
         </section>
         ${workbench && !inactive.has(job.status) ? `<section><a href="${safe(workbench)}">Open model-assisted workbench</a></section>` : ''}
       </aside>
-    </div>`;
+    </div>
+    <div role="tabpanel" id="panel-evidence" aria-labelledby="tab-evidence" tabindex="0" hidden></div>
+    <div role="tabpanel" id="panel-referral" aria-labelledby="tab-referral" tabindex="0" hidden></div>`;
 }
 
 async function loadDetail({focus = false} = {}) {
@@ -855,6 +872,8 @@ async function loadDetail({focus = false} = {}) {
   detailJob = null;
   detail.setAttribute('aria-busy', 'true');
   detail.scrollTop = 0;
+  detail.style.removeProperty('--tab-index');
+  detail.style.removeProperty('--tab-offset');
   detail.innerHTML = backLink() + '<p class="loading">Loading job details…</p>';
   try {
     const {job} = await getJSON(root + '/' + encodeURIComponent(id), {signal: request.signal});
@@ -862,6 +881,8 @@ async function loadDetail({focus = false} = {}) {
     const listing = listJobs.find(candidate => candidate.id === id);
     detailJob = {...job, match_reasons: job.match_reasons?.length ? job.match_reasons : listing?.match_reasons};
     detail.innerHTML = detailHTML(detailJob);
+    paintJobPager();
+    loadReview(detailJob, request.signal);
     updateAgentNavigation(job.id);
     document.title = `${job.title} · RoleTrail`;
     if (focus) detail.querySelector('h1').focus({preventScroll: true});
@@ -895,6 +916,8 @@ function render(options = {}) {
     if (detail.open) detail.close();
     detail.hidden = true;
     detailRequest?.abort();
+    detail.replaceChildren();
+    detailJob = null;
     document.title = 'Opportunities · RoleTrail';
     paintControls();
     loadList(options);

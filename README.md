@@ -38,6 +38,22 @@ Open **Agent team** to delegate a task or run a review cycle across employer boa
 
 Use [Import from Jobs in BLR](http://127.0.0.1:8765/jobs/import) for a saved public results page or copied job detail. Review the preview before importing. A board listing still needs an employer check. Automatic scans are bounded by the configured sources and their upstream filters.
 
+## Review a job and prepare for interviews
+
+Open an opportunity in **All jobs**. Use the previous and next controls to move through the current page. Escape returns to the list with your filters intact.
+
+| Task | Where to go | What to check |
+| --- | --- | --- |
+| Check a posting | **Overview** → availability | Expand the status for the last successful board observation. An old or failed check needs confirmation on the employer site. |
+| Check experience | **Résumé evidence** | Review required and preferred items against line numbers from the latest approved version for this job. Check partial and missing evidence by hand. |
+| Ask for a referral | **Referral draft** | Confirm the employer, requisition or posting ID, saved contact and any quoted achievement. Edit and copy the message before leaving the job. The app sends nothing from this panel. |
+| Compare employers | Select a company in the table or **Compare companies** in navigation | Compare up to four employers. Check India eligibility, profile matches, available pay, saved funding news and monitor coverage separately. Local monitoring changes require a restart. |
+| Save a public job | **Capture job** in the local workspace | [Install or reload the browser extension](tools/apply-assist/README.md), copy the reviewed posting and paste it for preview. Confirm the employer before promoting a research link to a job. |
+| Review form values | **Autofill** and the extension | Check the source of each contact value, make corrections, preview again and select the fields to fill. Attach documents and submit on the employer site yourself. |
+| Practise for an interview | **Applications** → a submitted application → **Interview practice** | Work through six questions. A saved description and a verified copy of the submitted PDF can personalize them. Without those records the practice uses the available evidence and role title. Notes clear on refresh. |
+
+These features use your workspace data and deterministic rules. No extra model key, delivery permission or background process is required. For a limited local evaluation of 11 Keka, Zoho Recruit and Workable boards, follow the [India source pilot](docs/source-pilot.md). It accepts reviewed CSV observations and adds no scheduled polling.
+
 ## Choose an installation
 
 Install your own clean copy under your own computer account. To help another job seeker, share [the clean source](https://github.com/Rahul21sai/Job-pipeline/tree/balaji) and let them set up their own data. The local instance has a single owner and no login. The [Vercel deployment](docs/vercel-hosting.md) uses Vercel Authentication for that owner's private workspace, remote libSQL storage and private document storage. It is not a multi-user service. Keep personal archives, profiles, credentials, exports and generated résumés private.
