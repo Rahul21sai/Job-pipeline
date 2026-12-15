@@ -1,3 +1,3 @@
-# Optional, local CSS extraction only. No browser download or cloud key needed.
+# Local CSS extraction. Only the optional hourly renderer uses Chromium.
 crawl4ai==0.9.6
 protego==0.7.0

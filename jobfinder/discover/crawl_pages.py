@@ -113,7 +113,9 @@ def _resolve(host):
         addresses = [ip_address(answer[4][0]) for answer in result.get(timeout=4)]
     except Empty:
         raise watch.WatchError("Employer DNS lookup timed out.") from None
-    if not addresses or any(not addr.is_global or addr.is_multicast or addr.is_reserved
+    if not addresses:
+        raise watch.WatchError("Employer DNS lookup failed.")
+    if any(not addr.is_global or addr.is_multicast or addr.is_reserved
                             or (addr.version == 6 and (addr.ipv4_mapped or addr.sixtofour or addr.teredo))
                             for addr in addresses):
         raise watch.WatchError("Employer must resolve exclusively to public addresses.")

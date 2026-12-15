@@ -80,6 +80,11 @@
       }
       if (controller.signal.aborted || controller !== request) return;
       const cards = data.items.map(entry);
+      if (data.pilot_size || scope === 'pilot') names.pilot = 'Pilot companies';
+      if (scope === 'pilot') {
+        find('#filter-note').textContent = [...notes, 'Recent jobs for the pilot companies from all sources, including employer boards.'].join(' ');
+        find('#filter-note').hidden = false;
+      }
       find('#reach').textContent=count(data.with_jobs)+' of '+count(data.employers)+' company records matched recent listings across all sources.';
       find('#heading').textContent=names[scope];
       find('.choices').replaceChildren();

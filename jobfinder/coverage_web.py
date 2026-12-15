@@ -25,7 +25,7 @@ _error = ""
 def _openings_data(request: Request, q: str = "", scope: str = "all", employer: str = "", offset: int = 0,
                    india: bool = False, posted_days: int = 0, early: bool = False):
     from . import employer_jobs
-    if (len(q)>160 or len(employer)>220 or scope not in {"all","boards","companies","details","feeds"}
+    if (len(q)>160 or len(employer)>220 or scope not in {"all","boards","companies","details","feeds","pilot"}
             or posted_days not in (0, 1, 7, 20)):
         raise HTTPException(422,"Invalid openings filter.")
     try:

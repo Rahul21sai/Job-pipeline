@@ -12,6 +12,7 @@ import hashlib
 import re
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from itertools import islice
@@ -280,6 +281,57 @@ def session(db_path: str | Path | None = None):
     try:
         yield conn
         conn.commit()
+    finally:
+        conn.close()
+
+
+def retry_busy(operation):
+    """Retry only local lock conflicts, after the operation has rolled back.
+
+    SQLite already waits up to five seconds per lock acquisition. Two short
+    pauses allow a competing monitor or dashboard writer to finish. Never
+    replay a hosted operation or retry constraint, disk, or data errors.
+    """
+    for attempt in range(3):
+        try:
+            return operation()
+        except sqlite3.OperationalError as exc:
+            code = getattr(exc, "sqlite_errorcode", 0)
+            if (attempt == 2 or database.hosted()
+                    or (code & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)):
+                raise
+            time.sleep(0.15 * (attempt + 1))
+
+
+@contextmanager
+def discovery_writer(*, batched, guard):
+    """Share one local connection across short transactions, never across workers.
+
+    Only database work belongs in a retried callback. Return pending updates to
+    the caller, which publishes them after the commit. Keep guarded transactions
+    on their existing single-use sessions and never replay an external lease.
+    """
+    if not batched or guard is not None or database.hosted():
+        def once(save, rows):
+            with session() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if guard is not None:
+                    guard(conn)
+                return save(conn, rows)
+        yield once
+        return
+
+    conn = retry_busy(connect)
+    try:
+        def write(save, rows):
+            def transaction():
+                # sqlite3.Connection rolls back both failed bodies and failed
+                # commits, leaving the connection ready for the next attempt.
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    return save(conn, rows)
+            return retry_busy(transaction)
+        yield write
     finally:
         conn.close()
 
@@ -558,11 +610,14 @@ def sync_listings(conn, board, live, checked, read, profile):
                              AND id IN (SELECT value FROM json_each(?))""", (stamp, stamp, json.dumps(ids)))
 
 
+ELIGIBILITY_FIELDS = (
+    "source", "url", "posted_at", "title", "location", "description", "description_is_summary",
+    "workplace_type", "employment_type", "source_expires_at",
+)
+
+
 def eligibility_evidence(row):
-    return tuple(row[k] for k in (
-        "source", "url", "posted_at", "title", "location", "description", "description_is_summary",
-        "workplace_type", "employment_type", "source_expires_at",
-    ))
+    return tuple(row[k] for k in ELIGIBILITY_FIELDS)
 
 
 def save_discovered_job(conn, posting):

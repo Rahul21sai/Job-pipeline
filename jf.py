@@ -442,9 +442,10 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True,
 
     def batches(rows):
         if write_batch_size is None:
-            return [rows]
-        return [rows[start:start + write_batch_size]
-                for start in range(0, len(rows), write_batch_size)]
+            yield rows
+            return
+        for start in range(0, len(rows), write_batch_size):
+            yield rows[start:start + write_batch_size]
 
     if verbose:
         print(f"\n> Searching for {len(profile.target_titles)} target titles "
@@ -475,46 +476,53 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True,
     job_ids = {}
     gate_postings = []
     personal_fingerprints = set()
-    for batch in batches(deduped):
-        with store.session() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            if write_guard is not None:
-                write_guard(conn)
-            for posting in batch:
-                saved, prior = store.save_discovered_job(conn, posting)
+    batched = write_batch_size is not None
+
+    def save_jobs(conn, batch):
+        staged = []
+        for posting in batch:
+            saved, prior = store.save_discovered_job(conn, posting)
+            # Keep the evidence for the later concurrency check, not two
+            # complete SQLite rows and duplicate long descriptions per job.
+            current = {key: saved[key] for key in (*store.ELIGIBILITY_FIELDS, "id", "last_seen", "fingerprint")}
+            if current["description"] == posting.description:
+                current["description"] = posting.description
+            previous = (prior["eligibility"], prior["assessed_at"]) if prior is not None else None
+            staged.append((posting, current, previous))
+        if not batched:
+            store.save_market_catalog(conn, catalog_postings,
+                                      personal_fingerprints={r["fingerprint"] for _, r, _ in staged})
+        return staged
+
+    def save_sources(conn, batch):
+        store._remember_posting_sources(conn, batch, store.now())
+
+    def save_catalog(conn, batch):
+        store.save_market_catalog(conn, batch, personal_fingerprints=personal_fingerprints)
+
+    with store.discovery_writer(batched=batched, guard=write_guard) as write:
+        for batch in batches(deduped):
+            # Never count rolled-back inserts or keep stale IDs across retries.
+            for posting, saved, prior in write(save_jobs, batch):
                 personal_fingerprints.add(saved["fingerprint"])
                 new_count += int(prior is None)
                 job_ids[id(posting)] = saved["id"]
                 if posting.source != saved["source"]:
-                    # An aggregator echo was ignored by the store. Its wording
-                    # cannot set eligibility on the authoritative job.
+                    # An aggregator echo cannot replace authoritative evidence.
                     continue
                 evidence = replace(posting, description=saved["description"] or "",
                                    description_is_summary=bool(saved["description_is_summary"]),
                                    location=saved["location"] or "", url=saved["url"] or "")
                 gate_postings.append(evidence)
                 gate_inputs[id(evidence)] = saved, prior
-            if write_batch_size is None:
-                store.save_market_catalog(conn, catalog_postings,
-                                          personal_fingerprints=personal_fingerprints)
-    if write_batch_size is not None:
-        catalog_unique = dedupe(catalog_postings)
-        if len(catalog_unique) != len(catalog_postings):
-            # Deduplication must span batches, while every observed employer
-            # URL remains available as provenance for a shared requisition.
-            for batch in batches(catalog_postings):
-                with store.session() as conn:
-                    conn.execute("BEGIN IMMEDIATE")
-                    if write_guard is not None:
-                        write_guard(conn)
-                    store._remember_posting_sources(conn, batch, store.now())
-        for batch in batches(catalog_unique):
-            with store.session() as conn:
-                conn.execute("BEGIN IMMEDIATE")
-                if write_guard is not None:
-                    write_guard(conn)
-                store.save_market_catalog(conn, batch,
-                                          personal_fingerprints=personal_fingerprints)
+        if batched:
+            catalog_unique = dedupe(catalog_postings)
+            if len(catalog_unique) != len(catalog_postings):
+                # Deduplicate across batches while retaining every source URL.
+                for batch in batches(catalog_postings):
+                    write(save_sources, batch)
+            for batch in batches(catalog_unique):
+                write(save_catalog, batch)
     if verbose:
         print(f"  {new_count} new, {len(deduped) - new_count} already known")
 
@@ -532,29 +540,32 @@ def _sweep(profile, *, classify=True, fetch_jds=True, verbose=True,
     # Persisted *before* anyone is notified, so a failed send loses nothing.
     entries = [(bucket, posting, verdict) for bucket, values in buckets.items()
                for posting, verdict in values]
-    for batch in batches(entries):
-        with store.session() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            if write_guard is not None:
-                write_guard(conn)
-            for bucket, posting, verdict in batch:
-                saved, prior = gate_inputs[id(posting)]
-                jid = saved["id"]
-                current = store.get_job(conn, jid)
-                if (current is None or current["last_seen"] != saved["last_seen"]
-                        or store.eligibility_evidence(current) != store.eligibility_evidence(saved)):
-                    continue
-                if (posting.description != saved["description"]
-                        or posting.description_is_summary != saved["description_is_summary"]
-                        or posting.location != saved["location"]):
-                    # A detail response may change a legacy title/location key.
-                    # It still belongs to the row returned by the initial upsert.
-                    store.set_job_details(conn, jid, posting.description, posting.location,
-                                          summary=posting.description_is_summary)
-                    posting.fit_score, posting.fit_reasons = scoring.fit_score(posting, profile)
-                    store.set_fit_score(conn, jid, posting.fit_score, posting.fit_reasons)
-                prior_assessment = prior["assessed_at"] if prior and prior["eligibility"] == bucket else None
-                store.set_eligibility(conn, jid, bucket, verdict.reasons, assessed_at=prior_assessment)
+    def save_verdicts(conn, batch):
+        scores = []
+        for bucket, posting, verdict in batch:
+            saved, prior = gate_inputs[id(posting)]
+            jid = saved["id"]
+            current = store.get_job(conn, jid)
+            if (current is None or current["last_seen"] != saved["last_seen"]
+                    or store.eligibility_evidence(current) != store.eligibility_evidence(saved)):
+                continue
+            if (posting.description != saved["description"]
+                    or posting.description_is_summary != saved["description_is_summary"]
+                    or posting.location != saved["location"]):
+                # A changed location may affect a legacy key. Use the saved ID.
+                store.set_job_details(conn, jid, posting.description, posting.location,
+                                      summary=posting.description_is_summary)
+                score, reasons = scoring.fit_score(posting, profile)
+                store.set_fit_score(conn, jid, score, reasons)
+                scores.append((posting, score, reasons))
+            prior_assessment = prior[1] if prior and prior[0] == bucket else None
+            store.set_eligibility(conn, jid, bucket, verdict.reasons, assessed_at=prior_assessment)
+        return scores
+
+    with store.discovery_writer(batched=batched, guard=write_guard) as write:
+        for batch in batches(entries):
+            for posting, score, reasons in write(save_verdicts, batch):
+                posting.fit_score, posting.fit_reasons = score, reasons
 
     if verbose:
         print(f"  gate: {len(buckets['eligible'])} eligible, "

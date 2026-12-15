@@ -18,6 +18,7 @@ _lock = Lock()
 _cache = {}
 DAY = 86400
 LIMIT = 30
+PILOT_FILE = "career-page-review-2026-12-16.csv"
 _INDIA = timezone(timedelta(hours=5, minutes=30))
 _EARLY = re.compile(
     r"\b(?:intern(?:ship)?|fresher[s]?|new grad(?:uate)?|graduate trainee|trainee|"
@@ -42,6 +43,15 @@ def _review(base):
 
     return {r["company"]: r for r in _rows(path) if isinstance(r.get("company"), str)
             and isinstance(r.get("targets"), list) and all(isinstance(k, str) for k in r["targets"])}
+
+
+def pilot_pages(base):
+    path = base.parent / PILOT_FILE
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return {r["Company"]: r["Supplied URL"] for r in csv.DictReader(stream)
+                if r.get("Review step", "").startswith("Compare") and r.get("Company") and r.get("Supplied URL")}
 
 
 def _owners(item, registry, now):
@@ -124,7 +134,10 @@ def _index():
                 if same:
                     matches = matches | _owners(receipt, registry, now)
                 counts.update(matches)
-                postings.append((dict(row), matches))
+                job = dict(row)
+                if same and receipt.get("rendered") is True:
+                    job["via_crawl4ai"] = True
+                postings.append((job, matches))
     return registry, postings, counts
 
 
@@ -218,7 +231,9 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
     now = time.time()
     today = datetime.now(_INDIA).date()
     terms = _label(q).replace("bangalore","bengaluru").split()
-    if scope not in ("all","companies","details","feeds","boards"):
+    pilot = (set(pilot_pages(config.ROOT / "private/company-review"))
+             if not config.hosted() and config.DB_PATH == config.ROOT / "data/jobfinder.db" else set())
+    if scope not in ("all","companies","details","feeds","boards","pilot"):
         raise ValueError("Unknown scope")
     chosen = []
     groups = Counter()
@@ -240,7 +255,8 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
         if india and not _in_india(job["location"] or ""):
             continue
         if terms:
-            text = _label(" ".join([job["company"],job["title"],job["location"] or "",source,*sorted(names)])).replace("bangalore","bengaluru")
+            text = _label(" ".join([job["company"],job["title"],job["location"] or "",source,
+                                    "crawl4ai" if job.get("via_crawl4ai") else "", *sorted(names)])).replace("bangalore","bengaluru")
             if any(term not in text for term in terms):
                 continue
         method = ("details" if source == "page:verified" else
@@ -249,7 +265,10 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
         groups[method] += 1
         if names:
             groups["companies"] += 1
-        if scope in ("all",method) or (scope=="companies" and names):
+        in_pilot = bool(pilot and not pilot.isdisjoint(names))
+        if in_pilot:
+            groups["pilot"] += 1
+        if scope in ("all",method) or (scope=="companies" and names) or (scope=="pilot" and in_pilot):
             chosen.append(job)
     offset = min(max(0,offset), max(len(chosen)-1,0)) // LIMIT * LIMIT
     results = []
@@ -257,11 +276,15 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
         row = {k:v for k,v in job.items() if k not in ("fingerprint", "source_expires_at")}
         row["source"] = {"page:verified":"Verified job page", "earlyapply":"EarlyApply",
                          "clanx":"ClanX"}.get(job["source"],job["source"])
+        if row.pop("via_crawl4ai", False):
+            row["source"] += " · Crawl4AI"
         results.append(row)
     data = dict(items=results, count=len(chosen), groups=dict(groups), offset=offset, limit=LIMIT,
                 employers=len(registry), with_jobs=len(counts))
     if refreshing:
         data["refreshing"] = True
+    if pilot:
+        data["pilot_size"] = len(pilot)
     return data
 
 

@@ -171,6 +171,22 @@ def employer_tasks(profile, config_module, notes):
     return tasks
 
 
+def _read_employer(fetch_board):
+    """Retry a transient transport failure once before recording the board result."""
+    import time
+    import httpx
+    import requests
+
+    try:
+        return fetch_board()
+    except (TimeoutError, ConnectionError, requests.ConnectionError, requests.Timeout,
+            httpx.TimeoutException, httpx.NetworkError) as error:
+        if isinstance(error, requests.exceptions.SSLError):
+            raise
+        time.sleep(2)
+        return fetch_board()
+
+
 def run_sources(profile, config_module,
                 verbose: bool = True, *, observe=None) -> tuple[list[JobPosting], list[str]]:
     """Query every configured source. Returns (postings, notes).
@@ -183,6 +199,9 @@ def run_sources(profile, config_module,
     # Boards and feeds are fetched concurrently: ~29 sequential HTTP round
     # trips against slow endpoints dominates the wall clock otherwise.
     tasks = employer_tasks(profile, config_module, notes)
+    if observe is not None:
+        from functools import partial
+        tasks = [(label, partial(_read_employer, fn)) for label, fn in tasks]
     if adzuna.configured():
         tasks.append(("adzuna", lambda: adzuna.search_profile(profile, report_failures=True)))
     else:

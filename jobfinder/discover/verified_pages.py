@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 from tools.review_company_sources import Review, _safe_url
 from .. import config, source_watch
-from ..page_index import clean, _cell
+from ..page_index import clean, _cell, _safe_link
 from . import crawl_pages, listing_leads
 from .base import canonical_job_url, html_to_text
 from .page_feed import deadline as posting_deadline
@@ -49,7 +49,7 @@ def _rows(path):
         for line in stream:
             try:
                 row = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             if isinstance(row, dict):
                 yield row
@@ -107,6 +107,47 @@ def _reservation(base):
         yield True
 
 
+def _individual_link(source, url):
+    try:
+        return (not source_watch._manual(url) and _safe_url(url, url) == url
+                and listing_leads._href(source, crawl_pages._host(source), url) == url)
+    except ValueError:
+        return False
+
+
+def _rendered_rows(path, approved, blocked):
+    """A browser can discover a link, but cannot attest to its safety, owner or vacancy."""
+    if not path.is_file():
+        return
+    now = time.time()
+    seen = Counter()
+    for row in _rows(path):
+        owner, source, url = row.get("company"), row.get("source_url"), row.get("url")
+        stamp = row.get("checked_at")
+        if (not all(isinstance(v, str) and v for v in (owner, source, url, stamp))
+                or not _current(stamp, now) or not _safe_link(source)
+                or source_watch._manual(source) or not _safe_link(url)
+                or not _individual_link(source, url)):
+            continue
+        names = sorted(approved.get(_safe_url(source, source), ()))
+        if not names:
+            continue
+        combined = " / ".join(names)
+        # A label from the rendered file cannot choose one organization on a shared domain.
+        company = _ALIASES.get(combined, combined if len(names) == 1 else "")
+        if (not company or company == "Modis (Global)"
+                or (owner != combined and owner not in names)):
+            continue
+        title = listing_leads._title(row.get("title"), structured=row.get("kind") == "structured")
+        if not title or seen[source] >= listing_leads._MAX_RESULTS:
+            continue
+        seen[source] += 1
+        yield dict(company=company, names=names, source_url=source, url=url, title=title,
+                   checked_at=stamp, location=listing_leads._location(row.get("location")),
+                   safe=True, portal=False, rendered=True,
+                   source_restricted=blocked.get(urlsplit(source).hostname, 0) > now)
+
+
 def _inventory(base):
     with (base.parent / "company-search-coverage.csv").open(encoding="utf-8-sig", newline="") as f:
         register = {r["company"]: r for r in csv.DictReader(f)}
@@ -134,10 +175,19 @@ def _inventory(base):
         for seed in [row["primary_link"], *row["alternate_links"].split("|")]:
             if seed.strip():
                 owners[seed.strip()].add(name)
+    approved = defaultdict(set)
     for seed, labels in source_watch.inventory().items():
-        for name, kind, _ in labels:
+        for name, kind, flags in labels:
             if name not in skip:
                 (portals if kind == "portal" else owners)[seed].add(name)
+                if kind != "portal" and not flags and not source_watch._manual(seed):
+                    key = _safe_url(seed, seed)
+                    if key:
+                        approved[key].add(name)
+    # An approved extra careers page may contain no text until the browser renders it.
+    # Also accept a captured hiring page reached from an approved seed, one hop only.
+    rendered_sources = {url: set(names) for url, names in approved.items()}
+    now = time.time()
     provenance = defaultdict(set)
     aggregators = defaultdict(set)
     blocked = {}
@@ -147,6 +197,10 @@ def _inventory(base):
             if step.get("file"):
                 provenance[url].update(owners[row["seed"]])
                 aggregators[url].update(portals[row["seed"]])
+                if step.get("state") == "Read" and _current(row.get("checked_at"), now):
+                    names = approved.get(_safe_url(row["seed"], row["seed"]))
+                    if names and (key := _safe_url(url, url)):
+                        rendered_sources.setdefault(key, set()).update(names)
             if _BLOCKED.search(step.get("state", "")):
                 host = urlsplit(url).hostname
                 blocked[host] = max(blocked.get(host, 0), _when(row["checked_at"]) + _DAY, row.get("retry_at", 0))
@@ -176,11 +230,7 @@ def _inventory(base):
         # by Modis, despite the supplied company link pointing to that site.
         if employer == "Modis (Global)":
             employer = ""
-        try:
-            safe = (not source_watch._manual(url) and _safe_url(url, url) == url
-                    and listing_leads._href(source, crawl_pages._host(source), url) == url)
-        except ValueError:
-            safe = False
+        safe = _individual_link(source, url)
         if portal:
             # Topic indexes and sign-in-only listings are not individual roles.
             if (urlsplit(source).hostname != urlsplit(url).hostname
@@ -189,6 +239,26 @@ def _inventory(base):
                 continue
         leads[url] = {**row, "company": employer, "names": names, "safe": safe, "portal": portal,
                       "board_fallback": bool(fallback.intersection(names))}
+    rendered = base / "rendered-leads.jsonl"
+    if not rendered.is_file():
+        return companies, by_company, leads, blocked
+    # Give a current, independently indexed link precedence over browser duplicates.
+    existing = {canonical_job_url(url) for url, lead in leads.items()
+                if lead["safe"] and lead["company"] and _current(lead.get("checked_at"), now)}
+    indexed = {(name, url) for name, items in by_company.items() for url, _ in items}
+    for lead in _rendered_rows(rendered, rendered_sources, blocked):
+        key = canonical_job_url(lead["url"])
+        if key in existing:
+            continue
+        existing.add(key)
+        lead["board_fallback"] = bool(fallback.intersection(lead["names"]))
+        leads[lead["url"]] = lead
+        for name in lead["names"]:
+            companies.setdefault(name, {**register.get(name, {}), "board_fallback": name in fallback})
+            source = lead["source_url"]
+            if (name, source) not in indexed:
+                by_company[name].append((source, lead["checked_at"]))
+                indexed.add((name, source))
     return companies, by_company, leads, blocked
 
 
@@ -222,7 +292,8 @@ async def _fetch(base, inventory, stop=None, progress=None):
     now = time.time()
     for url, lead in leads.items():
         host = urlsplit(url).hostname
-        if not lead["company"] or not lead["safe"] or not _current(lead["checked_at"], now):
+        if (not lead["company"] or not lead["safe"] or lead.get("source_restricted")
+                or not _current(lead["checked_at"], now)):
             continue
         previous = cache.get(url, {})
         next_check = previous.get("next_check", 0)
@@ -235,7 +306,8 @@ async def _fetch(base, inventory, stop=None, progress=None):
             continue
         queues[host].append(url)
     for host, queue in queues.items():
-        queue.sort(key=lambda url: (url in cache, _when(cache.get(url, {}).get("checked_at")),
+        queue.sort(key=lambda url: (url in cache, url not in cache and not leads[url].get("rendered"),
+                                    _when(cache.get(url, {}).get("checked_at")),
                                     not listing_leads._PRIORITY.search(leads[url]["title"])))
     _write_cache(log, cache.values())
 
@@ -542,6 +614,11 @@ def _publish(base, inventory, cache, stop=None):
             reason = "Unsafe or unsupported link"
         elif not _current(lead["checked_at"], now):
             reason = "Listing needs refresh"
+        elif lead.get("source_restricted") and not (old.get(url, {}).get("job") and _current(stamp, now)):
+            # A source cooldown forbids new checks. An independently verified current
+            # detail can still be shown until its own evidence or deadline expires.
+            reason = "Restricted"
+            restricted = True
         elif stamp and _current(stamp, now):
             finished = True
             reason = state["state"]
@@ -573,8 +650,10 @@ def _publish(base, inventory, cache, stop=None):
                     # Carry only the labels proven by this employer page. A
                     # portal's name is never a candidate employer alias.
                     labels = [] if lead.get("portal") else sorted(set(lead["names"]))
-                    jobs[canonical_job_url(url)] = dict(job, board_fallback=lead.get("board_fallback", False),
-                                                        employer_labels=labels)
+                    saved = dict(job, board_fallback=lead.get("board_fallback", False), employer_labels=labels)
+                    if lead.get("rendered"):
+                        saved["rendered"] = True
+                    jobs[canonical_job_url(url)] = saved
                     reason = "Verified"
         elif cooldown.get(host, 0) > now:
             reason = "Cooldown"
@@ -610,6 +689,8 @@ def _publish(base, inventory, cache, stop=None):
     _write_csv(base.parent / "page-verification.csv", rows)
     _write_csv(base.parent / "portal-verification.csv", portal_rows)
     return dict(companies=len(rows), leads=len(leads), verified=len(jobs),
+                rendered_leads=sum(bool(lead.get("rendered")) for lead in leads.values()),
+                rendered_verified=sum(bool(job.get("rendered")) for job in jobs.values()),
                 employers=len({j["company"] for j in jobs.values()}), states=dict(Counter(r["state"] for r in rows)))
 
 

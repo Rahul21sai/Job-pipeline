@@ -75,7 +75,8 @@ def additional_sites():
     manifest = _read(config.ROOT / "data/targets/public_career_sites.json")
     groups = [(kind, manifest.get(kind, {})) for kind in ("careers_link", "startup")
               if isinstance(manifest, dict)]
-    for filename in ("alternate-sites.json", "additional-sites.json", "startup-sites.json", "recovered-sites.json"):
+    for filename in ("alternate-sites.json", "additional-sites.json", "startup-sites.json",
+                     "recovered-sites.json", "crawl-sites.json"):
         groups.append(("startup" if filename == "startup-sites.json" else "careers_link",
                        _read(root() / filename)))
     seen = set()
@@ -107,9 +108,13 @@ def _cooldown(row):
         return False
     states = [p["state"] for p in row["trail"]]
     restricted = any(any(s in state for s in ("403", "401", "Robots", "Rate limited",
-                                                "Restricted or malformed", "public addresses"))
+                                                "Restricted or malformed"))
                      for state in states)
     checked = datetime.fromisoformat(row["checked_at"]).timestamp()
+    if not restricted and any("public addresses" in state for state in states):
+        # Older receipts combine lookup failures and non-public results. The
+        # next check must validate DNS again before making any HTTP request.
+        return time.time() < checked + 3600
     return restricted and time.time() < max(checked + 86400, row.get("retry_at", 0))
 
 
@@ -217,6 +222,7 @@ def status():
     if isinstance(progress, dict) and progress.get("state") in ("running", "indexing", "failed"):
         last["progress"] = progress
     last["verification"] = _read(base / "verification-report.json")
+    last["crawler"] = _read(base / "crawl-status.json")
     return last
 
 
@@ -267,6 +273,14 @@ def _ingest(result):
         receipt = next(r for r in scan_result["feeds"] if r["id"] == "page:verified")
     except coverage.Busy:
         result.update(state="queued", retry_after=time.time() + 60)
+    except sqlite3.OperationalError as exc:
+        # The bounded transaction retries were exhausted. The next tick can
+        # import the existing local snapshot without fetching the pages again.
+        if (getattr(exc, "sqlite_errorcode", 0) & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            result.update(state="queued", retry_after=time.time() + 60)
+        else:
+            _log.warning("Verified job import failed (%s)", type(exc).__name__)
+            result.update(state="failed", attempted_at=_stamp())
     except Exception as exc:
         _log.warning("Verified job import failed (%s)", type(exc).__name__)
         result.update(state="failed", attempted_at=_stamp())
@@ -280,7 +294,10 @@ def _ingest(result):
         employer_jobs.invalidate()
         try:
             employer_jobs.export_status()
-        except (OSError, sqlite3.Error):
+            if (root() / "crawl-enabled").is_file():
+                from tools.crawler_inventory import write_report
+                write_report()
+        except (OSError, sqlite3.Error, ValueError, ImportError):
             _log.warning("Employer CSV export deferred")
     return result
 
@@ -306,6 +323,9 @@ def _run(stop):
             return
         try:
             if asyncio.run(scan(stop)) and _publish(stop):
+                if not stop.is_set() and (root() / "crawl-enabled").is_file():
+                    from .rendered_sources import refresh
+                    refresh(stop)
                 verify_and_ingest(stop)
         except Exception as exc:
             # Never surface response contents, URLs or query values in diagnostics.
@@ -349,6 +369,8 @@ def main(argv=None):
     mode.add_argument("--publish", action="store_true", help="Reindex existing captures offline")
     mode.add_argument("--missing", action="store_true", help="Check newly added URLs and publish the combined index")
     mode.add_argument("--verify", action="store_true", help="Verify individual jobs and save them to the local catalog")
+    mode.add_argument("--crawl4ai", action="store_true",
+                      help="Enable the local Crawl4AI worker and process the current public captures")
     args = parser.parse_args(argv)
     if config.hosted() or config.DB_PATH != config.ROOT / "data" / "jobfinder.db":
         raise SystemExit("Only the owner's local V1 workspace supports page checks.")
@@ -359,7 +381,18 @@ def main(argv=None):
             from .source_setup import enable
             enable(root())
             print("Public page checks enabled. Enable Employer boards in Schedules to run them.")
-        elif args.verify:
+        elif args.verify or args.crawl4ai:
+            if args.crawl4ai:
+                from . import rendered_sources
+                if not rendered_sources.runtime().is_file():
+                    raise SystemExit("Install requirements-crawler.txt in private/crawl-runtime first.")
+                if not (root() / "enabled").is_file() or not (root() / "live.jsonl").is_file():
+                    raise SystemExit("Enable the local page watch and finish a scan before using Crawl4AI.")
+                (root() / "crawl-enabled").touch()
+                summary = rendered_sources.refresh()
+                if not summary:
+                    raise SystemExit("The optional crawler did not finish. Check Source health.")
+                print(json.dumps(summary), flush=True)
             result = verify_and_ingest()
             if not result:
                 raise SystemExit("Verification did not complete. Enable the page watch and finish a page scan first.")

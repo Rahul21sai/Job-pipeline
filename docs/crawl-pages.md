@@ -1,5 +1,7 @@
 # Monitor a public employer careers page
 
+For the dashboard's full company register, hourly scan and browser fallback, see [Hourly careers-page coverage](crawl4ai-coverage.md). This guide covers the separate monitor connector.
+
 Use this optional connector for a public HTML list on an employer's own domain when the normal board adapters do not cover it. Choose a page the employer allows you to monitor, with the full list in the original HTML and one stable link per job. A page that needs sign-in, a browser to populate jobs, infinite scrolling or pagination needs a different source.
 
 The worker requests the host's robots policy and one page, then uses [Crawl4AI's CSS extraction](https://docs.crawl4ai.com/extraction/no-llm-strategies/) locally. It does not open listing links, run page scripts, download a browser, call a model or use a hosted crawler key. Keep this worker on a persistent computer or server outside Vercel.

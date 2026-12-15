@@ -160,6 +160,16 @@
       ({imported:'Saved to the job catalog',checking:'Checking posting details',failed:'Verification interrupted',
         queued:'Waiting for the current scan to finish',deferred:'Verification deferred',ready:'Ready to save'}[details.state] || '')
     ) : '';
+    const crawl = info.crawler;
+    byId('pilot-openings').hidden = !crawl?.pilot;
+    if (crawl?.state) {
+      byId('verified-jobs').textContent += ['complete', 'partial'].includes(crawl.state)
+        ? ' · Crawl4AI extracted ' + display(crawl.css) + ' pages, rendered ' + display(crawl.browser) +
+          ' of ' + display(crawl.browser_attempted) + ' browser attempts and found ' + display(crawl.leads) +
+          ' candidate links. ' + display(details?.rendered_verified || 0) + ' additional postings verified.' +
+          (crawl.state === 'partial' ? ' Partial check. ' + display(crawl.browser_incomplete) + ' renders incomplete.' : '')
+        : ' · Crawl4AI ' + (crawl.state === 'failed' ? 'interrupted. Previous results retained.' : crawl.state);
+    }
     const progress = info.progress;
     const text = progress?.state === 'running'
       ? 'Checking ' + display(progress.checked) + ' of ' + display(progress.total) + ' URLs'

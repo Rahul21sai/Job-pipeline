@@ -7,6 +7,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
+import logging
 from pathlib import Path
 import re
 import sqlite3
@@ -22,6 +23,7 @@ from . import (
     leads,
     mail_import,
     provider_setup_service,
+    store,
 )
 
 SOURCES = ("boards", "gmail", "telegram", "x", "instagram")
@@ -43,7 +45,8 @@ CREATE TABLE IF NOT EXISTS collection_schedules(
 );
 CREATE TABLE IF NOT EXISTS collection_runs(
     id INTEGER PRIMARY KEY, source TEXT NOT NULL, state TEXT NOT NULL, started INTEGER NOT NULL,
-    finished INTEGER, received INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL DEFAULT 0
+    finished INTEGER, received INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL DEFAULT 0,
+    failure_detail TEXT
 );
 """
 
@@ -113,6 +116,8 @@ def status(path=None):
                             added=row["added"],
                         )
                     )
+                    if "failure_detail" in row.keys() and row["failure_detail"]:
+                        runs[-1]["failure_detail"] = row["failure_detail"]
     if not config.X_SEARCH_ENABLED:
         schedules["x"] = {**_default("x"), "disabled_reason": config.X_SEARCH_NOTICE}
     return {"schedules": list(schedules.values()), "runs": runs}
@@ -175,6 +180,40 @@ class Batch:
     added: int = 0
 
 
+def _board_failure(exc):
+    """Only fixed stage names, code line numbers and standard error categories.
+
+    Exception strings, tracebacks, task labels and posting data may include
+    private URLs or API secrets. Do not record them even in local receipts.
+    """
+    stages = {
+        "_boards": "board collection", "_sweep": "sweep", "legacy_sources": "sources",
+        "save_jobs": "job writes", "save_catalog": "catalog writes",
+        "save_sources": "source history", "save_verdicts": "eligibility writes",
+        "_gate": "eligibility", "reserve_scan": "reservation", "finish_scan": "completion",
+        "_finish": "schedule update", "_publish": "coverage publication",
+        "_migrate": "schema migration", "transaction": "batch transaction",
+    }
+    stage = "board collection"
+    trace = exc.__traceback__
+    while trace:
+        name = trace.tb_frame.f_code.co_name
+        if name in stages:
+            stage = f"{stages[name]} (line {trace.tb_lineno})"
+        trace = trace.tb_next
+    kind = next((cls.__name__ for cls in (
+        sqlite3.IntegrityError, sqlite3.OperationalError, sqlite3.ProgrammingError,
+        sqlite3.Error, MemoryError, TimeoutError, OSError, UnicodeError, OverflowError,
+        ValueError, TypeError, KeyError, AttributeError, RuntimeError, Exception)
+        if isinstance(exc, cls)), "Exception")
+    if isinstance(exc, sqlite3.Error):
+        code = getattr(exc, "sqlite_errorname", "")
+        if (isinstance(code, str) and code.startswith("SQLITE_")
+                and isinstance(getattr(sqlite3, code, None), int)):
+            kind += " " + code
+    return f"{stage}: {kind}"
+
+
 def _boards():
     if database.hosted():
         from .hosted_collection import run_scan
@@ -186,7 +225,7 @@ def _boards():
     from . import coverage, workbench
     from .profile import load_profile
 
-    run_id = workbench.reserve_scan()
+    run_id = store.retry_busy(workbench.reserve_scan)
     if run_id is None:
         return Batch("busy")
     state = "failed"
@@ -204,7 +243,7 @@ def _boards():
             coverage._publish(report)
         state, healthy, failures = workbench.source_coverage(sweep)
     finally:
-        workbench.finish_scan(run_id, state, received, added, healthy, failures)
+        store.retry_busy(lambda: workbench.finish_scan(run_id, state, received, added, healthy, failures))
     return Batch(state, received=received, added=added)
 
 
@@ -321,7 +360,7 @@ def _claim(path, source, now):
         return row, run_id
 
 
-def _finish(path, row, run_id, result, now, *, cursor_owner=None):
+def _finish(path, row, run_id, result, now, *, cursor_owner=None, failure_detail=None):
     source, state = row["source"], result.state
     with _open(path) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -348,14 +387,13 @@ def _finish(path, row, run_id, result, now, *, cursor_owner=None):
                     source=PROVENANCE[source],
                 )
         if state != "reconfigured":
-            bad = state in {"failed", "partial"}
+            # Record partial board health on the run, but a committed catalog
+            # ends the consecutive failure streak for scheduler backoff.
+            bad = state in {"failed", "partial"} and not (
+                source == "boards" and state == "partial" and result.received)
             failures = min(row["failures"] + 1, 32) if bad else 0
             interval = row["interval_minutes"] * 60
             delay = min(300 * 2 ** min(6, failures - 1), interval) if bad else interval
-            # One retired or unavailable board must not trigger a second full
-            # scan of every healthy employer five minutes later.
-            if source == "boards" and state == "partial" and result.received:
-                delay = interval
             if state == "busy":
                 delay = 300
             owner = row["cursor_owner"] if cursor_owner is None else cursor_owner
@@ -373,6 +411,11 @@ def _finish(path, row, run_id, result, now, *, cursor_owner=None):
             "UPDATE collection_runs SET state=?,finished=?,received=?,added=? WHERE id=?",
             (state, now, result.received, added, run_id),
         )
+        if failure_detail and source == "boards":
+            # Older installations can keep their schedule and full run history.
+            if "failure_detail" not in {r[1] for r in conn.execute("PRAGMA table_info(collection_runs)")}:
+                conn.execute("ALTER TABLE collection_runs ADD COLUMN failure_detail TEXT")
+            conn.execute("UPDATE collection_runs SET failure_detail=? WHERE id=?", (failure_detail, run_id))
         conn.execute("""DELETE FROM collection_runs WHERE finished IS NOT NULL AND id NOT IN
                      (SELECT id FROM collection_runs ORDER BY id DESC LIMIT 200)""")
     return state
@@ -423,6 +466,20 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
                 if claim is None:
                     continue
                 row, run_id = claim
+                if source == "boards":
+                    detail = None
+                    try:
+                        batch = collector(source, row["value"], row["cursor"])
+                    except Exception as exc:
+                        detail = _board_failure(exc)
+                        logging.getLogger(__name__).warning("Board run %d failed at %s", run_id, detail)
+                        batch = Batch("failed")
+                    # A lock during receipt publication must not discard a
+                    # committed sweep's counts or replay its network requests.
+                    finished = int(clock())
+                    results[source] = store.retry_busy(
+                        lambda: _finish(path, row, run_id, batch, finished, failure_detail=detail))
+                    continue
                 try:
                     if source in PROVENANCE and collector is collect:
                         results[source] = _collect_private(path, row, run_id, clock)

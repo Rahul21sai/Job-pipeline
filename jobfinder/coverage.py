@@ -11,6 +11,7 @@ import sqlite3
 import tempfile
 import time
 
+import httpx
 import requests
 
 from . import config, discover, market, store, workbench
@@ -147,9 +148,9 @@ def _problem(error):
         return "Some listings could not be verified. Retrying on the next check."
     if isinstance(error, ats_boards.UnsupportedBoard):
         return str(error)
-    if isinstance(error, (requests.Timeout, TimeoutError)):
+    if isinstance(error, (requests.Timeout, TimeoutError, httpx.TimeoutException)):
         return "The source timed out."
-    if isinstance(error, (requests.ConnectionError, ConnectionError)):
+    if isinstance(error, (requests.ConnectionError, ConnectionError, httpx.NetworkError)):
         return "Could not connect to the source."
     code = getattr(getattr(error, "response", None), "status_code", None)
     if not code:
@@ -287,7 +288,7 @@ def scan(*, audit_only=False, targets=None):
                 raise ValueError(f"{key} is not an active employer board.")
         tasks = [(label, fetch) for label, fetch in tasks if _target(label) in requested]
 
-    run_id = workbench.reserve_scan()
+    run_id = store.retry_busy(workbench.reserve_scan)
     if run_id is None:
         raise Busy("Another source scan is running.")
     state = "failed"
@@ -318,7 +319,8 @@ def scan(*, audit_only=False, targets=None):
                 state = "targeted_partial" if failures else "targeted"
         return {**report, "running": False}
     finally:
-        workbench.finish_scan(run_id, state, received, added, healthy, failures)
+        # Retry only the local receipt. The public source tasks have already run.
+        store.retry_busy(lambda: workbench.finish_scan(run_id, state, received, added, healthy, failures))
 
 
 def main(argv=None):
