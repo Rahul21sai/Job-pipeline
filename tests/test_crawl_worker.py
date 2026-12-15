@@ -129,3 +129,45 @@ def test_partial_browser_run_preserves_current_evidence_without_renewing_it(tmp_
     crawl._write_lines(tmp_path / "crawl-browser.jsonl", [dict(row, state="extracted", items=[])])
     assert crawl.merge([row], tmp_path)["state"] == "complete"
     assert not list(crawl._lines(tmp_path / "rendered-leads.jsonl"))
+
+
+def test_progress_replace_retries_sharing_violations_and_fails_closed(tmp_path, monkeypatch):
+    from pathlib import Path
+    from unittest.mock import Mock
+    path = tmp_path / "watch-progress.json"
+    source_watch._write(path, {"checked": 0})
+    replace = Path.replace
+    attempts = []
+    def locked(temp, target):
+        attempts.append(target)
+        if len(attempts) <= 2:
+            raise PermissionError("sharing violation")
+        return replace(temp, target)
+    monkeypatch.setattr(source_watch.time, "sleep", lambda _: None)
+    monkeypatch.setattr(Path, "replace", locked)
+    source_watch._write(path, {"checked": 20})
+    assert attempts == [path] * 3
+    fail = Mock(side_effect=PermissionError())
+    monkeypatch.setattr(Path, "replace", fail)
+    with pytest.raises(PermissionError):
+        source_watch._write(path, {"checked": 40})
+    assert fail.call_count == 6 and source_watch._read(path) == {"checked": 20}
+
+
+def test_checkpoint_survives_a_busy_progress_display(tmp_path, monkeypatch):
+    import asyncio
+    seeds = {f"https://example.org/{i}": [] for i in range(21)}
+    monkeypatch.setattr(source_watch, "root", lambda: tmp_path)
+    monkeypatch.setattr(source_watch, "inventory", lambda: seeds)
+    monkeypatch.setattr(source_watch, "_manual", lambda _: True)
+    original = source_watch._write
+
+    def busy(path, row):
+        if row["checked"] == 20:
+            raise PermissionError()
+        original(path, row)
+
+    monkeypatch.setattr(source_watch, "_write", busy)
+    assert asyncio.run(source_watch.scan())
+    assert {r["seed"] for r in source_watch.records(tmp_path / "live.jsonl")} == set(seeds)
+    assert source_watch._read(tmp_path / "watch-progress.json")["checked"] == 21

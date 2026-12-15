@@ -30,10 +30,20 @@ def _stamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _replace(temp, path):
+    """A Windows reader can briefly prevent replacing a receipt it has open."""
+    for delay in (0.03, 0.08, 0.2, 0.4, 0.8):
+        try:
+            return temp.replace(path)
+        except PermissionError:
+            time.sleep(delay)
+    return temp.replace(path)
+
+
 def _write(path, data):
     temp = path.with_suffix(path.suffix + ".new")
     temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf8")
-    temp.replace(path)
+    _replace(temp, path)
 
 
 def _read(path):
@@ -98,7 +108,7 @@ def _save_html(row, html):
     target = root() / "live-pages" / filename
     temp = target.with_suffix(".tmp")
     temp.write_bytes(gzip.compress(html.encode(), compresslevel=1))
-    temp.replace(target)
+    _replace(temp, target)
     row["file"] = filename
 
 
@@ -187,13 +197,18 @@ async def scan(stop=None, *, missing_only=False):
                 print(json.dumps(row), file=output, flush=True)
                 status.update(checked=status["checked"] + 1, updated_at=_stamp())
                 if status["checked"] % 20 == 0:
-                    _write(status_file, status)
+                    try:
+                        _write(status_file, status)
+                    except PermissionError:
+                        # The durable checkpoint was already flushed. Only the
+                        # optional progress display can wait for the next tick.
+                        _log.warning("Live page progress update deferred")
         await asyncio.gather(*(worker() for _ in range(18)))
     if status["checked"] != status["total"]:
         status.update(state="paused", updated_at=_stamp())
         _write(status_file, status)
         return False
-    pending.replace(out)
+    _replace(pending, out)
     status.update(state="indexing", updated_at=_stamp())
     _write(status_file, status)
     return True

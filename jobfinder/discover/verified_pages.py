@@ -276,7 +276,7 @@ def _write_cache(path, rows):
     with temp.open("w", encoding="utf8") as stream:
         for row in rows:
             print(json.dumps(row, ensure_ascii=False), file=stream)
-    temp.replace(path)
+    source_watch._replace(temp, path)
 
 
 async def _fetch(base, inventory, stop=None, progress=None):
@@ -315,7 +315,7 @@ async def _fetch(base, inventory, stop=None, progress=None):
         dest = _path(base, row["url"])
         temp = dest.with_suffix(".tmp")
         temp.write_bytes(gzip.compress(html.encode("utf8"), compresslevel=1))
-        temp.replace(dest)
+        source_watch._replace(temp, dest)
 
     client = Review(on_read=save, concurrency=7)
     updates = 0
@@ -604,7 +604,7 @@ def _write_csv(path, rows):
         writer.writeheader()
         for row in rows:
             writer.writerow({k: _cell(v) for k, v in row.items()})
-    temp.replace(path)
+    source_watch._replace(temp, path)
 
 
 def _publish(base, inventory, cache, stop=None):

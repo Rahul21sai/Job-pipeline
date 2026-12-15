@@ -96,7 +96,7 @@ def _write_lines(path, rows):
     with temp.open("w", encoding="utf8") as stream:
         for row in rows:
             print(json.dumps(row, ensure_ascii=False), file=stream)
-    temp.replace(path)
+    watch._replace(temp, path)
 
 
 def prepare(*, first_only=False, retry=False):
