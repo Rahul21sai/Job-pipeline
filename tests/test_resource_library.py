@@ -1,6 +1,7 @@
 """Offline resource directory, source provenance and action boundaries."""
 
 import csv
+from html import unescape
 import json
 import subprocess
 
@@ -34,6 +35,40 @@ def test_resource_directory_routes(client):
     assert client.get("/api/resources?group=unlisted").status_code == 404
     assert client.post("/api/resources", json={}).status_code == 405
     assert client.get("/api/resources?offset=invalid").status_code == 422
+
+
+def test_openings_delivered_before_browser_search(client, monkeypatch):
+    from jobfinder import employer_jobs
+
+    job = dict(company="A&B", source="Employer board", location="Bengaluru",
+               title='<script>alert("test")</script>', url="https://example.org/job/123?a=b&c=d")
+
+    def search(*args, preview):
+        assert preview is True
+        assert args == ("developer", "all", "", 0, True, 0, False)
+        return {"items": [job], "count": 1}
+
+    monkeypatch.setattr(employer_jobs, "search", search)
+    page = client.get("/openings?india=true&q=developer")
+    assert page.status_code == 200 and "no-store" in page.headers["cache-control"]
+    assert '<ol id="results"><li>' in page.text
+    assert '<h3><a href="https://example.org/job/123?a=b&amp;c=d"' in page.text
+    assert "A&amp;B" in page.text and job["title"] not in page.text
+    payload = page.text.partition('data-initial="')[2].split('"', 1)[0]
+    assert json.loads(unescape(payload))["items"] == [job]
+
+
+def test_openings_delayed_index_has_retry(client, monkeypatch):
+    from jobfinder import employer_jobs
+
+    def delayed(*args, **kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(employer_jobs, "search", delayed)
+    page = client.get("/openings")
+    assert page.status_code == 200 and 'id="retry"' in page.text and 'data-initial="' not in page.text
+    response = client.get("/api/openings")
+    assert response.status_code == 503 and response.headers["retry-after"] == "3"
 
 
 def test_register_matches_source_files(client):
@@ -199,10 +234,18 @@ def test_resource_browser_uses_only_local_directory(client, chromium, tmp_path, 
 
 @pytest.mark.parametrize("width", [390, 1440])
 def test_openings_browser(client, chromium, tmp_path, width):
-    html = client.get("/openings").text
+    # Exercise cold startup and a complete first page without a second request.
+    from jobfinder.coverage_ui import openings_page
+    initial = dict(count=2, employers=3, with_jobs=1, limit=1, offset=0, groups={"all": 2, "details": 2},
+                   items=[dict(company="Example", title="<b>Engineer</b>", location=None,
+                               source="Verified job page", url="https://example.org/jobs/123",
+                               first_seen="2026-12-15", last_seen="2026-12-15")])
+    html = openings_page(initial if width == 1440 else None)
     mock = """<script>
     history.pushState = () => {};
+    let searches = 0;
     globalThis.fetch = async url => {
+        searches++;
         if (!url.startsWith('/api/openings?')) throw Error('unexpected request');
         const args = new URLSearchParams(url.split('?')[1]);
         const empty = args.get('india') === 'true';
@@ -218,6 +261,7 @@ def test_openings_browser(client, chromium, tmp_path, width):
       const find = s => document.querySelector(s), wait = () => new Promise(r => setTimeout(r,60));
       const check = (ok, name) => { if (!ok) throw Error(name); };
       await wait();
+      check(searches === EXPECTED_SEARCHES, 'initial search count');
       check(!find('#results b') && find('#results h3').textContent === '<b>Engineer</b>', 'escaping');
       check(find('#results a').rel.includes('noreferrer'), 'privacy');
       check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'layout overflow');
@@ -237,9 +281,42 @@ def test_openings_browser(client, chromium, tmp_path, width):
       find('#india').click();
       await wait();
       check(!find('.empty').hidden && !find('#results li'), 'India filter');
+      // Simulate a stalled connection that ignores abort, followed by a successful retry.
+      const respond = globalThis.fetch, pause = globalThis.setTimeout;
+      globalThis.setTimeout = (f,ms,...a) => pause(f,ms === 15000 ? 100 : ms === 3000 ? 30 : ms,...a);
+      let finish;
+      globalThis.fetch = url => new Promise(resolve => { finish = () => resolve(respond(url)); });
+      find('#india').click();
+      await wait();
+      check(find('#results').getAttribute('aria-busy') === 'true','pending search');
+      await wait();
+      check(!find('#error').hidden && !find('#results').hasAttribute('aria-busy'), 'timeout');
+      globalThis.fetch = respond;
+      find('#retry').click();
+      await wait();
+      check(find('#error').hidden && find('#results h3'), 'retry');
+      const stale = finish;
+      globalThis.fetch = () => new Promise(() => {});
+      find('#india').click();
+      await wait();
+      check(find('#results li'), 'pending search keeps cards');
+      await wait();
+      check(!find('#error').hidden && find('#results li'), 'failed search keeps cards');
+      globalThis.fetch = respond;
+      find('#retry').click();
+      await wait();
+      stale();
+      await wait();
+      check(!find('.empty').hidden && !find('#results li'), 'late response ignored');
+      let attempts = 0;
+      globalThis.fetch = async url => ++attempts === 1 ? new Response(null,{status:503}) : respond(url);
+      find('#india').click();
+      await wait();
+      check(attempts === 2 && find('#results li') && find('#error').hidden, 'automatic retry');
       find('#fixture-status').textContent='PASS';
     })().catch(e=>document.querySelector('#fixture-status').textContent=String(e));
     </script>"""
+    verify = verify.replace("EXPECTED_SEARCHES", "0" if width == 1440 else "1")
     fixture = tmp_path / "openings.html"
     fixture.write_text(html.replace("<body>", "<body>" + mock).replace("</body>", verify + "</body>"),
                        encoding="utf8")

@@ -10,6 +10,50 @@ from jobfinder import config, employer_jobs as jobs, source_watch
 from jobfinder.discover.page_feed import read_verified
 
 
+def test_readers_share_refresh_and_keep_current_results(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "data/jobfinder.db")
+    monkeypatch.setattr(config, "hosted", lambda: False)
+    monkeypatch.setattr(jobs, "_cache", {})
+    release, started = Event(), Event()
+    fresh, previous = object(), object()
+
+    def rebuild():
+        started.set()
+        assert release.wait(5)
+        return fresh
+
+    monkeypatch.setattr(jobs, "_index", rebuild)
+    jobs._cache.update(identity=(tmp_path, None), result=previous, expires=jobs.time.monotonic()+20)
+    try:
+        current, pending = jobs._request_snapshot()
+        assert current is previous and started.wait(3)
+        assert jobs.snapshot() is previous
+        jobs._cache["expires"] = 0
+        assert jobs._request_snapshot() == (None, pending)
+        jobs._cache["expires"] = jobs.time.monotonic() - 5
+        assert jobs._request_snapshot(preview=True) == (previous, pending)
+        jobs._cache["expires"] -= 901
+        assert jobs._request_snapshot(preview=True) == (None, pending)
+    finally:
+        release.set()
+    assert pending.result(timeout=3) is fresh
+    assert jobs.snapshot() is fresh
+
+
+def test_preview_excludes_expired_postings_during_rebuild(monkeypatch):
+    now = datetime.now(timezone.utc)
+    job = dict(company="Example", title="Engineer", source="lever:sample", location="India",
+               last_seen=now.isoformat(), url="https://example.org/job/1", source_expires_at=None)
+    old = dict(job, last_seen=(now - timedelta(days=1)).isoformat())
+    expired = dict(job, source_expires_at=now.timestamp() - 1)
+    cached = ({}, [(item, set()) for item in (old, expired, job)], Counter())
+    monkeypatch.setattr(jobs, "_request_snapshot", lambda *, preview: (cached, object()))
+    data = jobs.search(preview=True)
+    assert data["refreshing"] and data["count"] == 1
+    assert "source_expires_at" not in data["items"][0]
+
+
 def test_general_interest_forms_are_separate_from_specific_roles():
     assert jobs._POOL.search("Spontaneous Application")
     assert jobs._POOL.search("Join our Talent Pool – Data Engineering")

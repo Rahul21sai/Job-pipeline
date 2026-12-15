@@ -32,7 +32,7 @@
     history.pushState(null,'','/openings?' + filters);
     load();
   }
-  async function load() {
+  async function load(initial = null, attempt = 0) {
     request?.abort();
     const controller=request=new AbortController();
     const scope = filters.get('scope') || 'all';
@@ -47,14 +47,39 @@
     find('#filter-note').hidden = !notes.length;
     find('#reset').hidden = !(filters.get('employer') || filters.get('q') || find('#india').checked || notes.length || scope !== 'all');
     find('#selected').textContent = filters.get('employer') || '';
-    find('#total').textContent = 'Checking local listings…';
+    const results = find('#results'), hasRows = !!results.querySelector('li');
+    results.setAttribute('aria-busy', 'true');
+    find('#total').textContent = hasRows ? 'Updating… Showing saved results.' : 'Preparing the local job list…';
     find('#error').hidden = find('.empty').hidden = find('.pager').hidden = true;
-    find('#results').replaceChildren();
+    find('#reload').href = '/openings?' + filters;
+    const failed = message => {
+      find('#reason').textContent = message + (hasRows ? ' Showing previous results.' : '');
+      find('#total').textContent = '';
+      find('#error').hidden = false;
+      results.removeAttribute('aria-busy');
+    };
+    const timer = setTimeout(() => {
+      if (controller !== request) return;
+      controller.abort();
+      failed('The search took too long. Please retry.');
+    }, 15000);
     try {
-      const response=await fetch('/api/openings?' + filters, {signal:controller.signal,cache:'no-store'});
-      if (!response.ok) throw Error();
-      const data=await response.json();
-      if (controller.signal.aborted) return;
+      let data = initial;
+      if (!data) {
+        const response=await fetch('/api/openings?' + filters, {signal:controller.signal,cache:'no-store'});
+        if (controller.signal.aborted || controller !== request) return;
+        if (response.status === 503 && attempt < 3) {
+          find('#total').textContent = hasRows ? 'Refreshing saved results…' : 'Building the job list. Retrying automatically…';
+          setTimeout(() => {
+            if (controller === request && !controller.signal.aborted) load(null, attempt + 1);
+          }, 3000);
+          return;
+        }
+        if (!response.ok) throw Error();
+        data=await response.json();
+      }
+      if (controller.signal.aborted || controller !== request) return;
+      const cards = data.items.map(entry);
       find('#reach').textContent=count(data.with_jobs)+' of '+count(data.employers)+' company records matched recent listings across all sources.';
       find('#heading').textContent=names[scope];
       find('.choices').replaceChildren();
@@ -68,7 +93,7 @@
         find('.choices').append(a);
       }
       find('#total').textContent=data.count ? count(data.offset+1)+'–'+count(data.offset+data.items.length)+' of '+count(data.count) : '0 openings';
-      find('#results').replaceChildren(...data.items.map(entry));
+      results.replaceChildren(...cards);
       find('.empty').hidden=!!data.count;
       find('.pager').hidden=data.count<=data.limit;
       for (const [selector,delta] of [['#next',data.limit],['#previous',-data.limit]]) {
@@ -77,14 +102,23 @@
         button.onclick=()=>{change(target);find('#heading').scrollIntoView();};
       }
     } catch (error) {
-      if(!controller.signal.aborted){find('#error').hidden=false;find('#total').textContent='';}
+      if (!controller.signal.aborted && controller === request) failed('Could not load openings. Please retry.');
+    } finally {
+      clearTimeout(timer);
+      if (controller === request) results.removeAttribute('aria-busy');
     }
   }
   find('#lookup').onsubmit=e=>{e.preventDefault();filters.set('q',find('#query').value.trim());change(0);};
   find('#india').onchange=e=>{filters.set('india',String(e.target.checked));change(0);};
   find('#early').onchange=e=>{filters.set('early',String(e.target.checked));change(0);};
   find('#posted').onchange=e=>{filters.set('posted_days',e.target.value);change(0);};
-  find('#retry').onclick=load;
+  find('#retry').onclick=()=>load();
   window.addEventListener('popstate',()=>location.reload());
-  load();
+  let initial;
+  try {
+    if (root.dataset.initial) initial = JSON.parse(root.dataset.initial);
+  } catch { /* Fall back to a fresh search if the embedded response is incomplete. */ }
+  delete root.dataset.initial;
+  load(initial);
+  if (initial?.refreshing) load();
 })();

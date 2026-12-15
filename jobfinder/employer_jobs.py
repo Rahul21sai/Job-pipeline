@@ -1,11 +1,13 @@
 """A one-day job index for all registered employers. Public catalog reads only."""
 from collections import Counter, defaultdict
+from concurrent.futures import Future
 from contextlib import closing
 import csv
 from datetime import date, datetime, timedelta, timezone
 import re
 import sqlite3
-from threading import Lock
+from functools import lru_cache
+from threading import Lock, Thread
 import time
 
 from . import config, market
@@ -64,6 +66,14 @@ def _same_posting(job, receipt):
     return True
 
 
+@lru_cache(maxsize=32768)
+def _posting_key(raw):
+    # Successive hourly sweeps usually contain the same URLs. Cache only the
+    # deterministic URL work, never the posting's evidence or availability.
+    url = canonical_job_url(raw)
+    return url if url.startswith("https://") and market.public_link(url) else ""
+
+
 def _index():
     db = config.DB_PATH
     base = config.ROOT / "private/company-review"
@@ -85,7 +95,7 @@ def _index():
             if "market_catalog" not in tables:
                 return registry, postings, counts
             query = """SELECT c.source,c.company,c.title,c.location,c.url,c.posted_at,c.last_seen,
-                c.first_seen,c.fingerprint FROM market_catalog c
+                c.first_seen,c.fingerprint,c.source_expires_at FROM market_catalog c
                 WHERE c.delisted_at IS NULL AND c.fingerprint NOT LIKE 'historical:%'
                 AND datetime(c.last_seen) > datetime('now','-24 hours')
                 AND datetime(c.last_seen) <= datetime('now','+5 minutes')
@@ -100,8 +110,8 @@ def _index():
                 if (provider not in market._OFFICIAL | market._DISCOVERY or not row["company"]
                         or not row["title"] or _POOL.search(row["title"])):
                     continue
-                url = canonical_job_url(row["url"])
-                if not url.startswith("https://") or url in seen or not market.public_link(url):
+                url = _posting_key(row["url"])
+                if not url or url in seen:
                     continue
                 receipt = verified[url][0] if url in verified else None
                 same = _same_posting(row, receipt)
@@ -122,16 +132,65 @@ def invalidate():
         _cache.clear()
 
 
-def snapshot():
-    if config.hosted() or config.DB_PATH != config.ROOT / "data/jobfinder.db":
-        return {}, [], Counter()
+def _build(future, identity):
+    """Only one builder per catalog generation. Never hold the mutex during SQLite or URL work."""
+    try:
+        result = _index()
+    except Exception as error:
+        with _lock:
+            if _cache.get("pending") is future:
+                _cache.pop("pending", None)
+        future.set_exception(error)
+        return
     with _lock:
-        path = config.ROOT / "private/company-review/verified-jobs.jsonl"
-        revision = path.stat().st_mtime_ns if path.is_file() else None
-        if (_cache.get("root") != config.ROOT or _cache.get("revision") != revision
-                or _cache.get("expires", 0) < time.monotonic()):
-            _cache.update(root=config.ROOT, revision=revision, result=_index(), expires=time.monotonic()+90)
-        return _cache["result"]
+        if _cache.get("pending") is future:
+            _cache.update(identity=identity, result=result, expires=time.monotonic()+90)
+            _cache.pop("pending")
+    future.set_result(result)
+
+
+def _request_snapshot(*, preview=False):
+    if config.hosted() or config.DB_PATH != config.ROOT / "data/jobfinder.db":
+        return ({}, [], Counter()), None
+    path = config.ROOT / "private/company-review/verified-jobs.jsonl"
+    revision = path.stat().st_mtime_ns if path.is_file() else None
+    identity = (config.ROOT, revision)
+    with _lock:
+        remaining = _cache.get("expires", 0) - time.monotonic()
+        # Only the HTML preview may use the previous result during a rebuild.
+        # Never cross a workspace or receipt revision. The API waits for a fresh index.
+        usable = remaining > 0 or (preview and remaining > -900)
+        current = _cache.get("result") if _cache.get("identity") == identity and usable else None
+        if current is not None and remaining > 30:
+            return current, None
+        future = _cache.get("pending")
+        if future is None or _cache.get("building") != identity:
+            future = Future()
+            _cache.update(pending=future, building=identity)
+            try:
+                Thread(target=_build, args=(future, identity), name="roletrail-openings", daemon=True).start()
+            except RuntimeError:
+                _cache.pop("pending")
+                raise
+        return current, future
+
+
+def prewarm():
+    if not config.hosted() and config.DB_PATH == config.ROOT / "data/jobfinder.db" and config.DB_PATH.is_file():
+        try:
+            _request_snapshot()
+        except (OSError, RuntimeError):
+            pass  # Optional startup optimization. The first reader can retry.
+
+
+def snapshot():
+    current, pending = _request_snapshot()
+    return current if current is not None else pending.result(timeout=10)
+
+
+@lru_cache(maxsize=8192)
+def _in_india(location):
+    return market.market_area(location) in ("india", "remote_india")
 
 
 def _recent_date(value, today, days):
@@ -143,8 +202,18 @@ def _recent_date(value, today, days):
         return False
 
 
-def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0, early=False):
-    registry, postings, counts = snapshot()
+def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0, early=False, *, preview=False):
+    refreshing = False
+    if preview:
+        current, pending = _request_snapshot(preview=True)
+        if current is None:
+            current = pending.result(timeout=2)
+        else:
+            refreshing = pending is not None
+        registry, postings, counts = current
+    else:
+        registry, postings, counts = snapshot()
+    now = time.time()
     today = datetime.now(_INDIA).date()
     terms = _label(q).replace("bangalore","bengaluru").split()
     if scope not in ("all","companies","details","feeds","boards"):
@@ -153,13 +222,20 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
     groups = Counter()
     for job, names in postings:
         source = job["source"]
+        if refreshing:
+            try:
+                if (datetime.fromisoformat(job["last_seen"]).timestamp() <= now - DAY
+                        or (job.get("source_expires_at") is not None and job["source_expires_at"] <= now)):
+                    continue
+            except (ValueError, TypeError, OverflowError, OSError):
+                continue
         if employer and employer not in names:
             continue
         if early and not _EARLY.search(job["title"]):
             continue
         if posted_days and not _recent_date(job.get("posted_at"), today, posted_days):
             continue
-        if india and market.market_area(job['location']) not in ('india','remote_india'):
+        if india and not _in_india(job["location"] or ""):
             continue
         if terms:
             text = _label(" ".join([job["company"],job["title"],job["location"] or "",source,*sorted(names)])).replace("bangalore","bengaluru")
@@ -176,12 +252,15 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
     offset = min(max(0,offset), max(len(chosen)-1,0)) // LIMIT * LIMIT
     results = []
     for job in chosen[offset:offset+LIMIT]:
-        row = {k:v for k,v in job.items() if k!="fingerprint"}
+        row = {k:v for k,v in job.items() if k not in ("fingerprint", "source_expires_at")}
         row["source"] = {"page:verified":"Verified job page", "earlyapply":"EarlyApply",
                          "clanx":"ClanX"}.get(job["source"],job["source"])
         results.append(row)
-    return dict(items=results, count=len(chosen), groups=dict(groups), offset=offset, limit=LIMIT,
+    data = dict(items=results, count=len(chosen), groups=dict(groups), offset=offset, limit=LIMIT,
                 employers=len(registry), with_jobs=len(counts))
+    if refreshing:
+        data["refreshing"] = True
+    return data
 
 
 def export_status():

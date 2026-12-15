@@ -22,20 +22,30 @@ _pending = False
 _error = ""
 
 
-@router.get("/openings", response_class=HTMLResponse)
-def openings():
-    return coverage_ui.openings_page()
-
-
-@router.get("/api/openings")
-def recent_jobs(q: str = "", scope: str = "all", employer: str = "", offset: int = 0,
-                india: bool = False, posted_days: int = 0, early: bool = False):
+def _openings_data(request: Request, q: str = "", scope: str = "all", employer: str = "", offset: int = 0,
+                   india: bool = False, posted_days: int = 0, early: bool = False):
     from . import employer_jobs
     if (len(q)>160 or len(employer)>220 or scope not in {"all","boards","companies","details","feeds"}
             or posted_days not in (0, 1, 7, 20)):
         raise HTTPException(422,"Invalid openings filter.")
-    return JSONResponse(employer_jobs.search(q, scope, employer, offset, india, posted_days, early),
-                        headers={"Cache-Control": "private, no-store"})
+    try:
+        return employer_jobs.search(q, scope, employer, offset, india, posted_days, early,
+                                    preview=request.url.path == "/openings")
+    except (OSError, sqlite3.Error):
+        return None
+
+
+@router.get("/openings", response_class=HTMLResponse)
+def openings(data=Depends(_openings_data)):
+    return HTMLResponse(coverage_ui.openings_page(data), headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/api/openings")
+def recent_jobs(data=Depends(_openings_data)):
+    if data is None:
+        raise HTTPException(503, "Local listings are being refreshed. Retry in a moment.",
+                            headers={"Retry-After": "3", "Cache-Control": "private, no-store"})
+    return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/search", response_class=HTMLResponse)

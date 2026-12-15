@@ -46,7 +46,9 @@
 <div class="result-top"><h2 id="heading">Openings</h2><span role="status" id="total"></span></div>
 <p class="hint">A recent check can include older postings. Confirm location, eligibility and availability on the original listing.</p>
 <p class="hint" id="filter-note" hidden></p>
-<p id="error" hidden>Couldn’t load the local listings. <button id="retry">Retry</button></p>
+<p id="error" hidden role="alert"><span id="reason"></span> <button id="retry" type="button">Retry</button>
+<a id="reload" href="/openings">Reload page</a></p>
+<noscript>These are the saved results for this page. Turn on JavaScript to filter or change pages.</noscript>
 <ol id="results"></ol>
 <div class="empty" hidden><h3>No matching openings in this view</h3><a href="/openings">See all recent listings</a></div>
 <nav class="pager" hidden><button id="previous">Previous</button><button id="next">Next</button></nav>

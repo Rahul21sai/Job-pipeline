@@ -60,6 +60,8 @@ async def lifespan(_app):
     if config.hosted():
         yield  # Hosted work is awaited by requests and the daily Vercel cron.
         return
+    from . import employer_jobs
+    employer_jobs.prewarm()
     worker = collection.start_worker()
     try:
         yield
