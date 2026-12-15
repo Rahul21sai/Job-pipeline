@@ -31,6 +31,27 @@ def detail(url, **changes):
     return '<script type="application/ld+json">' + json.dumps(data) + '</script>'
 
 
+def test_verified_location_only_uses_the_posting_fields():
+    from jobfinder.employer_jobs import _in_india
+    place = pages._visible_place
+    assert place("Mahindra & Mahindra", "Location: Chakan, MH_Facility, IN Company: Acme") == "Chakan, MH_Facility, India"
+    assert _in_india(place("Vodafone Idea", "Location: Kota, Rajasthan, IN Function: Retail"))
+    assert _in_india("Guwahati")
+    assert not place("Other", "Location: Marion, Grant, IN Company: Acme")
+    assert not place("Vodafone Idea", "Offices in India. Search by Location: Tampa, FL")
+    body = "Home · " + TITLE + " Tempe, AZ · Seattle, WA · Salaried, full-time · Posted today"
+    assert place("Opendoor", body, TITLE) == "Tempe, AZ · Seattle, WA"
+    assert not place("Opendoor", body, "Unrelated role")
+    assert place("Incedo Inc", "Requisition ID 12/11/2026 Florham Park, NJ Company Overview") == "Florham Park, NJ"
+
+
+def test_employee_only_vacancy_is_not_a_public_opportunity():
+    item = lead(company="Vantage Circle", safe=True, portal=False)
+    body = detail(JOB, hiringOrganization={"name": "Vantage Circle"})
+    assert pages._job(item, body, item["checked_at"])
+    assert not pages._job(item, "Open to current Vantage Circle employees only. " + body, item["checked_at"])
+
+
 @pytest.fixture
 def base(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "ROOT", tmp_path)

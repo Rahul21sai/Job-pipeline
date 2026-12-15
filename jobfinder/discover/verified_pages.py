@@ -488,9 +488,22 @@ def _location(job):
     return clean("; ".join(dict.fromkeys(filter(None, locations))))[:230]
 
 
-def _visible_place(company, text):
+def _visible_place(company, text, title=""):
     """Read explicit location labels in the verified role, never infer from its source."""
+    if company in {"Mahindra & Mahindra", "Vodafone Idea"}:
+        # This template separates city, facility/region and country. A bare
+        # "IN" after a town in an unrelated listing can also mean Indiana.
+        place = re.search(r"\bLocation:\s*([\w .&()/\-]{2,65},\s*[\w .&()/\-]{1,65}),\s*IN\s+"
+                          r"(?:Company|Function):", text[:1500])
+        if place:
+            return place[1].strip() + ", India"
+    if company == "Opendoor" and title:
+        place = re.search(re.escape(title) + r"\s+([\w ,.'·()/-]{2,150}?) · "
+                          r"(?:Salaried|Hourly), (?:full|part)-time · Posted\b", text[:700], re.I)
+        if place and not re.fullmatch(r"\d+ locations?", place[1], re.I):
+            return place[1].strip()
     rules = {
+        "Incedo Inc": r"\b\d{1,2}/\d{1,2}/\d{4}\s+([\w ,.-]{2,75}?)\s+Company Overview\b",
         "Avaamo": r"· ([\w ,.-]{2,70}) · (?:Full|Part)[- ]time",
         "Kissflow": r"Work Location:\s*([\w &,.-]{2,80}?)\s+Apply",
         "SuperOps": r"Location\s+([\w ,.-]{2,80}?)\s+Nature of job",
@@ -509,6 +522,9 @@ def _job(lead, html, stamp):
     parser.close()
     body = clean(" ".join(parser.body))[:120000]
     title, company = lead["title"], lead["company"]
+    if company == "Vantage Circle" and re.search(
+            r"\bOpen to current Vantage Circle employees only\b", body[:3500], re.I):
+        return None
     if _CLOSED.search(body[:3500]) or len(parser.schema) > 1:
         return None
     row = dict(company=company, title=title, url=lead["url"], source_url=lead["source_url"],
@@ -554,7 +570,8 @@ def _job(lead, html, stamp):
         if len(description) < 180 or _CLOSED.search(description[:2500]):
             return None
         row.update(evidence="JobPosting", title=clean(job["title"])[:240], description=description[:12000],
-                   location=_location(job) or row["location"], posted_at=posted[:10], valid_through=deadline)
+                   location=_location(job) or _visible_place(company, body, row["title"]) or row["location"],
+                   posted_at=posted[:10], valid_through=deadline)
     else:
         if lead.get("portal") or not _tenant_matches(lead) or not any(_title_matches(title, h) for h in parser.headings):
             return None
@@ -625,7 +642,9 @@ def _publish(base, inventory, cache, stop=None):
             restricted = reason == "Restricted"
             if reason == "Read":
                 reason = "Unconfirmed details"
-                fingerprint = [3, stamp, lead["company"], lead["title"], lead["source_url"],
+                version = 4 if lead["company"] in {"Mahindra & Mahindra", "Vodafone Idea", "Opendoor",
+                                                    "Incedo Inc", "Vantage Circle"} else 3
+                fingerprint = [version, stamp, lead["company"], lead["title"], lead["source_url"],
                                lead.get("location", ""), lead.get("portal", False)]
                 prior = old.get(url, {})
                 if fingerprint == prior.get("fingerprint"):
