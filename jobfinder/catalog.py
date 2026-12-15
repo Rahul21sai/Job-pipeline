@@ -6,8 +6,9 @@ import json
 import math
 import re
 from collections import Counter, OrderedDict, defaultdict
+from concurrent.futures import Future
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, wraps
 from pathlib import Path
 from threading import Lock
 from types import SimpleNamespace
@@ -112,6 +113,8 @@ _SOURCE_LABELS = {
     "apple": "Apple Careers", "amd": "AMD Careers", "atlassian": "Atlassian Careers",
     "rss": "RSS feed", "adzuna": "Adzuna", "careerjet": "Careerjet", "unstop": "Unstop",
     "himalayas": "Himalayas", "jobsinblr": "Jobs in BLR", "private_pack": "Private opening import",
+    "remotive": "Remotive", "remoteok": "Remote OK", "weworkremotely": "We Work Remotely",
+    "clanx": "ClanX", "earlyapply": "EarlyApply",
     "manual": "Manual capture",
 }
 _STATUS_LABELS = {
@@ -436,14 +439,7 @@ def _presentation(row):
     description = row.get("description") or ""
     requirements = row.get("requirements") or ""
     assessment_text = requirements or description
-    summary_text = assessment_text
-    if re.search(r"</?[a-z][^>]*>", summary_text, re.I):
-        summary_text = html_to_text(summary_text)
-    summary = " ".join(summary_text.split())
-    if len(summary) > 230:
-        summary = summary[:231].rsplit(" ", 1)[0] + "…"
     experience, experience_evidence, _ = _experience(row)
-    skills = _skills(assessment_text)
     info = market.segment({**row, "description": assessment_text})
     source, _, feed = row["source"].partition(":")
     source_label = _SOURCE_LABELS.get(source, source)
@@ -464,7 +460,7 @@ def _presentation(row):
         "market_label": info["market_label"], "role_family": family,
         "role_family_label": ROLE_LABELS[family], "experience": experience,
         "experience_label": EXPERIENCE_LABELS[experience], "experience_evidence": experience_evidence,
-        "work_mode": mode, "work_mode_label": WORK_MODE_LABELS[mode], "skills": skills[:16],
+        "work_mode": mode, "work_mode_label": WORK_MODE_LABELS[mode],
         "pay": _pay(row), "source": row["source"], "source_label": source_label,
         "source_kind": "discovery" if source == "jobsinblr" else info["source_kind"],
         "source_kind_label": "Secondary public job board" if source == "jobsinblr" else info["source_label"],
@@ -472,7 +468,7 @@ def _presentation(row):
         "first_seen": _optional_date(row.get("first_seen")),
         "last_seen": _optional_date(row.get("last_seen")), "source_date": source_date,
         "date_kind": date_kind, "posted_at": posted,
-        "publication_date_basis": row.get("publication_date_basis", ""), "summary": summary,
+        "publication_date_basis": row.get("publication_date_basis", ""),
         "description_is_summary": bool(row.get("description_is_summary")),
         "workbench_url": f"/workbench?job_id={job_id}#tailor" if job_id else "",
         "review_status": row.get("review_status", ""), "eligibility_review": row.get("eligibility_review", ""),
@@ -501,12 +497,21 @@ def _item(row, presentation, status, saved, personal, *, detail=False):
         **({"provenance": row["provenance"], "alias_ids": row["alias_ids"]} if detail else {}), "_priority": priority, "match_reasons": reasons,
         "description": (row.get("description") or "") if detail else "",
         "requirements": (row.get("requirements") or "") if detail else "",
+        "_display_text": row.get("requirements") or row.get("description") or "",
         "workbench_url": presentation["workbench_url"] if status not in _INACTIVE else "",
     }
 
 
 def _public_item(item):
-    return {key: value for key, value in item.items() if not key.startswith("_")}
+    # These fields are not used for filtering or sorting. Extract them only for
+    # the requested page and keep the full text out of the presentation cache.
+    text = item["_display_text"]
+    plain = html_to_text(text) if re.search(r"</?[a-z][^>]*>", text, re.I) else text
+    summary = " ".join(plain.split())
+    if len(summary) > 230:
+        summary = summary[:231].rsplit(" ", 1)[0] + "…"
+    public = {key: value for key, value in item.items() if not key.startswith("_")}
+    return {**public, "summary": summary, "skills": _skills(text)[:16]}
 
 
 def _saved_ids(conn):
@@ -567,7 +572,42 @@ def _sort_catalog(items, sort, direction):
         items.sort(key=lambda item: not item[field])
 
 
+def _one_local_catalog_read(fn):
+    """Share concurrent identical reads, without caching stale lists or sharing hosted data."""
+    in_flight = {}
+    guard, reader = Lock(), Lock()
+
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        if config.hosted():
+            return fn(*args, **kwargs)
+        key = (config.DB_PATH, args, tuple(sorted(kwargs.items())))
+        with guard:
+            pending = in_flight.get(key)
+            first = pending is None
+            if first:
+                pending = in_flight[key] = Future()
+        if not first:
+            return pending.result()
+        try:
+            # Projecting all employer rows can be expensive. A cancelled browser
+            # request does not cancel synchronous work in a FastAPI worker.
+            with reader:
+                result = fn(*args, **kwargs)
+            pending.set_result(result)
+            return result
+        except BaseException as exc:
+            pending.set_exception(exc)
+            raise
+        finally:
+            with guard:
+                in_flight.pop(key, None)
+
+    return wrapped
+
+
 @router.get("/api/catalog/jobs")
+@_one_local_catalog_read
 def catalog_jobs(
     view: Literal["for_you", "all"] = "for_you",
     q: str = Query("", max_length=150),

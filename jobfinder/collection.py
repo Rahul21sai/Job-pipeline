@@ -181,8 +181,9 @@ def _boards():
         result = run_scan()
         return Batch(result["scan_state"], received=result.get("unique", 0),
                      added=result.get("new", 0))
+    from functools import partial
     from jf import _sweep
-    from . import workbench
+    from . import coverage, workbench
     from .profile import load_profile
 
     run_id = workbench.reserve_scan()
@@ -191,9 +192,17 @@ def _boards():
     state = "failed"
     healthy = failures = received = added = 0
     try:
-        sweep = _sweep(load_profile(), classify=False, fetch_jds=False, verbose=False)
-        state, healthy, failures = workbench.source_coverage(sweep)
+        # Keep the previous complete report visible until the new jobs, catalog
+        # and eligibility decisions have all been persisted successfully.
+        report = {}
+        sweep = _sweep(load_profile(), classify=False, fetch_jds=False, verbose=False,
+                       source_runner=partial(coverage.legacy_sources, on_checked=report.update),
+                       write_batch_size=250)
         received, added = len(sweep.postings), sweep.new_count
+        if report:
+            report.update(ingested=True, unique=received, new=added)
+            coverage._publish(report)
+        state, healthy, failures = workbench.source_coverage(sweep)
     finally:
         workbench.finish_scan(run_id, state, received, added, healthy, failures)
     return Batch(state, received=received, added=added)
@@ -343,6 +352,10 @@ def _finish(path, row, run_id, result, now, *, cursor_owner=None):
             failures = min(row["failures"] + 1, 32) if bad else 0
             interval = row["interval_minutes"] * 60
             delay = min(300 * 2 ** min(6, failures - 1), interval) if bad else interval
+            # One retired or unavailable board must not trigger a second full
+            # scan of every healthy employer five minutes later.
+            if source == "boards" and state == "partial" and result.received:
+                delay = interval
             if state == "busy":
                 delay = 300
             owner = row["cursor_owner"] if cursor_owner is None else cursor_owner
@@ -426,6 +439,14 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
 
 def _loop(stop):
     while not stop.is_set():
+        if not config.hosted() and config.DB_PATH == config.ROOT / "data" / "jobfinder.db":
+            try:
+                from . import source_watch
+                if (source_watch.root() / "enabled").is_file():
+                    boards = next(s for s in status()["schedules"] if s["source"] == "boards")
+                    source_watch.schedule(stop, boards)
+            except (sqlite3.Error, OSError, ImportError, StopIteration):
+                pass  # A page refresh must never prevent a due employer or inbox check.
         try:
             run_due(stop=stop)
         except (sqlite3.Error, OSError):

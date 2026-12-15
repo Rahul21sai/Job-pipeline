@@ -1,0 +1,106 @@
+"""Reviewed India employer pages with structured public vacancy data.
+
+Zoho Recruit embeds a JSON list on the public careers page. No login, browser
+state or candidate APIs are used. Listings without a public flag stay out.
+"""
+from __future__ import annotations
+
+import asyncio
+from html.parser import HTMLParser
+import json
+import re
+from urllib.parse import urlsplit
+
+from .. import config
+from .ats_boards import BoardError
+from .base import JobPosting, html_to_text
+from .extra_boards import SearchError
+
+PLATFORMS = ("zoho",)
+_TENANT = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+class _ZohoPage(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.board_url = ""
+        self.jobs = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ("input", "meta"):
+            return
+        row = dict(attrs)
+        if tag == "meta" and row.get("property") == "og:url":
+            self.board_url = row.get("content") or ""
+        if tag == "input" and row.get("id") == "jobs":
+            self.jobs.append(row.get("value") or "")
+
+
+def _host(slug):
+    if not isinstance(slug, str) or not _TENANT.fullmatch(slug):
+        raise BoardError("Invalid Zoho Recruit tenant.")
+    return f"{slug}.zohorecruit.com"
+
+
+def _text(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def extract(html, slug, company):
+    """Require the canonical tenant and a typed public listing array, even when empty."""
+    host = _host(slug)
+    page = _ZohoPage()
+    page.feed(html)
+    page.close()
+    parsed = urlsplit(page.board_url)
+    if (parsed.scheme != "https" or parsed.netloc != host or parsed.path.rstrip("/") != "/jobs/Careers"
+            or len(page.jobs) != 1):
+        raise BoardError("Missing or mismatched Zoho Recruit careers page.")
+    try:
+        rows = json.loads(page.jobs[0])
+    except ValueError as error:
+        raise BoardError("Invalid Zoho Recruit vacancy data.") from error
+    if not isinstance(rows, list):
+        raise BoardError("Expected a Zoho Recruit vacancy list.")
+
+    postings = {}
+    incomplete = False
+    for row in rows:
+        if not isinstance(row, dict) or type(row.get("Publish")) is not bool:
+            incomplete = True
+            continue
+        if not row["Publish"] or row.get("Is_Locked") is True:
+            continue
+        title = _text(row.get("Posting_Title"))
+        job_id = _text(row.get("id"))
+        # The numeric opening ID, not the title slug, identifies the posting.
+        path = re.sub(r"[^a-zA-Z0-9]+", "-", title).strip("-")
+        if not re.fullmatch(r"[0-9]{1,32}", job_id) or not path:
+            incomplete = True
+            continue
+        city, country = _text(row.get("City")), _text(row.get("Country"))
+        if country == "IN":
+            country = "India"
+        experience = html_to_text(_text(row.get("Work_Experience")), limit=200)
+        postings[job_id] = JobPosting(
+            source=f"zoho:{slug}", company=company, title=title, board_posting_id=job_id,
+            url=f"https://{host}/jobs/Careers/{job_id}/{path}?source=CareerSite",
+            location=", ".join(filter(None, (city, country))),
+            employment_type=_text(row.get("Job_Type")),
+            description=f"Work experience: {experience}" if experience else "",
+            description_is_summary=True,
+        )
+    if incomplete:
+        raise SearchError("Some Zoho Recruit listings could not be verified.", list(postings.values()))
+    return list(postings.values())
+
+
+def zoho(slug, company):
+    from . import crawl_pages
+
+    if config.hosted():
+        raise BoardError("Zoho Recruit checks run only in the local workspace.")
+    url = f"https://{_host(slug)}/jobs/Careers"
+    page = crawl_pages.Page(slug, company, url, "", "", "")
+    address = crawl_pages._resolve(crawl_pages._host(url))
+    return extract(asyncio.run(crawl_pages._fetch(page, address)), slug, company)

@@ -1,0 +1,83 @@
+[
+  {
+    "provider": "ashby",
+    "slug": "Marathon Fusion",
+    "company": "Marathon Fusion",
+    "evidence": "https://www.marathonfusion.com/careers/"
+  },
+  {
+    "provider": "ashby",
+    "slug": "ghost",
+    "company": "Ghost",
+    "evidence": "https://ghost.ai/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "alljoined",
+    "company": "Alljoined",
+    "evidence": "https://jobs.ashbyhq.com/alljoined"
+  },
+  {
+    "provider": "ashby",
+    "slug": "whitecircle",
+    "company": "WhiteCircle",
+    "evidence": "https://whitecircle.com/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "reflectionai",
+    "company": "Reflection AI",
+    "evidence": "https://reflection.ai/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "Ricursive Intelligence",
+    "company": "Ricursive Intelligence",
+    "evidence": "https://www.ricursive.com/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "recursive-superintelligence",
+    "company": "Recursive Superintelligence",
+    "evidence": "https://recursive.com/join-us"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "emergentlabsinc",
+    "company": "Emergent",
+    "evidence": [
+      "https://emergent.sh/careers",
+      "https://job-boards.greenhouse.io/emergentlabsinc"
+    ]
+  },
+  {
+    "provider": "ashby",
+    "slug": "spaitial",
+    "company": "SpAItial",
+    "evidence": "https://spaitial.ai/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "axiommath",
+    "company": "Axiom Math",
+    "evidence": "https://axiommath.ai/careers/"
+  },
+  {
+    "provider": "recruitee",
+    "slug": "aikidosecurity",
+    "company": "Aikido Security",
+    "evidence": "https://www.aikido.dev/company/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "liquid-ai",
+    "company": "Liquid AI",
+    "evidence": "https://www.liquid.ai/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "typesafe-ai",
+    "company": "TypeSafe AI",
+    "evidence": "https://jobs.ashbyhq.com/typesafe-ai"
+  }
+]

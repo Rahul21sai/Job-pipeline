@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from functools import lru_cache
 from dataclasses import dataclass
 from datetime import date
 import hashlib
@@ -119,7 +120,22 @@ def _resolve(host):
     return str(min(addresses, key=lambda addr: addr.version))
 
 
-async def _get(url, address, *, robots=False):
+@lru_cache(maxsize=1)
+def _tls():
+    # Reuse the verified CA bundle across sites. Each request still has its own
+    # cookies, TCP connection, pinned address and certificate hostname check.
+    return httpx.create_ssl_context(trust_env=False)
+
+
+class PageRedirect(watch.WatchError):
+    """No automatic redirects. A review tool may inspect the destination."""
+
+    def __init__(self, status, location):
+        super().__init__(f"Unexpected HTTP status {status}.")
+        self.location = location
+
+
+async def _get(url, address, *, robots=False, review_redirects=False):
     host = _host(url)
     # Pin the validated IP for both requests. Keep the employer hostname for
     # HTTP routing, TLS SNI and certificate verification. Never reuse cookies.
@@ -127,13 +143,16 @@ async def _get(url, address, *, robots=False):
     headers = {"Host": host, "User-Agent": _AGENT + "/1.0", "Accept-Encoding": "identity",
                "Accept": "text/plain" if robots else "text/html"}
     limit = 512_000 if robots else _MAX_HTML
-    async with httpx.AsyncClient(timeout=6, trust_env=False, follow_redirects=False) as client:
+    async with httpx.AsyncClient(timeout=6, trust_env=False, follow_redirects=False,
+                                 verify=_tls()) as client:
         async with client.stream("GET", target, headers=headers,
                                  extensions={"sni_hostname": host}) as response:
             if response.status_code == 429:
                 raise watch.Limited(response.headers.get("Retry-After"))
             if robots and response.status_code in (404, 410):
                 return ""
+            if (not robots or review_redirects) and response.status_code in {301, 302, 303, 307, 308}:
+                raise PageRedirect(response.status_code, response.headers.get("location", ""))
             if response.status_code != 200:
                 raise watch.WatchError(f"Unexpected HTTP status {response.status_code}.")
             content_type = response.headers.get("content-type", "").split(";")[0].lower().strip()

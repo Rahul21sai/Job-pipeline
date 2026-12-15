@@ -11,7 +11,7 @@ import math
 import re
 from datetime import date, datetime
 
-from .. import config
+from . import board_registry
 from .base import JobPosting, fetch, html_to_text
 
 GREENHOUSE_URL = "https://boards-api.greenhouse.io/v1/boards/{token}/jobs"
@@ -22,6 +22,17 @@ ASHBY_URL = ("https://api.ashbyhq.com/posting-api/job-board/{token}"
 
 class BoardError(RuntimeError):
     pass
+
+
+class UnsupportedBoard(BoardError):
+    """A retired board or a known employer identity mismatch."""
+
+
+def _company(kind: str, token: str, company: str | None) -> str:
+    name, reason = board_registry.board_info(kind, token)
+    if reason:
+        raise UnsupportedBoard(reason)
+    return company or name
 
 
 def _json(url: str):
@@ -139,6 +150,7 @@ def greenhouse(token: str, company: str | None = None,
     needed is the title and location. `jf apply` re-fetches the full JD from the
     posting URL for the one job actually being applied to.
     """
+    company = _company("greenhouse", token, company)
     url = GREENHOUSE_URL.format(token=token)
     if with_content:
         url += "?content=true"
@@ -150,7 +162,7 @@ def greenhouse(token: str, company: str | None = None,
         out.append(JobPosting(
             source=f"greenhouse:{token}",
             board_posting_id=str(job.get("id") or ""),
-            company=company or config.company_name(token),
+            company=company,
             title=job.get("title", ""),
             location=location,
             url=job.get("absolute_url", ""),
@@ -164,6 +176,7 @@ def greenhouse(token: str, company: str | None = None,
 
 
 def lever(token: str, company: str | None = None, *, get_json=None) -> list[JobPosting]:
+    company = _company("lever", token, company)
     payload = (get_json or _json)(LEVER_URL.format(token=token))
     out: list[JobPosting] = []
     for job in _jobs(payload, "Lever"):
@@ -172,7 +185,7 @@ def lever(token: str, company: str | None = None, *, get_json=None) -> list[JobP
         out.append(JobPosting(
             source=f"lever:{token}",
             board_posting_id=str(job.get("id") or ""),
-            company=company or config.company_name(token),
+            company=company,
             title=job.get("text", ""),
             location=categories.get("location", ""),
             employment_type=categories.get("commitment") or "",
@@ -184,6 +197,7 @@ def lever(token: str, company: str | None = None, *, get_json=None) -> list[JobP
 
 
 def ashby(token: str, company: str | None = None, *, get_json=None) -> list[JobPosting]:
+    company = _company("ashby", token, company)
     payload = (get_json or _json)(ASHBY_URL.format(token=token))
     out: list[JobPosting] = []
     for job in _jobs(payload, "Ashby", "jobs"):
@@ -196,7 +210,7 @@ def ashby(token: str, company: str | None = None, *, get_json=None) -> list[JobP
         out.append(JobPosting(
             source=f"ashby:{token}",
             board_posting_id=str(job.get("id") or ""),
-            company=company or config.company_name(token),
+            company=company,
             title=job.get("title", ""),
             location=loc,
             employment_type=job.get("employmentType") or "",

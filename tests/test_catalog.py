@@ -8,6 +8,34 @@ from jobfinder.profile import Profile
 from jobfinder.web import app
 
 
+def test_catalog_scans_display_skills_only_for_page_and_keeps_full_text_private(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "jobs.db")
+    rows = [JobPosting("greenhouse:example", "Example", f"Engineer {i}", "India",
+                       f"https://job-boards.greenhouse.io/example/jobs/{i}",
+                       "<p>Python developer</p> " + "Build software. " * 40 + "Internal tail")
+            for i in range(5)]
+    with store.session() as conn:
+        store.save_market_catalog(conn, rows, personal_fingerprints=set())
+    calls = []
+    skills = catalog._skills
+
+    def counted(text):
+        calls.append(text)
+        return skills(text)
+
+    monkeypatch.setattr(catalog, "_skills", counted)
+    result = catalog.catalog_jobs(view="all", q="", limit=2, offset=1)
+    assert result["total"] == 5
+    assert len(calls) == 2
+    for job in result["jobs"]:
+        assert "Python" in job["skills"]
+        assert job["summary"].startswith("Python developer")
+        assert job["summary"].endswith("…")
+        assert "_display_text" not in job
+        assert job["description"] == ""
+        assert "Internal tail" not in str(job)
+
+
 def test_catalog_separates_browse_and_profile_and_persists_bookmarks(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "catalog.db")
     preferences = Profile(target_titles=["Backend Engineer", "Software Engineer", "SDE"],

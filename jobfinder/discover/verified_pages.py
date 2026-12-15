@@ -1,0 +1,630 @@
+"""Verify direct job-detail links found on indexed employer pages, locally only.
+
+The collector consumes published leads. It does not search the web, submit forms,
+run scripts, follow redirects, or write to the job database.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections import Counter, defaultdict
+from contextlib import contextmanager
+import csv
+from datetime import datetime, timezone
+import gzip
+from hashlib import sha256
+from html.parser import HTMLParser
+import json
+import os
+import re
+import time
+from urllib.parse import urlsplit
+
+from tools.review_company_sources import Review, _safe_url
+from .. import config, source_watch
+from ..page_index import clean, _cell
+from . import crawl_pages, listing_leads
+from .base import canonical_job_url, html_to_text
+from .page_feed import deadline as posting_deadline
+
+# Only manually reconciled shared company labels. These names describe the
+# actual employer, not an inferred office, subsidiary, or country location.
+_ALIASES = {
+    "Luxoft / Luxoft (a DXC company) / Luxoft (part of DXC)": "Luxoft",
+    "Deliveroo / Deliveroo Tech": "Deliveroo",
+    "Plaid / Plaid India": "Plaid",
+    "Slack / Slack Technologies": "Slack",
+    "Wise / Wise Platform": "Wise",
+    "Appnovation / Appnovation Technologies": "Appnovation",
+    "RapidOps / Rapidops Solutions": "RapidOps",
+    "Scaler / Scaler Academy": "Scaler",
+}
+_CSV_STATES = {"Potential openings", "Page indexed"}
+_DAY = 86400
+_MAX_AGE = _DAY
+_BLOCKED = re.compile(r"robots|401|403|429|rate limited|restricted|public addresses", re.I)
+
+
+def _rows(path):
+    with path.open(encoding="utf8") as stream:
+        for line in stream:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                yield row
+
+
+def _when(value):
+    try:
+        stamp = datetime.fromisoformat(value)
+        return stamp.timestamp() if stamp.tzinfo else 0
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 0
+
+
+def _current(stamp, now):
+    return -300 <= now - _when(stamp) < _MAX_AGE
+
+
+def _fallback_names(reviewed):
+    """Use individual pages only when every reviewed board has a current negative result."""
+    if not reviewed:
+        return set()
+    from .. import coverage
+    try:
+        now = time.time()
+        negative = {r["id"] for r in coverage.status()["targets"]
+                    if r.get("state") in ("failed", "empty") and r.get("jobs") == 0
+                    and _current(r.get("checked_at"), now)}
+        return {name for name, record in reviewed.items()
+                if not record.get("review_flags") and isinstance(record.get("targets"), list)
+                and record["targets"] and set(record["targets"]) <= negative}
+    except (AttributeError, KeyError, OSError, TypeError, ValueError, RuntimeError):
+        # A missing coverage snapshot is not evidence that a board is empty.
+        return set()
+
+
+def _stopped(stop):
+    return stop is not None and (stop() if callable(stop) else stop.is_set())
+
+
+@contextmanager
+def _reservation(base):
+    """Process-safe nonblocking file lock released even on an interrupted run."""
+    with (base / "verification.lock").open("a+b") as f:
+        f.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        yield True
+
+
+def _inventory(base):
+    with (base.parent / "company-search-coverage.csv").open(encoding="utf-8-sig", newline="") as f:
+        register = {r["company"]: r for r in csv.DictReader(f)}
+    # Refresh ownership from the actual published pages, even if the optional
+    # coverage CSV still describes the previous scan.
+    connected = {k for k, row in register.items() if row["coverage"] == "Connected"}
+    reviewed = {}
+    if (base / "companies.jsonl").exists():
+        for record in _rows(base / "companies.jsonl"):
+            if record.get("company") and record.get("state"):
+                if record["state"] == "Connected":
+                    connected.add(record["company"])
+                    reviewed[record["company"]] = record
+                else:
+                    connected.discard(record["company"])
+                    reviewed.pop(record["company"], None)
+    fallback = _fallback_names(reviewed)
+    skip = connected - fallback
+    companies = {k: row for k, row in register.items() if k not in connected and row["coverage"] in _CSV_STATES}
+    owners = defaultdict(set)
+    portals = defaultdict(set)
+    for name, row in register.items():
+        if name in skip:
+            continue
+        for seed in [row["primary_link"], *row["alternate_links"].split("|")]:
+            if seed.strip():
+                owners[seed.strip()].add(name)
+    for seed, labels in source_watch.inventory().items():
+        for name, kind, _ in labels:
+            if name not in skip:
+                (portals if kind == "portal" else owners)[seed].add(name)
+    provenance = defaultdict(set)
+    aggregators = defaultdict(set)
+    blocked = {}
+    for row in _rows(base / "live.jsonl"):
+        for step in row.get("trail", []):
+            url = step["url"]
+            if step.get("file"):
+                provenance[url].update(owners[row["seed"]])
+                aggregators[url].update(portals[row["seed"]])
+            if _BLOCKED.search(step.get("state", "")):
+                host = urlsplit(url).hostname
+                blocked[host] = max(blocked.get(host, 0), _when(row["checked_at"]) + _DAY, row.get("retry_at", 0))
+    sources = {}
+    by_company = defaultdict(list)
+    for row in _rows(base / "search-pages.jsonl"):
+        names = provenance[row["url"]].intersection([row["company"], *row["company"].split(" / ")])
+        if names:
+            sources[row["url"]] = row["company"]
+            for name in names:
+                companies.setdefault(name, {**register.get(name, {}), "board_fallback": name in fallback})
+                by_company[name].append((row["url"], row["checked_at"]))
+        elif row["company"] in aggregators[row["url"]]:
+            sources[row["url"]] = row["company"]
+            by_company[row["company"]].append((row["url"], row["checked_at"]))
+    leads = {}
+    for row in _rows(base / "search-leads.jsonl"):
+        source, owner, url = row["source_url"], row["company"], row["url"]
+        if owner != sources.get(source):
+            continue
+        names = sorted(provenance[source].intersection([owner, *owner.split(" / ")]))
+        portal = not names and owner in aggregators[source]
+        if not names and not portal:
+            continue
+        employer = _ALIASES.get(owner, owner if portal or names == [owner] else "")
+        # Experis advertises roles for clients and is not evidence of hiring
+        # by Modis, despite the supplied company link pointing to that site.
+        if employer == "Modis (Global)":
+            employer = ""
+        try:
+            safe = (not source_watch._manual(url) and _safe_url(url, url) == url
+                    and listing_leads._href(source, crawl_pages._host(source), url) == url)
+        except ValueError:
+            safe = False
+        if portal:
+            # Topic indexes and sign-in-only listings are not individual roles.
+            if (urlsplit(source).hostname != urlsplit(url).hostname
+                    or owner in {"Virtual Vocations", "Michael Page India"}
+                    or (owner == "Randstad India" and not re.search(r"_\w+\d+/?$", urlsplit(url).path))):
+                continue
+        leads[url] = {**row, "company": employer, "names": names, "safe": safe, "portal": portal,
+                      "board_fallback": bool(fallback.intersection(names))}
+    return companies, by_company, leads, blocked
+
+
+def _path(base, url):
+    return base / "detail-pages" / (sha256(url.encode()).hexdigest() + ".html.gz")
+
+
+def _cache(base):
+    path = base / "detail-log.jsonl"
+    return {row["url"]: row for row in _rows(path)} if path.exists() else {}
+
+
+def _write_cache(path, rows):
+    temp = path.with_suffix(".new")
+    with temp.open("w", encoding="utf8") as stream:
+        for row in rows:
+            print(json.dumps(row, ensure_ascii=False), file=stream)
+    temp.replace(path)
+
+
+async def _fetch(base, inventory, stop=None, progress=None):
+    _, _, leads, deadlines = inventory
+    cache = _cache(base)
+    log = base / "detail-log.jsonl"
+    (base / "detail-pages").mkdir(parents=True, exist_ok=True)
+    for url, row in cache.items():
+        host = urlsplit(url).hostname
+        if row.get("retry_at"):
+            deadlines[host] = max(deadlines.get(host, 0), row["retry_at"])
+    queues = defaultdict(list)
+    now = time.time()
+    for url, lead in leads.items():
+        host = urlsplit(url).hostname
+        if not lead["company"] or not lead["safe"] or not _current(lead["checked_at"], now):
+            continue
+        previous = cache.get(url, {})
+        next_check = previous.get("next_check", 0)
+        if previous.get("state") == "Read":
+            if not _current(previous.get("checked_at"), now):
+                next_check = 0
+            elif not lead["portal"]:
+                next_check = min(next_check, _when(previous.get("checked_at")) + 3600)
+        if deadlines.get(host, 0) > now or next_check > now:
+            continue
+        queues[host].append(url)
+    for host, queue in queues.items():
+        queue.sort(key=lambda url: (url in cache, _when(cache.get(url, {}).get("checked_at")),
+                                    not listing_leads._PRIORITY.search(leads[url]["title"])))
+    _write_cache(log, cache.values())
+
+    def save(row, html):
+        dest = _path(base, row["url"])
+        temp = dest.with_suffix(".tmp")
+        temp.write_bytes(gzip.compress(html.encode("utf8"), compresslevel=1))
+        temp.replace(dest)
+
+    client = Review(on_read=save, concurrency=7)
+    updates = 0
+    with log.open("a", encoding="utf8") as output:
+        async def worker(host, urls):
+            nonlocal updates
+            # The Speedrun portfolio can publish 200 current job links on one
+            # page. Finish that bounded set serially, respecting publisher delays.
+            limit = 300
+            if all(leads[u]["portal"] for u in urls):
+                limit = 200 if host == "speedrun-talent-network.com" else 32
+            for url in urls[:limit]:
+                if _stopped(stop):
+                    return
+                retry = 0
+                try:
+                    response = await client._one(url)
+                    state = response["state"]
+                except Exception as exc:
+                    # Do not persist response body, query parameters or exception details.
+                    message = str(exc)
+                    if _BLOCKED.search(message):
+                        state = "Restricted"
+                        retry = max(time.time() + _DAY, client.retry_at.get(host, 0))
+                    elif re.search(r"\b(?:404|410)\b", message):
+                        state = "Gone"
+                    else:
+                        state = "Unavailable"
+                ttl = _DAY if state in ("Restricted", "Gone") else (
+                    6 * 3600 if state == "Read" and leads[url]["portal"] else 3600)
+                record = dict(url=url, checked_at=source_watch._stamp(), state=state,
+                              next_check=time.time() + ttl, retry_at=retry)
+                print(json.dumps(record), file=output, flush=True)
+                cache[url] = record
+                updates += 1
+                if progress and updates % 50 == 0:
+                    progress(cache)
+                if retry:
+                    deadlines[host] = retry
+                    return
+
+        await asyncio.gather(*(worker(host, queue) for host, queue in queues.items()))
+    return cache
+
+
+_CLOSED = re.compile(
+    r"(?:position|opening|vacancy|role|job|requisition) (?:is |has been |was )?(?:closed|filled|expired|"
+    r"no longer (?:available|accepting|open))|(?:no longer accepting|not accepting) applications|"
+    r"applications (?:have )?closed|page not found|(?:this )?job (?:is )?not found", re.I)
+_BODY = re.compile(r"\b(?:responsibilit(?:y|ies)|what you(?:'|’)?ll|what you will|qualifications?|requirements?|"
+                   r"must have|your role|about (?:the|this) (?:job|role|position)|your profile|"
+                   r"who you are|experience (?:in|with|of|required)|years? (?:of )?experience|"
+                   r"skills required|job description|key skills|what we.re looking for)\b", re.I)
+_APPLY = re.compile(r"\b(?:apply(?: now| here| for (?:this )?(?:job|role|position))?|submit application)\b", re.I)
+
+
+def _words(text):
+    return " ".join(re.findall(r"[^\W_]+", text.casefold())) if isinstance(text, str) else ""
+
+
+def _title_matches(title, candidate):
+    left, right = _words(title), _words(candidate)
+    if not left or not right:
+        return False
+    # Permit a suffix such as the job ID or city but never accept "Developer"
+    # as a match for "Senior Java Developer".
+    if left == right:
+        return True
+    if len(left) <= 8 or not right.startswith(left + " ") or len(right) > len(left) + 45:
+        return False
+    # A different seniority or job family on a recycled URL is not a suffix.
+    tail = right[len(left):].strip()
+    return not re.search(r"\b(?:i{1,3}|iv|[1-4]|senior|junior|staff|intern|internship|"
+                         r"director|manager|lead|principal|trainee|architect)\b", tail)
+
+
+def _tenant_matches(lead):
+    """An external ATS with no employer field must still identify the tenant."""
+    dest = urlsplit(lead["url"])
+    host = dest.hostname or ""
+    if not any(host == ats or host.endswith("." + ats) for ats in listing_leads._ATS):
+        return True
+    if host == urlsplit(lead["source_url"]).hostname:
+        return True
+    tenant = {host.split(".")[0], *dest.path.strip("/").lower().split("/")[:2]}
+    name = _words(lead["company"])
+    return name.replace(" ", "") in tenant or bool(name and name.split()[0] in tenant)
+
+
+def _same_employer(expected, actual):
+    if not actual:
+        return True
+    left, right = _words(expected), _words(actual)
+    if not right:
+        return False
+    if (left, right) == ("luxoft", "dxc luxoft"):
+        return True
+    return left == right or (right.startswith(left + " ") and bool(re.fullmatch(
+        r"(?:(?:communications?|technologies|pvt|private|inc|llc|corp|ltd|limited|plc) ?)+",
+        right[len(left) + 1:])))
+
+
+class _Detail(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.schema = []
+        self.skip = ""
+        self.headings = []
+        self.controls = []
+        self.body = []
+        self.heading = self.action = None
+        self.form = self.upload = self.ld = False
+
+    def handle_starttag(self, tag, attrs):
+        if self.skip:
+            return
+        attrs = dict(attrs)
+        if tag in {"script", "style", "svg", "noscript", "template", "iframe", "footer", "nav"}:
+            self.skip = tag
+            self.ld = tag == "script" and (attrs.get("type") or "").lower().strip() == "application/ld+json"
+        elif tag in ("h1", "h2", "title"):
+            self.heading = (tag, [])
+        elif (tag in ("a", "button") and "disabled" not in attrs and attrs.get("aria-disabled") != "true"
+              and (tag == "button" or (attrs.get("href") or "").strip().lower().startswith(
+                  ("https://", "/", "#", "mailto:", "./", "../")))):
+            self.action = (tag, [attrs.get("aria-label") or ""])
+        elif tag == "form":
+            self.form = True
+        elif tag == "input":
+            if attrs.get("type") == "file":
+                self.upload = True
+            if attrs.get("type") == "submit" and "disabled" not in attrs:
+                self.controls.append(attrs.get("value") or "")
+
+    def handle_data(self, data):
+        if self.skip:
+            if self.ld and len(self.schema) < 20:
+                from .static_jobs import _linked
+                try:
+                    self.schema.extend(_linked(json.loads(data)))
+                except (ValueError, RecursionError):
+                    pass
+            return
+        if self.heading:
+            self.heading[1].append(data)
+        if self.action:
+            self.action[1].append(data)
+        if data.strip() and len(self.body) < 20000:
+            self.body.append(data)
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            if tag == self.skip:
+                self.skip = ""
+                self.ld = False
+            return
+        if self.heading and self.heading[0] == tag:
+            self.headings.append(clean(" ".join(self.heading[1])))
+            self.heading = None
+        if self.action and self.action[0] == tag:
+            self.controls.append(clean(" ".join(self.action[1])))
+            self.action = None
+
+
+def _location(job):
+    from .static_jobs import _address, _list
+    locations = [_address(item) for item in _list(job.get("jobLocation"))[:6]]
+    if job.get("jobLocationType") == "TELECOMMUTE":
+        locations.append("Remote")
+    return clean("; ".join(dict.fromkeys(filter(None, locations))))[:230]
+
+
+def _visible_place(company, text):
+    """Read explicit location labels in the verified role, never infer from its source."""
+    rules = {
+        "Avaamo": r"· ([\w ,.-]{2,70}) · (?:Full|Part)[- ]time",
+        "Kissflow": r"Work Location:\s*([\w &,.-]{2,80}?)\s+Apply",
+        "SuperOps": r"Location\s+([\w ,.-]{2,80}?)\s+Nature of job",
+        "GlobalLogic": r"Location:\s*([\w ,.-]{2,80}?) (?:Designation|Experience|Job Function)",
+    }
+    match = re.search(rules[company], text[:950], re.I) if company in rules else None
+    return match[1].strip() if match else ""
+
+
+def _job(lead, html, stamp):
+    """Require one matching JobPosting or an employer's titled role with a real application control."""
+    if not lead.get("company") or not lead.get("safe"):
+        return None
+    parser = _Detail()
+    parser.feed(html)
+    parser.close()
+    body = clean(" ".join(parser.body))[:120000]
+    title, company = lead["title"], lead["company"]
+    if _CLOSED.search(body[:3500]) or len(parser.schema) > 1:
+        return None
+    row = dict(company=company, title=title, url=lead["url"], source_url=lead["source_url"],
+               checked_at=stamp, posted_at="", valid_through="", location=lead.get("location", ""))
+    if parser.schema:
+        job = parser.schema[0]
+        if not _title_matches(title, job.get("title")):
+            return None
+        link = job.get("url")
+        if link is not None and (not isinstance(link, str) or canonical_job_url(link) != canonical_job_url(lead["url"])):
+            return None
+        org = job.get("hiringOrganization")
+        actual = org.get("name", "") if isinstance(org, dict) else org
+        if not actual and not _tenant_matches(lead):
+            return None
+        if lead.get("portal"):
+            if (not isinstance(actual, str) or not 2 <= len(actual) <= 135
+                    or not _words(actual) or re.search(r"[<>{}@]|https?://", actual, re.I)
+                    or re.search(r"\b(?:confidential|anonymous|undisclosed|not disclosed|our client)\b", actual, re.I)
+                    or _words(company).split()[0] in _words(actual).split()):
+                return None
+            row["company"] = clean(actual)
+        elif not _same_employer(company, actual):
+            if not (company == "Slack" and _words(actual) == "100 salesforce inc" and
+                    "slack" in _words(title).split() and urlsplit(lead["url"]).path.startswith("/Slack/")):
+                return None
+            row["company"] = "Salesforce"
+        posted = job.get("datePosted") or ""
+        deadline = job.get("validThrough") or ""
+        if not isinstance(posted, str) or not isinstance(deadline, str):
+            return None
+        try:
+            if deadline and posting_deadline(deadline).timestamp() <= time.time():
+                return None
+            if posted and datetime.fromisoformat(posted).date() > datetime.now(timezone.utc).date():
+                return None
+        except (ValueError, TypeError, OverflowError):
+            return None
+        description = job.get("description")
+        if not isinstance(description, str):
+            return None
+        description = clean(html_to_text(description))
+        if len(description) < 180 or _CLOSED.search(description[:2500]):
+            return None
+        row.update(evidence="JobPosting", title=clean(job["title"])[:240], description=description[:12000],
+                   location=_location(job) or row["location"], posted_at=posted[:10], valid_through=deadline)
+    else:
+        if lead.get("portal") or not _tenant_matches(lead) or not any(_title_matches(title, h) for h in parser.headings):
+            return None
+        apply = any(_APPLY.search(text) for text in parser.controls if len(text) < 110)
+        if not apply and not (parser.form and parser.upload and _APPLY.search(body)):
+            return None
+        start = body.lower().find(title.lower())
+        if start < 0:
+            return None
+        # Drop site navigation and text after the job itself. Never fetch an
+        # application form or copy any form-field values into the description.
+        description = re.split(r"\b(?:related job openings|similar jobs|apply for this job|"
+                               r"submit your application|other open positions)\b", body[start:],
+                               maxsplit=1, flags=re.I)[0]
+        if len(description) < 350 or not _BODY.search(description[:7000]) or _CLOSED.search(description):
+            return None
+        row.update(evidence="Role and application control", description=description[:12000],
+                   location=_visible_place(company, description) or row["location"])
+    return row
+
+
+_FIELDS = ["company", "state", "pages", "leads", "checked", "verified", "restricted",
+           "remaining", "checked_at", "detail"]
+
+
+def _write_csv(path, rows):
+    temp = path.with_suffix(".new")
+    with temp.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=_FIELDS)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: _cell(v) for k, v in row.items()})
+    temp.replace(path)
+
+
+def _publish(base, inventory, cache, stop=None):
+    companies, indexed, leads, cooldown = inventory
+    counts = defaultdict(Counter)
+    last = {}
+    jobs = {}
+    now = time.time()
+    reasons = defaultdict(Counter)
+    verdicts = base / "detail-verdicts.jsonl"
+    old = {r["url"]: r for r in _rows(verdicts)} if verdicts.exists() else {}
+    results = []
+    for url, lead in leads.items():
+        if _stopped(stop):
+            return None
+        state = cache.get(url, {})
+        stamp = state.get("checked_at", "")
+        host = urlsplit(url).hostname
+        finished = restricted = False
+        job = None
+        if not lead["company"]:
+            reason = "Identity review"
+        elif not lead["safe"]:
+            reason = "Unsafe or unsupported link"
+        elif not _current(lead["checked_at"], now):
+            reason = "Listing needs refresh"
+        elif stamp and _current(stamp, now):
+            finished = True
+            reason = state["state"]
+            restricted = reason == "Restricted"
+            if reason == "Read":
+                reason = "Unconfirmed details"
+                fingerprint = [3, stamp, lead["company"], lead["title"], lead["source_url"],
+                               lead.get("location", ""), lead.get("portal", False)]
+                prior = old.get(url, {})
+                if fingerprint == prior.get("fingerprint"):
+                    job = prior["job"]
+                else:
+                    try:
+                        with gzip.open(_path(base, url), "rt", encoding="utf8") as f:
+                            html = f.read(crawl_pages._MAX_HTML + 1)
+                        if len(html) <= crawl_pages._MAX_HTML:
+                            job = _job(lead, html, stamp)
+                    except (ValueError, OSError, EOFError, TypeError, KeyError,
+                            RecursionError, AssertionError, OverflowError):
+                        reason = "Unreadable details"
+                if job and job.get("valid_through"):
+                    try:
+                        if posting_deadline(job["valid_through"]).timestamp() <= now:
+                            job = None
+                    except (TypeError, ValueError, OverflowError):
+                        job = None
+                results.append(dict(url=url, fingerprint=fingerprint, job=job))
+                if job:
+                    # Carry only the labels proven by this employer page. A
+                    # portal's name is never a candidate employer alias.
+                    labels = [] if lead.get("portal") else sorted(set(lead["names"]))
+                    jobs[canonical_job_url(url)] = dict(job, board_fallback=lead.get("board_fallback", False),
+                                                        employer_labels=labels)
+                    reason = "Verified"
+        elif cooldown.get(host, 0) > now:
+            reason = "Cooldown"
+            restricted = True
+        else:
+            reason = "Pending"
+        for name in lead["names"] or [lead["company"]]:
+            counts[name].update(leads=1, checked=int(finished), verified=int(bool(job)),
+                                restricted=int(restricted), remaining=int(reason == "Pending"))
+            reasons[name][reason] += 1
+            last[name] = max(last.get(name, ""), stamp)
+    rows = []
+    portals = {lead["company"] for lead in leads.values() if lead.get("portal")}
+    portal_rows = []
+    for company in sorted(set(companies) | portals):
+        pages = indexed[company]
+        count = counts[company]
+        state = ("Verified" if count["verified"] else "Pending" if count["remaining"] else
+                 "Restricted" if count["restricted"] else "Identity review" if reasons[company]["Identity review"]
+                 else "Unconfirmed" if count["leads"] else "No direct links" if pages else "Review source")
+        detail = ", ".join(f"{k} {v}" for k, v in sorted(reasons[company].items()))
+        if companies.get(company, {}).get("board_fallback"):
+            detail = "Individual page fallback. " + (detail or "No direct posting links captured.")
+        target = portal_rows if company in portals else rows
+        target.append(dict(company=company, state=state, pages=len(pages),
+                         **{key: count[key] for key in ("leads", "checked", "verified", "restricted", "remaining")},
+                         checked_at=last.get(company) or max((p[1] for p in pages), default=""),
+                         detail=detail or "No direct posting captured. This does not establish zero openings."))
+    if _stopped(stop):
+        return None
+    _write_cache(verdicts, results)
+    _write_cache(base / "verified-jobs.jsonl", jobs.values())
+    _write_csv(base.parent / "page-verification.csv", rows)
+    _write_csv(base.parent / "portal-verification.csv", portal_rows)
+    return dict(companies=len(rows), leads=len(leads), verified=len(jobs),
+                employers=len({j["company"] for j in jobs.values()}), states=dict(Counter(r["state"] for r in rows)))
+
+
+def refresh(stop=None):
+    """Synchronous local hook, after source publication. Resume from a per-link ledger."""
+    if config.hosted() or _stopped(stop):
+        return None
+    base = source_watch.root()
+    if not (base.parent / "company-search-coverage.csv").exists():
+        return None
+    with _reservation(base) as acquired:
+        if not acquired:
+            return None
+        inventory = _inventory(base)
+        if not inventory[0]:
+            return None
+        cache = asyncio.run(_fetch(base, inventory, stop))
+        return _publish(base, inventory, cache, stop)

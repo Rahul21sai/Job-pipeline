@@ -1,0 +1,1350 @@
+[
+  {
+    "provider": "ashby",
+    "slug": "Plaud",
+    "company": "Plaud",
+    "evidence": "https://www.plaud.ai/pages/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "Snyk",
+    "company": "Snyk",
+    "evidence": "https://snyk.io/careers/all-jobs/"
+  },
+  {
+    "provider": "ashby",
+    "slug": "applausejobs",
+    "company": "Applause",
+    "evidence": "https://www.applause.com/job-opportunities/position/"
+  },
+  {
+    "provider": "ashby",
+    "slug": "artie",
+    "company": "Artie",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/artie?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "atlan",
+    "company": "Atlan",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/atlan?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "attio",
+    "company": "Attio",
+    "evidence": "https://attio.com/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "chainalysis-careers",
+    "company": "Chainalysis",
+    "evidence": "https://www.chainalysis.com/careers/job-openings/"
+  },
+  {
+    "provider": "ashby",
+    "slug": "chainalysis-government-solutions",
+    "company": "Chainalysis",
+    "evidence": "https://www.chainalysis.com/careers/job-openings/"
+  },
+  {
+    "provider": "ashby",
+    "slug": "checkout.com",
+    "company": "Checkout.com",
+    "evidence": "https://www.checkout.com/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "clickhouse",
+    "company": "ClickHouse",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/clickhouse?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "composio",
+    "company": "Composio",
+    "evidence": "https://composio.dev/"
+  },
+  {
+    "provider": "ashby",
+    "slug": "deliveroo",
+    "company": "Deliveroo",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/deliveroo?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "ema",
+    "company": "Ema",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/ema?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "gumloop",
+    "company": "Gumloop",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/gumloop?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "hopper",
+    "company": "Hopper",
+    "evidence": "https://hopper.com/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "imagineart",
+    "company": "ImagineArt",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/imagineart?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "kayak",
+    "company": "KAYAK",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/kayak?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "namespace",
+    "company": "Namespace",
+    "evidence": "https://namespace.so/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "nubank",
+    "company": "Nubank",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/nubank?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "quora",
+    "company": "Quora",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/quora?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "sarvam",
+    "company": "Sarvam AI",
+    "evidence": "https://www.sarvam.ai/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "sentry",
+    "company": "Sentry",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/sentry?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "smallest",
+    "company": "Smallest.ai",
+    "evidence": "https://smallest.ai/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "spotdraft",
+    "company": "SpotDraft",
+    "evidence": "https://www.spotdraft.com/careers"
+  },
+  {
+    "provider": "ashby",
+    "slug": "substack",
+    "company": "Substack",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/substack?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "temporal",
+    "company": "Temporal",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/temporal?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "thoughtworks",
+    "company": "Thoughtworks",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/thoughtworks?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "trulioo",
+    "company": "Trulioo",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/trulioo?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "xero",
+    "company": "Xero",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/xero?includeCompensation=true"
+  },
+  {
+    "provider": "ashby",
+    "slug": "zilch",
+    "company": "Zilch",
+    "evidence": "https://api.ashbyhq.com/posting-api/job-board/zilch?includeCompensation=true"
+  },
+  {
+    "provider": "bamboohr",
+    "slug": "gitkraken",
+    "company": "GitKraken",
+    "evidence": "https://www.gitkraken.com/careers"
+  },
+  {
+    "provider": "bamboohr",
+    "slug": "piano",
+    "company": "Piano.io",
+    "evidence": "https://www.piano.io/company/careers"
+  },
+  {
+    "provider": "bamboohr",
+    "slug": "vendasta",
+    "company": "Vendasta",
+    "evidence": "https://www.vendasta.com/company/careers/"
+  },
+  {
+    "provider": "breezy",
+    "slug": "duolingo",
+    "company": "Duolingo",
+    "evidence": "https://careers.duolingo.com/"
+  },
+  {
+    "provider": "breezy",
+    "slug": "object-edge-inc",
+    "company": "Object Edge",
+    "evidence": "https://www.objectedge.com/careers"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "acquia",
+    "company": "Acquia",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/acquia/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "affirm",
+    "company": "Affirm",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/affirm/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "agoda",
+    "company": "Agoda",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/agoda/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "applovin",
+    "company": "AppLovin",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/applovin/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "appnovation",
+    "company": "Appnovation",
+    "evidence": "https://www.appnovation.com/careers"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "backblaze",
+    "company": "Backblaze",
+    "evidence": "https://www.backblaze.com/company/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "calendly",
+    "company": "Calendly",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/calendly/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "chargepoint",
+    "company": "ChargePoint",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/chargepoint/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "cockroachlabs",
+    "company": "Cockroach Labs",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/cockroachlabs/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "constantcontact",
+    "company": "Constant Contact",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/constantcontact/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "contentful",
+    "company": "Contentful",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/contentful/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "couchbaseinc",
+    "company": "Couchbase",
+    "evidence": "https://www.couchbase.com/careers/"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "coursera",
+    "company": "Coursera",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/coursera/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "deliveroo",
+    "company": "Deliveroo",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/deliveroo/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "duolingo",
+    "company": "Duolingo",
+    "evidence": "https://careers.duolingo.com/"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "epicgames",
+    "company": "Epic Games",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/epicgames/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "faire",
+    "company": "Faire",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/faire/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "godaddy",
+    "company": "GoDaddy",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/godaddy/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "grafanalabs",
+    "company": "Grafana Labs",
+    "evidence": "https://grafana.com/careers/"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "graphcore",
+    "company": "Graphcore",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/graphcore/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "gusto",
+    "company": "Gusto",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/gusto/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "highradius",
+    "company": "HighRadius",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/highradius/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "hubspotjobs",
+    "company": "HubSpot",
+    "evidence": "https://careers.hubspot.com/en/jobs/8355669/quote-to-cash-manager/"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "inmobi",
+    "company": "InMobi",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/inmobi/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "karya",
+    "company": "Karya",
+    "evidence": "https://www.karya.in/"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "khanacademy",
+    "company": "Khan Academy",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/khanacademy/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "lyft",
+    "company": "Lyft",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/lyft/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "netradyne",
+    "company": "Netradyne",
+    "evidence": "https://www.netradyne.com/company/careers"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "newrelic",
+    "company": "New Relic",
+    "evidence": "https://newrelic.com/careers"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "nuro",
+    "company": "Nuro",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/nuro/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "pingidentity",
+    "company": "Ping Identity",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/pingidentity/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "riotgames",
+    "company": "Riot Games",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/riotgames/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "roblox",
+    "company": "Roblox",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/roblox/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "saucelabs",
+    "company": "Sauce Labs",
+    "evidence": "https://saucelabs.com/careers"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "scaleai",
+    "company": "Scale AI",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/scaleai/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "singlestore",
+    "company": "SingleStore",
+    "evidence": "https://www.singlestore.com/careers/jobs/"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "sofi",
+    "company": "SoFi",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/sofi/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "sourcegraph91",
+    "company": "Sourcegraph",
+    "evidence": "https://sourcegraph.com/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "stabilityai",
+    "company": "Stability AI",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/stabilityai/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "sumup",
+    "company": "SumUp",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/sumup/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "tenableinc",
+    "company": "Tenable",
+    "evidence": "https://www.tenable.com/careers"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "togetherai",
+    "company": "Together AI",
+    "evidence": "https://www.together.ai/careers"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "tripadvisor",
+    "company": "TripAdvisor",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/tripadvisor/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "trivago",
+    "company": "Trivago",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/trivago/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "truecaller",
+    "company": "Truecaller",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/truecaller/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "typeform",
+    "company": "Typeform",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/typeform/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "upwork",
+    "company": "Upwork",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/upwork/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "valtech",
+    "company": "Valtech",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/valtech/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "veeamsoftware",
+    "company": "Veeam Software",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/veeamsoftware/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "waymo",
+    "company": "Waymo",
+    "evidence": "https://boards-api.greenhouse.io/v1/boards/waymo/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "zenoti",
+    "company": "Zenoti",
+    "evidence": "https://www.zenoti.com/company/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "algoscale",
+    "company": "Algoscale Technologies",
+    "evidence": "https://algoscale.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "algoworks",
+    "company": "Algoworks",
+    "evidence": "https://www.algoworks.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "biofuelcircle",
+    "company": "BiofuelCircle",
+    "evidence": "https://www.biofuelcircle.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "cloudthat",
+    "company": "CloudThat Technologies",
+    "evidence": "https://www.cloudthat.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "codingninjas",
+    "company": "Coding Ninjas",
+    "evidence": "https://www.codingninjas.com/"
+  },
+  {
+    "provider": "keka",
+    "slug": "comprinno",
+    "company": "Comprinno Technologies Pvt.Ltd",
+    "evidence": "https://comprinno.keka.com/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "cropinhrms",
+    "company": "Cropin",
+    "evidence": "https://www.cropin.com/career/"
+  },
+  {
+    "provider": "keka",
+    "slug": "gameberry",
+    "company": "Gameberry Labs",
+    "evidence": "https://gameberry.keka.com/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "ibexlabs",
+    "company": "Ibexlabs",
+    "evidence": "https://www.ibexlabs.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "icreativeaktiv",
+    "company": "iCreative Technologies",
+    "evidence": "https://www.icreativetechnologies.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "ihl",
+    "company": "India Health Link Pvt Ltd",
+    "evidence": "https://ihl.keka.com/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "infra360",
+    "company": "Infra360",
+    "evidence": "https://www.infra360.io/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "jupiter",
+    "company": "Jupiter",
+    "evidence": "https://jupiter.money/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "metaplore",
+    "company": "Metaplore Solutions",
+    "evidence": "https://metaplore.keka.com/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "narolainfotech",
+    "company": "Narola Infotech",
+    "evidence": "https://www.narolainfotech.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "openfinancial",
+    "company": "Open Financial Technologies",
+    "evidence": "https://open.money/company/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "popclub",
+    "company": "Poptech Growth Private Limited",
+    "evidence": "https://popclub.keka.com/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "raise",
+    "company": "Dhan",
+    "evidence": "https://dhan.co/career/"
+  },
+  {
+    "provider": "keka",
+    "slug": "signzy",
+    "company": "Signzy",
+    "evidence": "https://www.signzy.com/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "teachmint",
+    "company": "Teachmint",
+    "evidence": "https://www.teachmint.com/careers"
+  },
+  {
+    "provider": "keka",
+    "slug": "techahead",
+    "company": "TechAhead",
+    "evidence": "https://www.techaheadcorp.com/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "webklipper",
+    "company": "WebEngage",
+    "evidence": "https://webengage.com/current-openings/"
+  },
+  {
+    "provider": "keka",
+    "slug": "wingify",
+    "company": "Wingify",
+    "evidence": "https://wingify.com/company/careers/"
+  },
+  {
+    "provider": "keka",
+    "slug": "zymr",
+    "company": "Zymr",
+    "evidence": "https://www.zymr.com/careers"
+  },
+  {
+    "provider": "lever",
+    "slug": "acceldata",
+    "company": "Acceldata",
+    "evidence": "https://www.acceldata.io/careers"
+  },
+  {
+    "provider": "lever",
+    "slug": "airslate",
+    "company": "airSlate",
+    "evidence": "https://instapage.com/careers"
+  },
+  {
+    "provider": "lever",
+    "slug": "cred",
+    "company": "Cred",
+    "evidence": "https://api.lever.co/v0/postings/cred?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "eleks",
+    "company": "ELEKS",
+    "evidence": "https://api.lever.co/v0/postings/eleks?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "fampay",
+    "company": "FamPay",
+    "evidence": "https://api.lever.co/v0/postings/fampay?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "gushwork",
+    "company": "Gushwork",
+    "evidence": "https://www.gushwork.ai/careers"
+  },
+  {
+    "provider": "lever",
+    "slug": "hevodata",
+    "company": "Hevo Data",
+    "evidence": "https://hevodata.com/careers/"
+  },
+  {
+    "provider": "lever",
+    "slug": "meesho",
+    "company": "Meesho",
+    "evidence": "https://api.lever.co/v0/postings/meesho?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "netomi",
+    "company": "Netomi",
+    "evidence": "https://api.lever.co/v0/postings/netomi?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "oneimpression",
+    "company": "One Impression",
+    "evidence": "https://api.lever.co/v0/postings/oneimpression?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "outreach",
+    "company": "Outreach",
+    "evidence": "https://api.lever.co/v0/postings/outreach?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "palantir",
+    "company": "Palantir",
+    "evidence": "https://www.palantir.com/careers"
+  },
+  {
+    "provider": "lever",
+    "slug": "paytmpayments",
+    "company": "Paytm Payments",
+    "evidence": "https://api.lever.co/v0/postings/paytmpayments?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "toptal",
+    "company": "Toptal",
+    "evidence": "https://api.lever.co/v0/postings/toptal?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "zeta",
+    "company": "Zeta",
+    "evidence": "https://api.lever.co/v0/postings/zeta?mode=json"
+  },
+  {
+    "provider": "lever",
+    "slug": "zoox",
+    "company": "Zoox",
+    "evidence": "https://api.lever.co/v0/postings/zoox?mode=json"
+  },
+  {
+    "provider": "oracle",
+    "slug": "fa-etvl-saasfaprod1",
+    "company": "Zensar",
+    "evidence": "https://fa-etvl-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+    "site": "CX_1"
+  },
+  {
+    "provider": "oracle",
+    "slug": "fa-ewji-saasfaprod1",
+    "company": "eClerx",
+    "evidence": "https://fa-ewji-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+    "site": "CX_1"
+  },
+  {
+    "provider": "oracle",
+    "slug": "fa-ewjt-saasfaprod1",
+    "company": "EXL Service",
+    "evidence": "https://fa-ewjt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/requisitions",
+    "site": "CX_2"
+  },
+  {
+    "provider": "oracle",
+    "slug": "iaaviz",
+    "company": "Icertis",
+    "evidence": "https://iaaviz.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Jobs-at-Icertis/",
+    "site": "CX_1"
+  },
+  {
+    "provider": "oracle",
+    "slug": "iacfgs",
+    "company": "Expleo Group",
+    "evidence": "https://iacfgs.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Expleo/jobs",
+    "site": "CX_1001"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "Deloitte6",
+    "company": "Deloitte",
+    "evidence": "https://www.deloitte.com/global/en/careers/job-search.html"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "Endava",
+    "company": "Endava",
+    "evidence": "https://www.endava.com/careers/jobs"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "Freshworks",
+    "company": "Freshworks",
+    "evidence": "https://www.freshworks.com/company/careers/"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "Netcompany1",
+    "company": "Netcompany",
+    "evidence": "https://netcompany.com/job/2018-171-Oslo/"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "SopraSteria1",
+    "company": "Sopra Steria",
+    "evidence": "https://careers.soprasteria.com/"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "Wavestone1",
+    "company": "Wavestone",
+    "evidence": "https://www.wavestone.com/en/careers/our-offers/"
+  },
+  {
+    "provider": "static",
+    "slug": "air-india",
+    "company": "Air India",
+    "evidence": "https://careers.airindia.com/search/?createNewAlert=false&q=&optionsFacetsDD_dept=&optionsFacetsDD_department=",
+    "url": "https://careers.airindia.com/search/?createNewAlert=false&q=&optionsFacetsDD_dept=&optionsFacetsDD_department="
+  },
+  {
+    "provider": "static",
+    "slug": "birlasoft",
+    "company": "Birlasoft",
+    "url": "https://jobs.birlasoft.com/search/",
+    "evidence": "https://www.birlasoft.com"
+  },
+  {
+    "provider": "static",
+    "slug": "cipla",
+    "company": "Cipla",
+    "evidence": "https://careers.cipla.com/go/Others/7883410/",
+    "url": "https://careers.cipla.com/go/Others/7883410/"
+  },
+  {
+    "provider": "static",
+    "slug": "creatio",
+    "company": "Creatio",
+    "url": "https://www.creatio.com/company/careers/job-openings",
+    "evidence": "https://www.creatio.com"
+  },
+  {
+    "provider": "static",
+    "slug": "drc-systems",
+    "company": "DRC Systems",
+    "evidence": "https://careers.drcsystems.com/",
+    "url": "https://careers.drcsystems.com/"
+  },
+  {
+    "provider": "static",
+    "slug": "drip",
+    "company": "Drip",
+    "evidence": "https://www.drip.com/careers",
+    "url": "https://www.drip.com/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "dxc-technology",
+    "company": "DXC Technology",
+    "url": "https://careers.dxc.com/",
+    "evidence": "https://www.dxc.com"
+  },
+  {
+    "provider": "static",
+    "slug": "experion-technologies",
+    "company": "Experion Technologies",
+    "url": "https://experionglobal.com/job-openings/",
+    "evidence": "https://www.experionglobal.com"
+  },
+  {
+    "provider": "static",
+    "slug": "girikon",
+    "company": "Girikon",
+    "evidence": "https://www.girikon.com/career/",
+    "url": "https://www.girikon.com/career/"
+  },
+  {
+    "provider": "static",
+    "slug": "gojek",
+    "company": "Gojek",
+    "url": "https://www.gojek.com/en-id/careers",
+    "evidence": "https://www.gojek.com/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "grab",
+    "company": "Grab",
+    "url": "https://www.grab.careers/en/jobs/",
+    "evidence": "https://grab.careers"
+  },
+  {
+    "provider": "static",
+    "slug": "grazitti-interactive",
+    "company": "Grazitti Interactive",
+    "url": "https://www.grazitti.com/company/careers/job-listing/",
+    "evidence": "https://www.grazitti.com"
+  },
+  {
+    "provider": "static",
+    "slug": "hero-motocorp",
+    "company": "Hero MotoCorp",
+    "url": "https://jobs.heromotocorp.com/search/?createNewAlert=false&q=&optionsFacetsDD_department=&locationsearch=",
+    "evidence": "https://www.heromotocorp.com/"
+  },
+  {
+    "provider": "static",
+    "slug": "hyland",
+    "company": "Hyland",
+    "url": "https://careers-hyland.icims.com/jobs/search?ss=1&hashed=-435679902&in_iframe=1",
+    "evidence": "https://careers-hyland.icims.com/jobs/search?ss=1&hashed=-435679902&in_iframe=1"
+  },
+  {
+    "provider": "static",
+    "slug": "intuit",
+    "company": "Intuit",
+    "url": "https://jobs.intuit.com/search-jobs?cid=directBookmarked_directBookmarked",
+    "evidence": "https://www.intuit.com"
+  },
+  {
+    "provider": "static",
+    "slug": "monday-com",
+    "company": "Monday.com",
+    "evidence": "https://monday.com/careers",
+    "url": "https://monday.com/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "multidots",
+    "company": "Multidots",
+    "evidence": "https://careers.multidots.com/",
+    "url": "https://careers.multidots.com/"
+  },
+  {
+    "provider": "static",
+    "slug": "neatlogs",
+    "company": "neatlogs",
+    "evidence": "https://neatlogs.com/careers",
+    "url": "https://neatlogs.com/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "netapp",
+    "company": "NetApp",
+    "url": "https://careers.netapp.com/search-jobs",
+    "evidence": "https://www.netapp.com/company/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "niqo-robotics",
+    "company": "Niqo Robotics",
+    "url": "https://niqorobotics.com/careers/",
+    "evidence": "https://niqorobotics.com"
+  },
+  {
+    "provider": "static",
+    "slug": "openenvoy",
+    "company": "OpenEnvoy",
+    "evidence": "https://www.openenvoy.com/careers",
+    "url": "https://www.openenvoy.com/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "opensea",
+    "company": "OpenSea",
+    "evidence": "https://opensea.io/careers",
+    "url": "https://opensea.io/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "pegasystems",
+    "company": "Pegasystems",
+    "url": "https://www.pega.com/about/careers/job-listings",
+    "evidence": "https://www.pega.com"
+  },
+  {
+    "provider": "static",
+    "slug": "rapid7",
+    "company": "Rapid7",
+    "url": "https://careers.rapid7.com/jobs/search",
+    "evidence": "https://www.rapid7.com"
+  },
+  {
+    "provider": "static",
+    "slug": "rapidops",
+    "company": "RapidOps",
+    "url": "https://www.rapidops.com/careers/",
+    "evidence": "https://www.rapidops.com"
+  },
+  {
+    "provider": "static",
+    "slug": "retool",
+    "company": "Retool",
+    "url": "https://retool.com/careers",
+    "evidence": "https://retool.com/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "scoro",
+    "company": "Scoro",
+    "url": "https://careers.scoro.com/",
+    "evidence": "https://www.scoro.com"
+  },
+  {
+    "provider": "static",
+    "slug": "shopify",
+    "company": "Shopify",
+    "url": "https://www.shopify.com/careers",
+    "evidence": "https://www.shopify.com"
+  },
+  {
+    "provider": "static",
+    "slug": "snowplow",
+    "company": "Snowplow",
+    "evidence": "https://snowplow.io/careers",
+    "url": "https://snowplow.io/careers"
+  },
+  {
+    "provider": "static",
+    "slug": "sun-pharma",
+    "company": "Sun Pharma",
+    "url": "https://careers.sunpharma.com/search/?createNewAlert=false&q=&optionsFacetsDD_customfield2=&locationsearch=",
+    "evidence": "https://sunpharma.com/careers/"
+  },
+  {
+    "provider": "static",
+    "slug": "tatvasoft",
+    "company": "TatvaSoft",
+    "evidence": "https://www.tatvasoft.com/career",
+    "url": "https://www.tatvasoft.com/career"
+  },
+  {
+    "provider": "static",
+    "slug": "technource",
+    "company": "Technource",
+    "url": "https://www.technource.com/career/",
+    "evidence": "https://www.technource.com"
+  },
+  {
+    "provider": "static",
+    "slug": "wise",
+    "company": "Wise",
+    "url": "https://wise.jobs/jobs",
+    "evidence": "https://www.wise.jobs"
+  },
+  {
+    "provider": "static",
+    "slug": "xicom-technologies",
+    "company": "Xicom Technologies",
+    "url": "https://www.xicom.biz/careers/",
+    "evidence": "https://www.xicom.biz"
+  },
+  {
+    "provider": "static",
+    "slug": "zalando",
+    "company": "Zalando",
+    "url": "https://jobs.zalando.com/en/jobs",
+    "evidence": "https://jobs.zalando.com"
+  },
+  {
+    "provider": "static",
+    "slug": "zolve",
+    "company": "Zolve",
+    "url": "https://zolve.freshteam.com/jobs",
+    "evidence": "https://zolve.freshteam.com/jobs"
+  },
+  {
+    "provider": "workable",
+    "slug": "ai-accountant",
+    "company": "AI Accountant",
+    "evidence": "https://apply.workable.com/ai-accountant"
+  },
+  {
+    "provider": "workable",
+    "slug": "apna",
+    "company": "Apna",
+    "evidence": "https://careers.apna.co/"
+  },
+  {
+    "provider": "workable",
+    "slug": "getresponse",
+    "company": "GetResponse",
+    "evidence": "https://www.getresponse.com/"
+  },
+  {
+    "provider": "workable",
+    "slug": "innovaccer-analytics",
+    "company": "Innovaccer Analytics",
+    "evidence": "https://innovaccer.com/careers"
+  },
+  {
+    "provider": "workable",
+    "slug": "mercari-india",
+    "company": "Mercari, Inc. (India)",
+    "evidence": "https://apply.workable.com/mercari-india"
+  },
+  {
+    "provider": "workable",
+    "slug": "netguru",
+    "company": "Netguru",
+    "evidence": "https://www.netguru.com/"
+  },
+  {
+    "provider": "workable",
+    "slug": "prox-works",
+    "company": "Proximity Works",
+    "evidence": "https://apply.workable.com/prox-works"
+  },
+  {
+    "provider": "workable",
+    "slug": "recurly",
+    "company": "Recurly",
+    "evidence": "https://recurly.com/careers/"
+  },
+  {
+    "provider": "workable",
+    "slug": "runware",
+    "company": "Runware",
+    "evidence": "https://runware.ai/about"
+  },
+  {
+    "provider": "workable",
+    "slug": "sakana-ai",
+    "company": "Sakana AI",
+    "evidence": "https://sakana.ai/applied-careers/"
+  },
+  {
+    "provider": "workable",
+    "slug": "updraft",
+    "company": "Updraft",
+    "evidence": "https://apply.workable.com/updraft"
+  },
+  {
+    "provider": "workable",
+    "slug": "zifo",
+    "company": "Zifo",
+    "evidence": "https://www.zifo.com/"
+  },
+  {
+    "provider": "workday",
+    "slug": "adobe",
+    "company": "Adobe",
+    "evidence": "https://careers.adobe.com/us/en/c/sales-jobs",
+    "shard": "wd5",
+    "site": "external_experienced"
+  },
+  {
+    "provider": "workday",
+    "slug": "bah",
+    "company": "Booz Allen Hamilton",
+    "evidence": "https://www.boozallen.com/",
+    "shard": "wd1",
+    "site": "BAH_Jobs"
+  },
+  {
+    "provider": "workday",
+    "slug": "browserstack",
+    "company": "BrowserStack",
+    "evidence": "https://www.browserstack.com/careers",
+    "shard": "wd3",
+    "site": "External"
+  },
+  {
+    "provider": "workday",
+    "slug": "cisco",
+    "company": "Cisco",
+    "evidence": "https://careers.cisco.com/global/en/search-results",
+    "shard": "wd5",
+    "site": "Cisco_Careers"
+  },
+  {
+    "provider": "workday",
+    "slug": "cloudera",
+    "company": "Cloudera",
+    "evidence": "https://www.cloudera.com/careers.html",
+    "shard": "wd5",
+    "site": "External_Career"
+  },
+  {
+    "provider": "workday",
+    "slug": "crowdstrike",
+    "company": "CrowdStrike",
+    "evidence": "https://www.crowdstrike.com/en-us/careers/",
+    "shard": "wd5",
+    "site": "crowdstrikecareers"
+  },
+  {
+    "provider": "workday",
+    "slug": "darktrace",
+    "company": "Darktrace",
+    "evidence": "https://www.darktrace.com/careers",
+    "shard": "wd3",
+    "site": "DarktaceExternal"
+  },
+  {
+    "provider": "workday",
+    "slug": "deloitteie",
+    "company": "Deloitte",
+    "evidence": "https://www.deloitte.com/global/en/careers/job-search.html",
+    "shard": "wd3",
+    "site": "Experienced_Professionals"
+  },
+  {
+    "provider": "workday",
+    "slug": "digitalturbine",
+    "company": "Digital Turbine",
+    "evidence": "https://www.digitalturbine.com/careers",
+    "shard": "wd501",
+    "site": "Digital_Turbine_External_Careers"
+  },
+  {
+    "provider": "workday",
+    "slug": "genpact",
+    "company": "Genpact",
+    "evidence": "https://www.genpact.com/careers",
+    "shard": "wd108",
+    "site": "External_Careers"
+  },
+  {
+    "provider": "workday",
+    "slug": "kyndryl",
+    "company": "Kyndryl (USA)",
+    "evidence": "https://www.kyndryl.com/in/en",
+    "shard": "wd5",
+    "site": "KyndrylProfessionalCareers",
+    "additional_sites": [
+      "KyndrylEarlyCareers"
+    ]
+  },
+  {
+    "provider": "workday",
+    "slug": "logicalis",
+    "company": "Logicalis",
+    "evidence": "https://www.logicalis.com/careers",
+    "shard": "wd3",
+    "site": "LogicalisCareers"
+  },
+  {
+    "provider": "workday",
+    "slug": "manh",
+    "company": "Manhattan Associates",
+    "evidence": "https://www.manh.com/about-us/careers",
+    "shard": "wd5",
+    "site": "External"
+  },
+  {
+    "provider": "workday",
+    "slug": "nttglobaldatacenters",
+    "company": "NTT Global Data Centers",
+    "evidence": "https://careers.nttdata.com/global/en",
+    "shard": "wd501",
+    "site": "External"
+  },
+  {
+    "provider": "workday",
+    "slug": "nvidia",
+    "company": "NVIDIA",
+    "evidence": "https://jobs.nvidia.com/careers",
+    "shard": "wd5",
+    "site": "NVIDIAExternalCareerSite"
+  },
+  {
+    "provider": "workday",
+    "slug": "optiv",
+    "company": "Optiv",
+    "evidence": "https://www.optiv.com/company/careers",
+    "shard": "wd5",
+    "site": "Optiv_Careers"
+  },
+  {
+    "provider": "workday",
+    "slug": "paloaltonetworks",
+    "company": "Palo Alto Networks",
+    "evidence": "https://jobs.paloaltonetworks.com/en/",
+    "shard": "wd5",
+    "site": "panwexternalcareers"
+  },
+  {
+    "provider": "workday",
+    "slug": "postman",
+    "company": "Postman",
+    "evidence": "https://www.postman.com/company/careers/",
+    "shard": "wd108",
+    "site": "careers"
+  },
+  {
+    "provider": "workday",
+    "slug": "redhat",
+    "company": "Red Hat",
+    "evidence": "https://www.redhat.com/en/jobs",
+    "shard": "wd5",
+    "site": "jobs"
+  },
+  {
+    "provider": "workday",
+    "slug": "sprinklr",
+    "company": "Sprinklr",
+    "evidence": "https://www.sprinklr.com/careers/",
+    "shard": "wd1",
+    "site": "careers"
+  },
+  {
+    "provider": "workday",
+    "slug": "unilever",
+    "company": "Unilever",
+    "evidence": "https://careers.unilever.com/en/india",
+    "shard": "wd3",
+    "site": "Unilever_Experienced_Professionals"
+  },
+  {
+    "provider": "workday",
+    "slug": "workday",
+    "company": "Workday",
+    "evidence": "https://www.workday.com/en-us/company/careers/overview.html",
+    "shard": "wd5",
+    "site": "Workday"
+  },
+  {
+    "provider": "zoho",
+    "slug": "auxoai",
+    "company": "AuxoAI Engineering Pvt. Ltd.",
+    "evidence": "https://auxoai.zohorecruit.com/jobs/Careers"
+  },
+  {
+    "provider": "zoho",
+    "slug": "celworld",
+    "company": "Community Empowerment Lab",
+    "evidence": "https://celworld.zohorecruit.com/jobs/Careers"
+  },
+  {
+    "provider": "zoho",
+    "slug": "increff",
+    "company": "Increff",
+    "evidence": "https://increff.zohorecruit.com/jobs/Careers"
+  }
+]

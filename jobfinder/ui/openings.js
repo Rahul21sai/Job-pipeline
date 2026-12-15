@@ -1,0 +1,90 @@
+(() => {
+  const root = document.querySelector('#finder'), find = selector => root.querySelector(selector);
+  const names = {all:'All openings', companies:'Your company list', details:'Verified job pages', boards:'Employer boards', feeds:'Job portals'};
+  const count = n => (n || 0).toLocaleString();
+  const make = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const filters = new URLSearchParams(location.search);
+  let request;
+  const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  function entry(job) {
+    const li=make('li'), body=make('div'), actions=make('div','','actions');
+    const posting = make('a', 'View posting ↗');
+    if (/^https:\/\//.test(job.url)) posting.href = job.url;
+    posting.target = '_blank';
+    posting.rel = 'noopener noreferrer';
+    actions.append(posting);
+    const heading = make('h3'), title = posting.cloneNode(false);
+    title.textContent = job.title;
+    heading.append(title);
+    body.append(make('div', job.company + ' · ' + job.source, 'meta'), heading, make('p',job.location || 'Location not listed'));
+    const posted = job.posted_at && /^\d{4}-\d{2}-\d{2}/.test(job.posted_at) ? 'Posted ' + job.posted_at.slice(0,10) + ' · ' : '';
+    body.append(make('small', posted + 'First seen ' + date(job.first_seen) + ' · Last seen ' + date(job.last_seen)));
+    li.append(body,actions);
+    return li;
+  }
+  function change(offset) {
+    filters.set('offset', String(offset));
+    history.pushState(null,'','/openings?' + filters);
+    load();
+  }
+  async function load() {
+    request?.abort();
+    const controller=request=new AbortController();
+    const scope = filters.get('scope') || 'all';
+    find('#query').value = filters.get('q') || '';
+    find('#india').checked = filters.get('india') === 'true';
+    find('#early').checked = filters.get('early') === 'true';
+    find('#posted').value = filters.get('posted_days') || '0';
+    const notes = [];
+    if (find('#early').checked) notes.push('Early-career titles include internships, trainees, junior roles and level I. Check the experience requirement.');
+    if (find('#posted').value !== '0') notes.push('Dates use the publisher’s calendar date and today in India. Undated roles are hidden.');
+    find('#filter-note').textContent = notes.join(' ');
+    find('#filter-note').hidden = !notes.length;
+    find('#reset').hidden = !(filters.get('employer') || filters.get('q') || find('#india').checked || notes.length || scope !== 'all');
+    find('#selected').textContent = filters.get('employer') || '';
+    find('#total').textContent = 'Checking local listings…';
+    find('#error').hidden = find('.empty').hidden = find('.pager').hidden = true;
+    find('#results').replaceChildren();
+    try {
+      const response=await fetch('/api/openings?' + filters, {signal:controller.signal,cache:'no-store'});
+      if (!response.ok) throw Error();
+      const data=await response.json();
+      if (controller.signal.aborted) return;
+      find('#reach').textContent=count(data.with_jobs)+' of '+count(data.employers)+' company records matched recent listings across all sources.';
+      find('#heading').textContent=names[scope];
+      find('.choices').replaceChildren();
+      for (const [id,label] of Object.entries(names)) {
+        const a=make('a',label), args=new URLSearchParams(filters);
+        args.set('scope',id);args.delete('offset');
+        a.href='/openings?'+args;
+        a.append(make('span', count(data.groups[id])));
+        if (scope===id) a.setAttribute('aria-current','page');
+        a.onclick=e=>{ if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault(); filters.set('scope',id); change(0);} };
+        find('.choices').append(a);
+      }
+      find('#total').textContent=data.count ? count(data.offset+1)+'–'+count(data.offset+data.items.length)+' of '+count(data.count) : '0 openings';
+      find('#results').replaceChildren(...data.items.map(entry));
+      find('.empty').hidden=!!data.count;
+      find('.pager').hidden=data.count<=data.limit;
+      for (const [selector,delta] of [['#next',data.limit],['#previous',-data.limit]]) {
+        const button=find(selector), target=data.offset+delta;
+        button.disabled=target<0||target>=data.count;
+        button.onclick=()=>{change(target);find('#heading').scrollIntoView();};
+      }
+    } catch (error) {
+      if(!controller.signal.aborted){find('#error').hidden=false;find('#total').textContent='';}
+    }
+  }
+  find('#lookup').onsubmit=e=>{e.preventDefault();filters.set('q',find('#query').value.trim());change(0);};
+  find('#india').onchange=e=>{filters.set('india',String(e.target.checked));change(0);};
+  find('#early').onchange=e=>{filters.set('early',String(e.target.checked));change(0);};
+  find('#posted').onchange=e=>{filters.set('posted_days',e.target.value);change(0);};
+  find('#retry').onclick=load;
+  window.addEventListener('popstate',()=>location.reload());
+  load();
+})();

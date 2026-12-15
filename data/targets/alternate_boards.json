@@ -1,0 +1,84 @@
+[
+  {
+    "provider": "greenhouse",
+    "slug": "doordashindia",
+    "company": "DoorDash",
+    "evidence": "https://job-boards.greenhouse.io/doordashindia"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "lucidsoftware",
+    "company": "Lucid Software",
+    "evidence": "https://lucid.co/careers"
+  },
+  {
+    "provider": "lever",
+    "slug": "Sprinto",
+    "company": "Sprinto",
+    "evidence": "https://jobs.lever.co/Sprinto/"
+  },
+  {
+    "provider": "workday",
+    "slug": "abbott",
+    "company": "Abbott",
+    "shard": "wd5",
+    "site": "abbottcareers",
+    "evidence": "https://abbott.wd5.myworkdayjobs.com/en-US/abbottcareers/job/India---Mumbai/Regional-Director---Marketing---Portfolio-Strategy_31168404"
+  },
+  {
+    "provider": "workday",
+    "slug": "accenture",
+    "company": "Accenture",
+    "shard": "wd103",
+    "site": "AccentureCareers",
+    "evidence": "https://accenture.wd103.myworkdayjobs.com/AccentureCareers/job/Bengaluru/Custom-Software-Engineer_ATCI-5729294-S2065616-1"
+  },
+  {
+    "provider": "workday",
+    "slug": "autodesk",
+    "company": "Autodesk",
+    "shard": "wd1",
+    "site": "Ext",
+    "evidence": "https://autodesk.wd1.myworkdayjobs.com/en-US/Ext/job/APAC---India---Pune---ABIL-Boulevard/Site-Reliability-Engineer_26WD98218-1"
+  },
+  {
+    "provider": "workday",
+    "slug": "broadcom",
+    "company": "Broadcom",
+    "shard": "wd1",
+    "site": "External_Career",
+    "evidence": "https://broadcom.wd1.myworkdayjobs.com/External_Career/job/IND-Bangalore-Electronic-City---S1/Processor-and-Security-Subsystem-Verification-Engineer_R028022-6"
+  },
+  {
+    "provider": "workday",
+    "slug": "expedia",
+    "company": "Expedia",
+    "shard": "wd108",
+    "site": "search",
+    "evidence": "https://expedia.wd108.myworkdayjobs.com/en-US/search/job/India---Gurgaon/Manager--Hotel-Partner-Solutions_R-109808-1"
+  },
+  {
+    "provider": "workday",
+    "slug": "gartner",
+    "company": "Gartner",
+    "shard": "wd5",
+    "site": "EXT",
+    "evidence": "https://gartner.wd5.myworkdayjobs.com/EXT/job/Gurgaon/Lead-Software-Engineer_116000"
+  },
+  {
+    "provider": "workday",
+    "slug": "paypal",
+    "company": "PayPal",
+    "shard": "wd1",
+    "site": "jobs",
+    "evidence": "https://paypal.wd1.myworkdayjobs.com/en-US/jobs/job/Bangalore-Karnataka-India/Software-Engineer_R0138639"
+  },
+  {
+    "provider": "workday",
+    "slug": "techwave",
+    "company": "Techwave Consulting",
+    "shard": "wd108",
+    "site": "TechWave_Careers",
+    "evidence": "https://www.techwave.com/join-us/"
+  }
+]

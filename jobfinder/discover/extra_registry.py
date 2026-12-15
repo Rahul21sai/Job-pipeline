@@ -1,0 +1,124 @@
+"""Only explicitly reviewed employer sources join the local discovery inventory.
+
+A company homepage, scraped link or inferred token is not itself approval to
+poll. Only the maintained extra_boards.json registry is accepted here.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+from urllib.parse import urlsplit
+
+from .. import config
+from . import ats_boards, board_registry, extra_boards, india_boards, oracle_hcm, workday
+
+
+@dataclass(frozen=True)
+class Board:
+    provider: str
+    slug: str
+    company: str
+    shard: str = ""
+    site: str = ""
+    url: str = ""
+    additional_sites: tuple[str, ...] = ()
+
+    @property
+    def key(self):
+        return f"{self.provider}:{self.slug}"
+
+    def fetch(self):
+        if self.provider == "oracle":
+            return oracle_hcm.jobs(self.slug + ".fa.ocs.oraclecloud.com", self.site,
+                                   self.company, limit=100)
+        if self.provider == "static":
+            from . import static_jobs
+            return static_jobs.jobs(self.url, self.company, self.slug)
+        if self.provider == "zoho":
+            return india_boards.zoho(self.slug, self.company)
+        source = ats_boards if self.provider in board_registry.PLATFORMS else extra_boards
+        return source.adapter(self.provider)(self.slug, self.company)
+
+
+def _board(raw):
+    if not isinstance(raw, dict):
+        return None
+    def field(key):
+        value = raw.get(key)
+        return value.strip() if isinstance(value, str) else ""
+
+    provider, slug, company = field("provider").lower(), field("slug"), field("company")
+    evidence = raw.get("evidence")
+    if not (field("evidence") or (isinstance(evidence, list) and any(
+            isinstance(url, str) and url.strip() for url in evidence))):
+        return None
+    spaced = provider == "ashby" and len(slug) <= 100 and re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.-]*(?: [A-Za-z0-9][A-Za-z0-9_.-]*)+", slug)
+    if not company or not (spaced or re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}", slug)):
+        return None
+    if provider == "oracle":
+        site = field("site")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", slug) or not re.fullmatch(r"CX_\d+", site):
+            return None
+        return Board(provider, slug, company, site=site)
+    if provider == "workday":
+        shard, site = field("shard"), field("site")
+        if (not re.fullmatch(r"[A-Za-z0-9-]{1,63}", slug)
+                or not re.fullmatch(r"wd\d{1,3}", shard)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", site)):
+            return None
+        more = raw.get("additional_sites", [])
+        if not isinstance(more, list) or any(
+                not isinstance(s, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", s)
+                for s in more):
+            return None
+        return Board(provider, slug, company, shard=shard, site=site,
+                     additional_sites=tuple(dict.fromkeys(s for s in more if s != site)))
+    if provider == "static":
+        url = field("url")
+        try:
+            parsed = urlsplit(url)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.port not in (443, None)
+                    or parsed.username is not None or parsed.password is not None
+                    or any(ch.isspace() or ord(ch) < 32 or ch == "\\" for ch in url)):
+                return None
+        except ValueError:
+            return None
+        return Board(provider, slug, company, url=url)
+    if provider in (*board_registry.PLATFORMS, *extra_boards.PLATFORMS, *india_boards.PLATFORMS):
+        return Board(provider, slug, company)
+    return None
+
+
+def load(config_module=config):
+    """Return new boards only. Preserve case for calls while comparing keys case-insensitively."""
+    data = getattr(config_module, "DATA_DIR", None)
+    if not data or config.hosted():
+        return []
+    try:
+        raw = json.loads((Path(data) / "targets" / "extra_boards.json").read_text(encoding="utf-8-sig"))
+    except (ValueError, OSError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    for filename in ("alternate_boards.json", "social_boards.json"):
+        try:
+            extra = json.loads((Path(data) / "targets" / filename).read_text(encoding="utf-8-sig"))
+            if isinstance(extra, list):
+                raw.extend(extra)
+        except (ValueError, OSError):
+            pass
+    registry = board_registry.load()
+    used = {f"workday:{tenant}".casefold() for tenant, *_ in workday.SEEDS}
+    for kind in board_registry.PLATFORMS:
+        configured = getattr(config_module, f"{kind.upper()}_BOARDS", ())
+        used.update(f"{kind}:{token}".casefold() for token in (*configured, *registry.get(kind, ())))
+    selected = []
+    for entry in raw:
+        board = _board(entry)
+        if board and board.key.casefold() not in used:
+            used.add(board.key.casefold())
+            selected.append(board)
+    return selected

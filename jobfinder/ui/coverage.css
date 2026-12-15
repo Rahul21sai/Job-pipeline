@@ -1,0 +1,106 @@
+* {box-sizing:border-box}
+#content #page-checks{border-block:1px solid var(--rt-border);padding:16px 0;margin:18px 0 24px}
+#content #page-checks p{margin-top:6px;font-size:13px;color:var(--rt-muted)}
+#content #page-checks #watch-summary{font-weight:550;color:var(--rt-ink)}
+#content #page-checks .heading{flex-wrap:wrap;row-gap:8px}
+[hidden] {display:none!important}
+body {font:14px/1.5 var(--rt-font); letter-spacing:-.01em}
+.skip {position:absolute;top:-100px}
+.skip:focus {top:0;padding:8px;background:var(--rt-surface)}
+#content {max-width:1520px;margin:auto;padding:22px var(--rt-pad) 52px; color:var(--rt-ink)}
+#content :is(h1,h2,p) {margin:0}
+#content :is(input,button,select) {font:inherit;color:inherit}
+#content :is(button,select,input[type=checkbox]) {cursor:pointer}
+#content button {background:none;border:0;border-radius:6px;min-height:32px;font-size:13px;font-weight:550;padding:4px 8px}
+#content a, #content :is(#reset,#retry) {color:var(--rt-accent);text-decoration:none;font-size:13px;font-weight:540}
+#content :is(a,#reset,#retry):hover {text-decoration:underline;text-underline-offset:3px}
+#content button:disabled {cursor:wait;opacity:.7}
+#content svg {width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.crumb, header, .actions, .heading, .toolbar, .toolbar label, #states, #states button, .caption, #notice, #check {display:flex;align-items:center;gap:8px}
+header, .heading, .caption, #notice {justify-content:space-between;flex-wrap:wrap}
+.crumb {font-size:13px;gap:10px;color:var(--rt-muted);margin-bottom:20px}
+#content .crumb a {color:inherit;font-weight:450}
+.crumb span {color:var(--rt-control)}
+#content #checked {color:var(--rt-muted);font-size:13px;margin-top:4px}
+#content #checked.late, .late {color:var(--rt-warning-text)}
+.actions {gap:16px;flex-wrap:wrap}
+#content #check {background:var(--rt-action);color:var(--rt-action-text);min-height:36px;padding:8px 14px}
+#content #check:enabled:hover {background:var(--rt-action-hover)}
+#content #progress:not(:empty), #notice {padding:10px 14px;border-radius:7px;margin-top:16px;font-size:13px}
+#content #ingestion {margin-top:14px;font-size:13px;font-variant-numeric:tabular-nums}
+#content #watch-setup {margin-top:16px;padding:12px 14px;background:var(--rt-soft);border-radius:7px;font-size:13px;overflow-wrap:anywhere}
+#watch-setup code {font:12px var(--rt-mono)}
+#company-matches label {display:flex;align-items:center;gap:6px;max-width:100%;font-size:13px;color:var(--rt-muted)}
+#match-scope {min-width:0;padding:6px 8px;border:1px solid var(--rt-control);border-radius:6px;background:var(--rt-surface)}
+#match-table thead th:nth-child(n+2):nth-child(-n+4) {width:16%;text-align:right}
+#match-rows tr:first-child {background:var(--rt-soft)}
+#match-rows tr:first-child :is(th,td) {font-weight:620}
+#match-rows .matched {color:var(--rt-ok)}
+#progress:not(:empty) {background:var(--rt-active);color:var(--rt-accent)}
+#notice {background:var(--rt-error);color:var(--rt-error-text);overflow-wrap:anywhere}
+#notice p {flex:1 1 210px}
+#content #retry {color:inherit;text-decoration:underline}
+section {margin-top:24px;border-top:1px solid var(--rt-border);padding-top:20px;scroll-margin-top:16px}
+h2 {font-size:17px;font-weight:620;letter-spacing:-.02em}
+#original-filter {display:flex;align-items:center;gap:7px;margin-right:auto;padding:4px 0;min-height:32px;font-size:13px;cursor:pointer}
+#original-filter input {margin:0}
+#content #summary {color:var(--rt-muted);margin:5px 0 16px;font-variant-numeric:tabular-nums}
+#summary strong {color:var(--rt-ink);font-weight:590}
+#states {flex-wrap:wrap;gap:4px;margin-bottom:14px}
+#states button {color:var(--rt-muted);font-weight:500;padding:5px 10px}
+#states button:hover {background:var(--rt-soft)}
+#states button[aria-pressed=true] {color:var(--rt-accent);background:var(--rt-active);font-weight:590}
+#states span,.count {font:520 12px/1.4 var(--rt-mono)}
+.toolbar {gap:10px 20px;flex-wrap:wrap;color:var(--rt-muted);font-size:13px}
+.toolbar label {min-height:34px;max-width:100%}
+.toolbar label:has(input[type=checkbox]) {cursor:pointer}
+.toolbar input {margin:0}
+.toolbar :is(.search,select) {background:var(--rt-surface);border:1px solid var(--rt-control);border-radius:6px;min-height:36px}
+.toolbar .search {padding:0 10px;flex:1 1 260px;max-width:400px;margin-right:auto}
+#content .search input {background:none;border:none;min-width:0;width:100%;padding:7px 0;color:var(--rt-ink);outline:0}
+.search:focus-within {outline:2px solid var(--rt-ring);outline-offset:2px}
+#content select {padding:6px 10px;color:var(--rt-ink)}
+.guide, .caption {font-size:13px;color:var(--rt-muted)}
+.caption {min-height:32px;margin-top:10px;font-weight:520}
+#content .guide {margin:4px 0 12px}
+table {border-spacing:0;table-layout:fixed;width:100%;border:1px solid var(--rt-border);border-radius:8px;font-size:13px}
+th,td {padding:10px 14px;text-align:left;font-weight:450;vertical-align:top;overflow-wrap:anywhere}
+thead th {background:var(--rt-rail);color:var(--rt-muted);font-size:12px;font-weight:550}
+thead th:first-child {width:28%;border-top-left-radius:7px}
+thead th:last-child {width:20%;border-top-right-radius:7px}
+thead th:nth-child(3),thead th:nth-child(4) {width:11%;text-align:right}
+tbody :is(td,th) {border-top:1px solid var(--rt-border)}
+tbody th {font-weight:550}
+tbody tr:hover {background:var(--rt-rail)}
+tbody small {display:block;color:var(--rt-muted);font-size:12px;margin-top:2px}
+.count {text-align:right;padding-top:12px;font-size:13px}
+.time {font-size:12px;color:var(--rt-muted);font-variant-numeric:tabular-nums}
+.outcome {display:inline-flex;align-items:center;gap:7px;color:var(--rt-muted);font-weight:550}
+.outcome::before {content:"";background:currentColor;width:6px;height:6px;border-radius:50%;flex:none}
+.jobs {color:var(--rt-ok)}
+.partial,.unsupported {color:var(--rt-warning-text)}
+.failed {color:var(--rt-error-text)}
+#content .empty-result {padding:28px 12px;text-align:center;color:var(--rt-muted);border-block:1px solid var(--rt-border)}
+@media (min-width:851px) and (max-width:1060px), (max-width:810px) {
+  th,td {padding-inline:9px}
+  .toolbar .search {flex-basis:100%;max-width:none}
+  .toolbar {justify-content:space-between}
+}
+@media (max-width:670px) {
+  #match-rows tr {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  #match-rows .count {flex-direction:column;gap:2px}
+  #match-rows .time::before {content:"Last job seen · "}
+  .actions {margin-top:8px;width:100%;justify-content:space-between}
+  .toolbar label, #states button {min-height:38px}
+  table,tbody {display:block}
+  thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tbody tr {display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;padding:14px}
+  tbody tr+tr {border-top:1px solid var(--rt-border)}
+  tbody :is(td,th) {border:0;padding:0;min-width:0}
+  tbody :is(th,.result,.time) {grid-column:1/-1}
+  tbody .count {display:flex;align-items:baseline;gap:6px}
+  .count::before {content:attr(data-label);font:450 12px var(--rt-font);color:var(--rt-muted)}
+  tbody .time small {display:inline;margin-left:8px}
+  #content .guide {font-size:12px}
+  section {scroll-margin-top:64px}
+}

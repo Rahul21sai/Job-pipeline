@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search everything · RoleTrail</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<a class="skip" href="#finder">Skip to search</a>
+<!-- WORKSPACE -->
+<main id="finder">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a> / Search everything</nav>
+  <header>
+    <div><h1>Search everything</h1><p>Find a role, look up an employer or search your original resource lists.</p></div>
+    <a href="/openings">Fresh openings ↗</a><a href="/coverage">Source health ↗</a>
+  </header>
+  <form id="lookup" role="search" method="get" action="/search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input id="query" name="q" type="search" placeholder="Try a role, skill, company or location" maxlength="200" aria-label="Search jobs, leads and resources">
+    <button type="submit">Search</button>
+  </form>
+  <div class="suggestions" aria-label="Suggested searches">
+    <button type="button">Java Bengaluru</button><button type="button">AI engineer</button><button type="button">SDE</button>
+    <button type="button">Remote</button>
+  </div>
+  <div class="search-layout">
+    <aside aria-label="Filter by result type">
+      <nav id="facets"></nav>
+      <a class="directory" href="/resources?group=companies">Browse company checks ↗</a>
+    </aside>
+    <section aria-label="Search results">
+      <div class="result-top"><h2 id="heading">All results</h2><span id="total" role="status"></span></div>
+      <p id="hint" class="hint"></p>
+      <div id="warning" role="alert" hidden>Couldn’t load the local results. <button type="button">Try again</button></div>
+      <ol id="results" aria-busy="true"></ol>
+      <div class="empty" hidden><h3>No results in this group</h3><p>Try another group, or search with fewer keywords.</p><button type="button">Clear search</button></div>
+      <nav class="pager" aria-label="Result pages" hidden>
+        <button id="previous" type="button">Previous</button><span id="page"></span><button id="next" type="button">Next</button>
+      </nav>
+    </section>
+  </div>
+  <noscript>Enable JavaScript to search the local workspace.</noscript>
+</main>
+<script>/* SCRIPT */</script>
+</body>
+</html>

@@ -608,7 +608,7 @@ function safeToRefresh() {
 }
 
 function autoRefresh() {
-  if (safeToRefresh() && Date.now() - lastRead >= 59000) loadList({background: true});
+  if (!listRequest && safeToRefresh() && Date.now() - lastRead >= 59000) loadList({background: true});
 }
 
 function card(job) {
@@ -759,6 +759,7 @@ async function loadList({focus = false, background = false} = {}) {
     $('#result-summary').textContent = '';
     paintPager(0);
   } finally {
+    if (listRequest === request) listRequest = null;
     if (!request.signal.aborted && !state.job) cards.setAttribute('aria-busy', 'false');
   }
 }

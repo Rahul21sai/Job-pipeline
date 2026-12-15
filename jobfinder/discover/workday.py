@@ -305,6 +305,10 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
             )
 
         for job in page:
+            # Philips includes requisition-only placeholders in its offsets.
+            # They count toward pagination but have no public listing to save.
+            if set(job) == {"bulletFields"}:
+                continue
             collected.append(_posting(job, tenant, shard, site, company, today))
         seen += len(page)
 
@@ -328,4 +332,6 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
             break
         time.sleep(PAGE_DELAY)
 
+    if seen and not collected:
+        raise BoardError("Workday returned only placeholders without public listings")
     return collected

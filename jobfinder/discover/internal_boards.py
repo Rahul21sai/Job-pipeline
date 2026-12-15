@@ -340,6 +340,17 @@ def atlassian(include_catalog: bool = False) -> list[JobPosting]:
         catalog_only = not _is_india(location)
         if catalog_only and not include_catalog:
             continue
+        # The current iCIMS response offers a posting page and a separate
+        # ?mode=apply form. Prefer the posting for review. updatedDate is a
+        # portal edit timestamp and cannot establish when the role opened.
+        portal = job.get("portalJobPost")
+        posting_url = portal.get("portalUrl") if isinstance(portal, dict) else None
+        link = posting_url or job.get("applyUrl") or job.get("apply_url")
+        if not isinstance(link, str) or not link.strip():
+            raise BoardError("atlassian listing has no posting or application link")
+        description = _text(job.get("description")) or _join_blocks(
+            _text(job.get("overview")), _text(job.get("responsibilities")),
+            _text(job.get("qualifications")))
         out.append(JobPosting(
             source="atlassian",
             board_posting_id=str(job.get("id") or ""),
@@ -347,8 +358,9 @@ def atlassian(include_catalog: bool = False) -> list[JobPosting]:
             title=job.get("title", ""),
             location=location,
             catalog_only=catalog_only,
-            url=job.get("apply_url", ""),
-            description=_text(job.get("description")),
+            url=link.strip(),
+            description=description,
+            employment_type=job.get("type") or "",
             posted_at=_iso_date(job.get("posted_date")
                                 or job.get("published_at")),
         ))

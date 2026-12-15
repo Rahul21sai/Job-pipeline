@@ -29,6 +29,7 @@ def test_hosted_navigation_excludes_local_monitor(monkeypatch):
     monkeypatch.setattr(workspace_ui, "is_hosted", lambda: True)
     nav = workspace_ui.navigation("home")
     assert 'href="/monitor"' not in nav
+    assert 'href="/coverage"' not in nav and 'href="/resources"' not in nav
     assert 'href="/inbox"' in nav and 'href="/approvals"' in nav
 
 

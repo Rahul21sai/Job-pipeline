@@ -35,15 +35,17 @@ def _contains_phrase(haystack: str, phrase: str) -> bool:
     if not phrase:
         return False
     pattern = r"(?<![A-Za-z0-9])" + re.escape(phrase) + r"(?![A-Za-z0-9])"
-    if re.search(pattern, haystack):
+    # A literal must occur before a boundary check can match. Most skills are
+    # absent from any one full job description, especially in broad scans.
+    if phrase in haystack and re.search(pattern, haystack):
         return True
     # Multi-word phrases also count if every significant word is present, so
     # "REST API design" matches a resume saying "designed REST APIs".
     words = [w for w in _WORD.findall(phrase) if len(w) > 2]
     if len(words) > 1:
         return all(
-            re.search(r"(?<![A-Za-z0-9])" + re.escape(w) + r"[a-z]{0,3}"
-                      r"(?![A-Za-z0-9])", haystack)
+            w in haystack and re.search(
+                r"(?<![A-Za-z0-9])" + re.escape(w) + r"[a-z]{0,3}(?![A-Za-z0-9])", haystack)
             for w in words
         )
     return False

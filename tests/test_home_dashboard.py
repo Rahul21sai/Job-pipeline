@@ -115,6 +115,10 @@ function checkViewport() {
 }
 async function verify() {
   await find(() => !selector('#scan-button').disabled, 'dashboard initialization');
+  check('board health is reachable', selector('#board-health').getAttribute('href').endsWith('/coverage'));
+  check('source outcome counts are separate from broad scans', scenario === 'imported'
+    ? content('#board-summary').includes('unavailable')
+    : content('#board-summary') === '2 of 5 boards returned jobs (1 partial) · 1 empty · 1 failed · 1 unchecked');
   checkViewport();
   check('search preferences in navigation', selector('#site-nav [href="/profile"]'));
   if (isMobile) {
@@ -123,7 +127,7 @@ async function verify() {
     }
   }
   const searchForm = selector('#global-search').form;
-  check('global search submits to All jobs', searchForm.method === 'get' && searchForm.getAttribute('action') === '/jobs'
+    check('global search submits to all local resources', searchForm.method === 'get' && searchForm.getAttribute('action') === '/search'
     && new FormData(searchForm).get('view') === 'all' && searchForm.querySelector('[name="q"]'));
   check('personalized jobs in the brief', selector('.brief-actions [href="/jobs"]'));
   check('all jobs in the priority section', selector('#roles [href="/jobs?view=all"]'));
@@ -239,6 +243,13 @@ const scenario = {json.dumps(case)};
 const isMobile = {json.dumps(width == 375)};
 let scanned = false;
 globalThis.fetch = async (path, options) => {{
+  if (path === '/api/coverage') {{
+    if (scenario === 'imported') return new Response('', {{status:503}});
+    return Response.json({{targets: [
+      {{state:'jobs',jobs:2}}, {{state:'partial',jobs:1}}, {{state:'empty',jobs:0}},
+      {{state:'failed',jobs:0}}, {{state:'unchecked',jobs:0}}
+    ]}});
+  }}
   if (path === '/api/sources/overview') {{
     if (scenario === 'imported') return new Response('', {{status: 503}});
     return Response.json({{

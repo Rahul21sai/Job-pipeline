@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resources · RoleTrail</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.5 var(--rt-font)}
+[hidden]{display:none!important}
+.skip{position:absolute;top:-100px}
+.skip:focus{top:0;background:var(--rt-surface);padding:8px}
+#library{padding:22px var(--rt-pad) 56px;max-width:1520px;margin:auto}
+#library :is(h1,p,ul){margin:0}
+#library :is(input,select,button){font:inherit;color:inherit}
+#library :is(a,button){cursor:pointer}
+#library a{font-weight:540;color:var(--rt-accent);text-decoration:none;font-size:13px}
+#library a:hover{text-decoration:underline;text-underline-offset:3px}
+#library header,.controls,.pages,#groups,.breadcrumb,.destinations{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#library header,.pages{justify-content:space-between}
+#library header{margin:22px 0 16px}
+.breadcrumb,#library p,.pages,small{color:var(--rt-muted);font-size:13px}
+#library header p{margin-top:5px;font-size:14px}
+.destinations{gap:20px}
+#groups{border-bottom:1px solid var(--rt-border);gap:0 20px;margin-bottom:20px}
+#groups a{border-bottom:2px solid transparent;padding:9px 0;color:var(--rt-secondary);font-weight:560}
+#groups a[aria-current]{color:var(--rt-accent);border-color:var(--rt-accent)}
+#groups a:hover{text-decoration:none;color:var(--rt-ink)}
+#library .controls :is(input,select),#library button{border-radius:6px;border:1px solid var(--rt-control);padding:7px 11px;font-size:13px;background:var(--rt-surface);min-width:0;max-width:100%}
+#library button{border-color:var(--rt-border);font-weight:540}
+#library button:hover:enabled{background:var(--rt-soft)}
+#library button:disabled{opacity:.5;cursor:default}
+.controls input{width:min(390px,100%)}.controls select{width:min(265px,100%)}
+#library #hint{margin:12px 0 18px;max-width:90ch}
+#library #list{padding:0;list-style:none;border-block:1px solid var(--rt-border)}
+#list li{display:grid;grid-template-columns:minmax(170px,.86fr) minmax(0,2fr) minmax(120px,auto);gap:24px;align-items:baseline;padding:16px 0;overflow-wrap:anywhere}
+#list li+li{border-top:1px solid var(--rt-border)}
+#list strong{display:block;font-weight:600}
+#list small{display:block;font-size:12px;margin-top:3px}
+#list .source-type{font-size:12px;color:var(--rt-secondary)}
+#list .actions{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+#library #count{font-weight:550;color:var(--rt-muted);font-size:13px;font-variant-numeric:tabular-nums;margin-left:auto}
+#library #empty{padding:34px 0;text-align:center}
+.pages{padding-top:14px;justify-content:flex-end}
+@media(max-width:800px){
+  #list li{grid-template-columns:1fr;gap:6px}
+  #list .actions{align-items:center;flex-direction:row;flex-wrap:wrap;gap:16px}
+  #library #count{margin:0}
+  .controls{gap:8px}.controls input,.controls select{width:100%}
+  #groups{column-gap:15px}
+}
+</style></head>
+<body><a href="#library" class="skip">Skip to resources</a><!-- WORKSPACE -->
+<main id="library" tabindex="-1">
+<div class="breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span>Resources</div>
+<header>
+  <div><h1>Resources</h1><p>Find a hiring page, review a lead or trace where it came from.</p></div>
+  <div class="destinations"><a href="/search">Search everything</a><a href="/coverage">Source health</a><a href="/leads#signals">Research inbox</a></div>
+</header>
+<nav id="groups" aria-label="Resource groups"></nav>
+<div class="controls">
+  <input type="search" aria-label="Search this group" placeholder="Search this group…" id="search" maxlength="200">
+  <select id="category" aria-label="Filter by category"><option value="">All categories</option></select>
+  <button type="button" id="clear">Clear</button>
+  <span id="count" role="status"></span>
+</div>
+<p id="hint"></p>
+<ul id="list"></ul>
+<p id="empty" hidden></p>
+<nav aria-label="Resource pages" class="pages" hidden>
+  <button type="button" id="prev">Previous</button><span id="page"></span><button type="button" id="next">Next</button>
+</nav>
+</main>
+<script>/* LOGIC */</script>
+</body></html>

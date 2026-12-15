@@ -1,5 +1,21 @@
 # RoleTrail
 
+[V1 workflow architecture](docs/v1-workflow-architecture.md) · [All 60 workflows](docs/workflow-catalog.md) · [Resource review](docs/resource-review/README.md)
+
+## Local source coverage
+
+Start with [Fresh openings](http://127.0.0.1:8765/openings?scope=companies)
+to find individual jobs observed in the last day. Filter by employer, location,
+early-career wording or publisher date. To activate the wider page watch on
+a fresh local setup, follow [first activation](docs/source-coverage.md#first-activation).
+
+Open [Source health](http://127.0.0.1:8765/coverage) to see when each employer
+last returned jobs, filter for India, and review partial, empty or unavailable
+boards. Use [Resources](http://127.0.0.1:8765/resources) for the original
+employer lists, career pages, import options and research notes.
+The [local coverage guide](docs/source-coverage.md) explains the hourly
+schedule, how to retry an individual board and how to interpret the counts.
+
 ## V1 testing on the rahul branch
 
 [Start on Windows and set up accounts](docs/v1-setup.md) · [Review the pilot results](docs/v1-verification.md) · [Product and GitHub references](docs/v1-references.md)

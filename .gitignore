@@ -64,6 +64,8 @@ data/targets/*.local.json
 !.env.example
 *.sqlite
 *.sqlite3
+*.sqlite-journal
+*.sqlite3-journal
 *.sqlite-shm
 *.sqlite-wal
 *.db

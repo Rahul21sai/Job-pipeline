@@ -21,13 +21,13 @@ gap stays an explicit decision rather than something that looks unfinished.
 from __future__ import annotations
 
 from . import (adzuna, ats_boards, board_registry, careerjet, goldman, himalayas,
-               internal_boards, manual, oracle_hcm, rss, unstop, workday)
+               extra_boards, extra_registry, internal_boards, manual, oracle_hcm, rss, unstop, workday)
 from .base import JobPosting, ProfileSearchError, dedupe, fetch, html_to_text
 
 __all__ = ["JobPosting", "dedupe", "fetch", "html_to_text", "manual",
            "adzuna", "ats_boards", "rss", "workday", "oracle_hcm",
            "internal_boards", "careerjet", "unstop", "goldman", "himalayas",
-           "board_registry", "run_sources", "REFUSED_SOURCES"]
+           "board_registry", "extra_boards", "extra_registry", "run_sources", "REFUSED_SOURCES"]
 
 
 # Each entry is a source that could be added and is not. The reason travels
@@ -50,12 +50,8 @@ REFUSED_SOURCES = {
         "403 'Missing csrf token.' A CSRF gate is a real access control, not "
         "an inconvenience.",
     "remote_first_boards":
-        "RemoteOK, Remotive, Arbeitnow, Jobicy, We Work Remotely. "
-        "Measured India coverage is effectively zero (RemoteOK 1 of 99, "
-        "Remotive 18 jobs total with filters ignored, "
-        "Arbeitnow 0 of 286, Jobicy absent from all 55 geo slugs) and "
-        "Jobspresso's feed has been dead since Oct 2020. Integration effort "
-        "with no return.",
+        "Arbeitnow and Jobicy lacked useful India results in the initial review. "
+        "The local pilot separately checks verified public feeds for India and worldwide roles.",
     "smartrecruiters_breezy_probing":
         "Both answer HTTP 200 with an empty result set for ANY slug, "
         "including nonsense, so probing cannot distinguish 'not a customer' "
@@ -82,24 +78,12 @@ def workday_search_terms(profile) -> list[str]:
     return terms or ["Bengaluru"]
 
 
-def run_sources(profile, config_module,
-                verbose: bool = True) -> tuple[list[JobPosting], list[str]]:
-    """Query every configured source. Returns (postings, notes).
+SEARCH_QUERIES = ("software engineer", "ai engineer")
 
-    A failing source never aborts the run; it appends a note. One dead board
-    token should not cost the whole sweep.
-    """
-    postings: list[JobPosting] = []
-    notes: list[str] = []
 
-    # Boards and feeds are fetched concurrently: ~29 sequential HTTP round
-    # trips against slow endpoints dominates the wall clock otherwise.
-    tasks: list[tuple[str, object]] = []
-    if adzuna.configured():
-        tasks.append(("adzuna", lambda: adzuna.search_profile(profile, report_failures=True)))
-    else:
-        notes.append("adzuna skipped: ADZUNA_APP_ID / ADZUNA_APP_KEY not set")
-
+def employer_tasks(profile, config_module, notes):
+    """Public employer requests for both the full sweep and the coverage audit."""
+    tasks = []
     # config.py's hand-curated tokens, unioned with the boards resolved from the
     # five source PDFs by tools/probe_ats.py. The registry contributes 28 boards
     # config.py does not have, worth +483 India roles on top of its 292 - the
@@ -138,8 +122,17 @@ def run_sources(profile, config_module,
     # India, and the best-matched requisition found in research was never
     # fetched at all. Salesforce alone lists 1,522. One search per configured
     # place puts the India requisitions inside that budget instead of behind it.
+    # Only reviewed, public boards join the same sweep as the original targets.
+    seeds = list(workday.SEEDS)
+    for board in extra_registry.load(config_module):
+        if board.provider == "workday":
+            seeds.append((board.slug, board.shard, board.site, board.company))
+            seeds.extend((board.slug, board.shard, site, board.company)
+                         for site in board.additional_sites)
+        else:
+            tasks.append((board.key, board.fetch))
     places = workday_search_terms(profile)
-    for tenant, shard, site, company in workday.SEEDS:
+    for tenant, shard, site, company in seeds:
         for place in places:
             tasks.append((f"workday:{tenant}:{place}",
                           lambda t=tenant, s=shard, si=site, c=company, p=place:
@@ -165,8 +158,7 @@ def run_sources(profile, config_module,
     # Four companies with no third-party ATS. Queries are kept short on purpose:
     # each is one HTTP round trip per query per board, and the fit scorer plus
     # the eligibility gate do the narrowing afterwards.
-    queries = ("software engineer", "ai engineer")
-    for query in queries:
+    for query in SEARCH_QUERIES:
         tasks.append((f"amazon:{query}",
                       lambda q=query: internal_boards.amazon(q)))
         tasks.append((f"apple:{query}",
@@ -175,6 +167,26 @@ def run_sources(profile, config_module,
                       lambda q=query: internal_boards.amd(q)))
     # Atlassian takes no query - one call returns every open job.
     tasks.append(("atlassian", lambda: internal_boards.atlassian(True)))
+
+    return tasks
+
+
+def run_sources(profile, config_module,
+                verbose: bool = True, *, observe=None) -> tuple[list[JobPosting], list[str]]:
+    """Query every configured source. Returns (postings, notes).
+
+    A failing source never aborts the run; it appends a note. One dead board
+    token should not cost the whole sweep.
+    """
+    notes: list[str] = []
+
+    # Boards and feeds are fetched concurrently: ~29 sequential HTTP round
+    # trips against slow endpoints dominates the wall clock otherwise.
+    tasks = employer_tasks(profile, config_module, notes)
+    if adzuna.configured():
+        tasks.append(("adzuna", lambda: adzuna.search_profile(profile, report_failures=True)))
+    else:
+        notes.append("adzuna skipped: ADZUNA_APP_ID / ADZUNA_APP_KEY not set")
 
     # Careerjet is the widest free India net found (5,721 SDE Bengaluru hits),
     # but it needs a free affiliate key.
@@ -185,13 +197,17 @@ def run_sources(profile, config_module,
         notes.append("careerjet skipped: CAREERJET_API_KEY not set "
                      "(free key at careerjet.com/partners/api)")
 
-    for query in queries:
+    for query in SEARCH_QUERIES:
         tasks.append((f"unstop:{query}", lambda q=query: unstop.search(q)))
 
     # The earlier 0-of-20 Himalayas sample was from the general feed. The
     # public filtered API deliberately targets country=IN including worldwide.
     if getattr(config_module, "HIMALAYAS_ENABLED", False):
         tasks.append(("himalayas", himalayas.search))
+    from .. import config, resource_feeds
+    if config_module is config:
+        tasks.extend((key, fetch_portal) for key, _, fetch_portal in
+                     resource_feeds.portal_feeds(due_only=True))
 
     if config_module.RSS_FEEDS:
         for url in config_module.RSS_FEEDS:
@@ -199,6 +215,13 @@ def run_sources(profile, config_module,
     else:
         notes.append("rss: no feeds configured (add to RSS_FEEDS in config.py)")
 
+    return collect_tasks(tasks, config_module, notes, observe=observe)
+
+
+def collect_tasks(tasks, config_module, notes, *, observe=None):
+    """Run the fan-out once. Observers receive structured outcomes before global deduplication."""
+    postings: list[JobPosting] = []
+    partial_errors = (himalayas.SearchError, workday.SearchError, extra_boards.SearchError)
     if tasks:
         import concurrent.futures
 
@@ -207,20 +230,24 @@ def run_sources(profile, config_module,
             futures = {pool.submit(fn): label for label, fn in tasks}
             for future in concurrent.futures.as_completed(futures):
                 label = futures[future]
+                error = None
                 try:
                     found = future.result()
-                    postings += found
+                except (*partial_errors, ProfileSearchError) as exc:
+                    found, error = exc.postings, exc
+                except Exception as exc:  # A single failed adapter must not stop other sources.
+                    found, error = [], exc
+                if observe is not None:
+                    found, error = observe(label, found, error)
+                postings.extend(found)
+                if error is None or (isinstance(error, ProfileSearchError) and error.successful):
                     notes.append(f"{label}: {len(found)} posting(s)")
-                except (himalayas.SearchError, workday.SearchError) as exc:
-                    postings += exc.postings
-                    notes.append(f"{label} failed: {exc}; preserved {len(exc.postings)} posting(s)")
-                except ProfileSearchError as exc:
-                    postings += exc.postings
-                    if exc.successful:
-                        notes.append(f"{label}: {len(exc.postings)} posting(s)")
-                    notes.append(f"{label} failed: {exc}")
-                except Exception as exc:  # noqa: BLE001 - surfaced as a note
-                    notes.append(f"{label} failed: {exc}")
+                if isinstance(error, ats_boards.UnsupportedBoard):
+                    notes.append(f"{label} skipped: {error}")
+                elif error is not None:
+                    suffix = (f"; preserved {len(found)} posting(s)"
+                              if isinstance(error, partial_errors) else "")
+                    notes.append(f"{label} failed: {error}{suffix}")
 
     notes.sort()
     return postings, notes

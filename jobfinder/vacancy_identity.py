@@ -1,9 +1,10 @@
 """Read-only projection of vacancy evidence. Publisher IDs never become employer IDs."""
 from collections import defaultdict
+from functools import lru_cache, wraps
 import re
 from urllib.parse import urlsplit
 
-from . import market
+from . import config, market
 from .discover.base import _normalise_key, canonical_job_url, employer_identity, from_employer
 
 _SLUG = r"[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*"
@@ -12,6 +13,26 @@ _YC = re.compile(rf"/companies/({_SLUG})/jobs/([A-Za-z0-9]+)(?:-{_SLUG})?")
 _ASHBY = re.compile(rf"/({_SLUG})/({_UUID})(?:/application)?")
 _MULTIPLE = "Multiple records claim the same posting link. Verify the employer requisitions."
 _WEAK = "Similar role at this employer. A requisition or verified posting link is needed."
+# Each projection resolves the same public posting URLs several times. Limit
+# reuse to familiar listing shapes. Private links, userinfo, fragments, and
+# arbitrary query values must never become long-lived cache keys.
+_LISTING_URL = re.compile(
+    r"https://(?:(?:job-)?boards(?:\.eu)?\.greenhouse\.io/[\w.-]+/jobs/[0-9]+"
+    r"|jobs\.(?:ashbyhq\.com|(?:eu\.)?lever\.co)/[\w.-]+/[a-zA-Z0-9-]+"
+    r"|[\w.-]+/[\w%/.,()+~-]*\?gh_jid=[0-9]+)", re.ASCII)
+
+
+def _cache_board_url(resolve):
+    cached = lru_cache(maxsize=32_768)(resolve)
+
+    @wraps(resolve)
+    def lookup(value):
+        if (isinstance(value, str) and len(value) <= 2048 and not config.hosted()
+                and _LISTING_URL.fullmatch(value)):
+            return cached(value)
+        return resolve(value)
+
+    return lookup
 
 
 def company_key(value):
@@ -86,6 +107,7 @@ def preserve_link_evidence(previous, incoming, newest):
     return result
 
 
+@_cache_board_url
 def _public_key(url):
     # Match only known employer paths across changing slugs. An unfamiliar
     # query may contain a second identity, even on an otherwise known board.
@@ -98,6 +120,7 @@ def _public_key(url):
     return employer_identity("", canonical) or canonical
 
 
+@_cache_board_url
 def public_alias_url(value):
     if known := yc_link(value) or ashby_link(value):
         return known

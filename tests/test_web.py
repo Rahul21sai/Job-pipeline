@@ -185,9 +185,8 @@ class TestStatus:
         assert {"author", "master", "engine_path"}.isdisjoint(data)
         assert data["jobs"] == 0
         assert data["applications"] == 0
-        assert data["boards"] == (len(config.GREENHOUSE_BOARDS)
-                                  + len(config.LEVER_BOARDS)
-                                  + len(config.ASHBY_BOARDS))
+        assert data["boards"] == client["http"].get("/api/sources/overview").json()["board_count"]
+        assert data["boards"] == len(client["http"].get("/api/coverage").json()["targets"])
 
     def test_missing_key_is_reported_not_fatal(self, client, monkeypatch):
         monkeypatch.delenv("ICA_API_KEY", raising=False)

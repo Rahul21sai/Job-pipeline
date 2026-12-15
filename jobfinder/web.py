@@ -38,6 +38,7 @@ from .blr_import import router as blr_import_router
 from .catalog import router as catalog_router
 from .company_compare import router as company_compare_router
 from .collection_web import router as collection_router
+from .coverage_web import router as coverage_router
 from .connector_setup import callback as gmail_callback, gmail_return, router as connector_setup_router
 from .resume_workspace import router as resume_router
 from .schedule_ui import router as schedule_screen_router
@@ -79,6 +80,7 @@ app.include_router(portal_router)
 app.include_router(autofill_screen_router)
 app.include_router(browser_assistant_router)
 app.include_router(collection_router)
+app.include_router(coverage_router)
 app.include_router(schedule_screen_router)
 app.include_router(monitor_router)
 app.include_router(connector_setup_router)
@@ -234,12 +236,14 @@ def api_status():
         jobs = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
         apps = conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0]
         sent = sum(int(r["sent"] or 0) for r in store.channel_funnel(conn))
-    board_count = (len(config.GREENHOUSE_BOARDS) + len(config.LEVER_BOARDS)
-                   + len(config.ASHBY_BOARDS))
     if config.hosted():
         from .hosted_collection import BOARDS
 
         board_count = len(BOARDS)
+    else:
+        from .source_status import employer_count
+
+        board_count = employer_count()
     return {
         "engine": engine.kind if engine else None,
         "provider": provider,
@@ -658,7 +662,8 @@ async def api_find(min_score: float = Form(55.0)):
         try:
             from jf import _sweep
 
-            result = _sweep(load_profile(), classify=False, verbose=False)
+            result = _sweep(load_profile(), classify=False, fetch_jds=False, verbose=False,
+                            write_batch_size=250)
             state, successful, failures = workbench.source_coverage(result)
             workbench.finish_scan(run_id, state, len(result.postings), result.new_count,
                                   successful, failures)
@@ -790,11 +795,15 @@ def workbench_page():
 
 def _overview_html():
     ui = Path(__file__).with_name("ui")
-    return (
+    page = (
         (ui / "home.html").read_text(encoding="utf-8")
         .replace("/* HOME_STYLE */", (ui / "home.css").read_text(encoding="utf-8"))
         .replace("/* HOME_SCRIPT */", (ui / "home.js").read_text(encoding="utf-8"))
     )
+    if not config.hosted():
+        page = (page.replace('class="global-search" action="/jobs"', 'class="global-search" action="/search"')
+                    .replace("Search all jobs and companies", "Search jobs, leads and resources"))
+    return page
 
 
 _OVERVIEW = workspace(_overview_html(), "home")
@@ -1313,7 +1322,7 @@ async function status(){
             + ` · pdf engine ${s.engine || 'none'}`;
   bar.innerHTML =
     `<span><b class="n">${num(s.jobs)}</b> jobs tracked</span>`
-  + `<span>from <b class="n">${num(s.boards)}</b> job boards</span>`
+  + `<span><b class="n">${num(s.boards)}</b> configured employer targets</span>`
   + `<span><b class="n">${num(s.sent)}</b> applications sent</span>`
   + faults.join('');
 }

@@ -499,6 +499,57 @@ function paintSources(data) {
   $('#source-detail').innerHTML = details;
 }
 
+let healthTimer, healthVersion = 0;
+async function loadBoardHealth() {
+  const link = $('#site-nav [data-page="coverage"]');
+  if (!link) return;
+  clearTimeout(healthTimer);
+  const version = ++healthVersion;
+  const strip = $('#board-health');
+  strip.href = link.href;
+  strip.hidden = false;
+  const stamp = $('#board-check');
+  try {
+    const {targets, finished_at, running, error, page_checks} = await getJSON('/api/coverage');
+    if (version !== healthVersion) return;
+    const counts = {};
+    let found = 0, partial = 0;
+    for (const row of targets) {
+      if (row.jobs > 0 && ['jobs', 'partial'].includes(row.state)) {
+        found++;
+        if (row.state === 'partial') partial++;
+      } else counts[row.state] = (counts[row.state] || 0) + 1;
+    }
+    const parts = [`${number.format(found)} of ${plural(targets.length, 'board')} returned jobs`];
+    if (partial) parts[0] += ` (${number.format(partial)} partial)`;
+    if (page_checks?.pages) parts.push(number.format(page_checks.pages) + ' searchable web pages');
+    for (const state of ['empty', 'partial', 'failed', 'unsupported', 'unchecked']) {
+      if (counts[state]) parts.push(`${number.format(counts[state])} ${state}`);
+    }
+    setText('#board-summary', !targets.length ? 'No employer boards configured'
+      : counts.unchecked === targets.length ? `${plural(targets.length, 'board')} awaiting a first check`
+      : parts.join(' · '));
+    const date = displayDate(finished_at, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+    const age = Date.now() - Date.parse(finished_at);
+    const old = age >= 86400000;
+    stamp.textContent = running ? 'Checking sources…' : error ? 'Check interrupted'
+      : !date ? 'View details' : age < -300000 ? 'Check system clock'
+      : `${old ? 'Last checked' : 'Checked'} ${date}`;
+    stamp.classList.toggle('attention', Boolean(error || old || age < -300000));
+    if (running) healthTimer = setTimeout(() => {
+      if (!document.hidden) loadBoardHealth();
+    }, 5000);
+  } catch {
+    if (version !== healthVersion) return;
+    setText('#board-summary', 'Checks unavailable. Open source health to retry.');
+    stamp.textContent = '';
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) loadBoardHealth();
+});
+
 async function loadDashboard() {
   $('#dashboard-error').hidden = true;
   try {
@@ -563,6 +614,7 @@ async function monitorScan(current) {
       await new Promise(resolve => setTimeout(resolve, 1000));
       task = await getJSON('/api/task/find');
     }
+    loadBoardHealth();
     const data = await loadDashboard();
     const scan = data?.scans?.latest;
     let message;
@@ -651,6 +703,7 @@ $('#import-list').addEventListener('click', event => {
 });
 
 async function initialize() {
+  loadBoardHealth();
   const [data, task] = await Promise.all([
     loadDashboard(),
     getJSON('/api/task/find').catch(() => null),

@@ -1,5 +1,10 @@
 # RoleTrail | System architecture and delivery plan
 
+The [V1 workflow architecture](v1-workflow-architecture.md) explains the hourly
+source and verification paths, their failure handling and the downstream
+application workflow. The [60-workflow catalog](workflow-catalog.md) maps each
+workflow to code, storage and recovery steps.
+
 Start with the [RoleTrail monitoring and application diagrams](roletrail-architecture.md) for the current worker, delivery guarantees, approval checks and proposed always-on deployment.
 
 **Goal** — Give one early-career software or AI engineer prompt notice of relevant openings and an application they can review within minutes. A useful result has a direct posting, an explanation of fit, an honest account of uncertainty and a practical next step. Judge the system by interviews per verified application and time to find a worthwhile opening.

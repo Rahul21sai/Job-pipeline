@@ -164,6 +164,20 @@ def test_the_list_payload_carries_no_description(monkeypatch):
     assert out[1].location == "Bangalore"
 
 
+def test_workday_id_only_placeholders_count_for_pagination_but_not_as_jobs(monkeypatch):
+    listing = {"title": "SWE", "externalPath": "/job/Bangalore/SWE_1"}
+    placeholder = {"bulletFields": ["12345"]}
+    responses = iter([{"total": 21, "jobPostings": [placeholder] * 20},
+                      {"total": 0, "jobPostings": [listing]}])
+    monkeypatch.setattr(workday.time, "sleep", lambda _: None)
+    monkeypatch.setattr(workday, "_post", lambda *_: json.dumps(next(responses)))
+    [job] = workday.jobs("philips", "wd3", "jobs-and-careers", "Philips")
+    assert job.url.endswith("/job/Bangalore/SWE_1")
+    responses = iter([{"total": 1, "jobPostings": [placeholder]}])
+    with pytest.raises(workday.BoardError, match="only placeholders"):
+        workday.jobs("philips", "wd3", "jobs-and-careers", "Philips")
+
+
 def test_pagination_walks_offsets_until_total_is_reached(monkeypatch):
     pages, calls = [], []
 

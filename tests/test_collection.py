@@ -192,7 +192,9 @@ def test_board_partial_and_shared_reservation(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "jobfinder.db")
 
     def sweep(profile, **kwargs):
-        assert kwargs == {"classify": False, "fetch_jds": False, "verbose": False}
+        assert callable(kwargs.pop("source_runner"))
+        assert kwargs == {"classify": False, "fetch_jds": False, "verbose": False,
+                          "write_batch_size": 250}
         return SimpleNamespace(
             notes=["A: 1 posting(s)", "B failed: timeout"], postings=[1], new_count=1
         )

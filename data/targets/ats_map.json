@@ -388,17 +388,6 @@
   },
   {
    "ats": "greenhouse",
-   "slug": "amplitude",
-   "total": 37,
-   "india": 2,
-   "endpoint": "https://boards-api.greenhouse.io/v1/boards/amplitude/jobs?content=true",
-   "company": "Amplitude",
-   "sources": [
-    "500_product_based"
-   ]
-  },
-  {
-   "ats": "greenhouse",
    "slug": "cloudflare",
    "total": 394,
    "india": 1,
@@ -579,17 +568,6 @@
    ]
   },
   {
-   "ats": "greenhouse",
-   "slug": "tcs",
-   "total": 90,
-   "india": 0,
-   "endpoint": "https://boards-api.greenhouse.io/v1/boards/tcs/jobs?content=true",
-   "company": "TCS",
-   "sources": [
-    "sheets_2_daily"
-   ]
-  },
-  {
    "ats": "lever",
    "slug": "spotify",
    "total": 79,
@@ -756,17 +734,6 @@
    ]
   },
   {
-   "ats": "greenhouse",
-   "slug": "webflow",
-   "total": 27,
-   "india": 0,
-   "endpoint": "https://boards-api.greenhouse.io/v1/boards/webflow/jobs?content=true",
-   "company": "Webflow",
-   "sources": [
-    "500_product_based"
-   ]
-  },
-  {
    "ats": "ashby",
    "slug": "runpod",
    "total": 26,
@@ -784,17 +751,6 @@
    "india": 0,
    "endpoint": "https://api.ashbyhq.com/posting-api/job-board/paddle?includeCompensation=true",
    "company": "Paddle",
-   "sources": [
-    "500_product_based"
-   ]
-  },
-  {
-   "ats": "ashby",
-   "slug": "crisp",
-   "total": 21,
-   "india": 0,
-   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/crisp?includeCompensation=true",
-   "company": "Crisp",
    "sources": [
     "500_product_based"
    ]
@@ -900,17 +856,6 @@
    ]
   },
   {
-   "ats": "greenhouse",
-   "slug": "link",
-   "total": 8,
-   "india": 0,
-   "endpoint": "https://boards-api.greenhouse.io/v1/boards/link/jobs?content=true",
-   "company": "Link PWC",
-   "sources": [
-    "sheets_2_daily"
-   ]
-  },
-  {
    "ats": "ashby",
    "slug": "pinecone",
    "total": 7,
@@ -939,28 +884,6 @@
    "india": 0,
    "endpoint": "https://boards-api.greenhouse.io/v1/boards/aweber/jobs?content=true",
    "company": "AWeber",
-   "sources": [
-    "500_product_based"
-   ]
-  },
-  {
-   "ats": "greenhouse",
-   "slug": "proto",
-   "total": 6,
-   "india": 0,
-   "endpoint": "https://boards-api.greenhouse.io/v1/boards/proto/jobs?content=true",
-   "company": "Proto.io",
-   "sources": [
-    "500_product_based"
-   ]
-  },
-  {
-   "ats": "greenhouse",
-   "slug": "porter",
-   "total": 5,
-   "india": 0,
-   "endpoint": "https://boards-api.greenhouse.io/v1/boards/porter/jobs?content=true",
-   "company": "Porter",
    "sources": [
     "500_product_based"
    ]
@@ -1043,6 +966,413 @@
    "sources": [
     "500_product_based"
    ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "gleanwork",
+   "total": 108,
+   "india": 15,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/gleanwork/jobs",
+   "company": "Glean",
+   "sources": [
+    "resources/board-checks.csv"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "machinify-india",
+   "total": 5,
+   "india": 5,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/machinify-india/jobs",
+   "company": "Machinify India",
+   "sources": [
+    "resources/board-checks.csv",
+    "resources/historical-openings.csv"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "razorpaysoftwareprivatelimited",
+   "total": 24,
+   "india": 19,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/razorpaysoftwareprivatelimited/jobs",
+   "company": "Razorpay",
+   "sources": [
+    "resources/board-checks.csv",
+    "resources/companies.csv"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "lever",
+   "slug": "drivetrain",
+   "total": 37,
+   "india": 24,
+   "endpoint": "https://api.lever.co/v0/postings/drivetrain?mode=json",
+   "company": "Drivetrain",
+   "sources": [
+    "resources/companies.csv"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "ashby",
+   "slug": "abnormal.ai",
+   "total": 77,
+   "india": 7,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/abnormal.ai?includeCompensation=true",
+   "company": "Abnormal AI",
+   "sources": [
+    "resources/historical-openings.csv"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "ashby",
+   "slug": "marqeta-inc",
+   "total": 23,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/marqeta-inc?includeCompensation=true",
+   "company": "Marqeta",
+   "sources": [
+    "resources/historical-openings.csv"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "ashby",
+   "slug": "turbopuffer",
+   "total": 8,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/turbopuffer?includeCompensation=true",
+   "company": "turbopuffer",
+   "sources": [
+    "resources/historical-openings.csv"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "ashby",
+   "slug": "amplitude",
+   "total": 50,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/amplitude?includeCompensation=true",
+   "company": "Amplitude",
+   "sources": [
+    "greenhouse:amplitude"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "ashby",
+   "slug": "webflow",
+   "total": 22,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/webflow?includeCompensation=true",
+   "company": "Webflow",
+   "sources": [
+    "greenhouse:webflow"
+   ],
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "ashby",
+   "slug": "firecrawl",
+   "total": 13,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/firecrawl?includeCompensation=true",
+   "company": "firecrawl",
+   "sources": [
+    "resources/companies.csv",
+    "https://www.firecrawl.dev/careers"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "planetscale",
+   "total": 5,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/planetscale/jobs",
+   "company": "PlanetScale",
+   "sources": [
+    "resources/companies.csv",
+    "https://planetscale.com/careers"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "zopa",
+   "total": 31,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/zopa?mode=json",
+   "company": "Zopa",
+   "sources": [
+    "resources/companies.csv",
+    "https://www.zopa.com/careers"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "character",
+   "total": 13,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/character?includeCompensation=true",
+   "company": "Character AI",
+   "sources": [
+    "resources/companies.csv",
+    "https://character.ai/careers"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "monzo",
+   "total": 60,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/monzo/jobs",
+   "company": "Monzo",
+   "sources": [
+    "resources/companies.csv",
+    "https://monzo.com/careers"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "Clerk",
+   "total": 2,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/Clerk?includeCompensation=true",
+   "company": "Clerk",
+   "sources": [
+    "resources/companies.csv",
+    "https://clerk.com/careers"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "nexcade",
+   "total": 6,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/nexcade?includeCompensation=true",
+   "company": "Nexcade AI",
+   "sources": [
+    "resources/companies.csv",
+    "https://nexcade.ai/careers/"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "thought-machine",
+   "total": 28,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/thought-machine?includeCompensation=true",
+   "company": "Thought Machine",
+   "sources": [
+    "resources/companies.csv",
+    "https://www.thoughtmachine.net/careers"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "convex-dev",
+   "total": 9,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/convex-dev?includeCompensation=true",
+   "company": "Convex",
+   "sources": [
+    "resources/companies.csv",
+    "https://www.convex.dev/jobs"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "inflectionai",
+   "total": 4,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/inflectionai/jobs",
+   "company": "Inflection AI",
+   "sources": [
+    "resources/companies.csv",
+    "https://inflection.ai/careers"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "pulumicorporation",
+   "total": 4,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/pulumicorporation/jobs",
+   "company": "Pulumi",
+   "sources": [
+    "resources/companies.csv",
+    "https://www.pulumi.com/careers"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "tractable",
+   "total": 2,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/tractable?includeCompensation=true",
+   "company": "Tractable",
+   "sources": [
+    "resources/companies.csv",
+    "https://tractable.ai/careers"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "gocardless",
+   "total": 26,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/gocardless/jobs",
+   "company": "GoCardless",
+   "sources": [
+    "resources/companies.csv",
+    "https://gocardless.com/careers"
+   ]
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "snorkelai",
+   "total": 40,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/snorkelai/jobs",
+   "company": "Snorkel AI",
+   "sources": [
+    "resources/companies.csv",
+    "https://snorkel.ai/careers"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "mindtickle",
+   "total": 17,
+   "india": 16,
+   "endpoint": "https://api.lever.co/v0/postings/mindtickle?mode=json",
+   "company": "MindTickle",
+   "sources": [
+    "resources/companies.csv",
+    "https://www.mindtickle.com/careers"
+   ]
+  },
+  {
+   "ats": "ashby",
+   "slug": "mistral.ai",
+   "total": 295,
+   "india": 1,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/mistral.ai?includeCompensation=true",
+   "company": "Mistral AI",
+   "sources": [
+    "resources/companies.csv",
+    "https://mistral.ai/careers"
+   ]
+  },
+  {
+   "ats": "lever",
+   "slug": "epifi",
+   "total": 0,
+   "india": 0,
+   "endpoint": "https://api.lever.co/v0/postings/epifi?mode=json",
+   "company": "Fi Money",
+   "sources": [
+    "resources/companies.csv",
+    "https://fi.money/careers"
+   ]
+  }
+ ],
+ "unsupported": [
+  {
+   "ats": "greenhouse",
+   "slug": "amplitude",
+   "total": 37,
+   "india": 2,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/amplitude/jobs?content=true",
+   "company": "Amplitude",
+   "sources": [
+    "500_product_based"
+   ],
+   "reason": "Greenhouse returned 404. Use the verified Amplitude board on Ashby.",
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "tcs",
+   "total": 90,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/tcs/jobs?content=true",
+   "company": "TCS",
+   "sources": [
+    "sheets_2_daily"
+   ],
+   "reason": "Board belongs to Thornbury Community Services, not Tata Consultancy Services.",
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "webflow",
+   "total": 27,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/webflow/jobs?content=true",
+   "company": "Webflow",
+   "sources": [
+    "500_product_based"
+   ],
+   "reason": "Greenhouse returned no listings. Use the verified Webflow board on Ashby.",
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "ashby",
+   "slug": "crisp",
+   "total": 21,
+   "india": 0,
+   "endpoint": "https://api.ashbyhq.com/posting-api/job-board/crisp?includeCompensation=true",
+   "company": "Crisp",
+   "sources": [
+    "500_product_based"
+   ],
+   "reason": "Board belongs to a Dutch grocery service, not Crisp Chat.",
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "link",
+   "total": 8,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/link/jobs?content=true",
+   "company": "Link PWC",
+   "sources": [
+    "sheets_2_daily"
+   ],
+   "reason": "Board belongs to a federal design consultancy. PwC identity could not be confirmed.",
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "proto",
+   "total": 6,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/proto/jobs?content=true",
+   "company": "Proto.io",
+   "sources": [
+    "500_product_based"
+   ],
+   "reason": "Board belongs to a design consultancy, not Proto.io.",
+   "checked_on": "2026-12-15"
+  },
+  {
+   "ats": "greenhouse",
+   "slug": "porter",
+   "total": 5,
+   "india": 0,
+   "endpoint": "https://boards-api.greenhouse.io/v1/boards/porter/jobs?content=true",
+   "company": "Porter",
+   "sources": [
+    "500_product_based"
+   ],
+   "reason": "Board belongs to Porter Works, not the Indian logistics company.",
+   "checked_on": "2026-12-15"
   }
  ],
  "rejected": [
@@ -1220,12 +1550,10 @@
   "ProfitWell",
   "ProjectManager.com",
   "Proofhub",
-  "Pulumi",
   "Qlik",
   "Quizizz",
   "Ranorex",
   "Rapid7",
-  "Razorpay",
   "Recurly",
   "Retool",
   "Rippling",

@@ -146,13 +146,20 @@ function route() {
   if (selected) drawInput();
   else $('#inputs').replaceChildren();
 }
+const healthLink = $('#site-nav [data-page="coverage"]');
+if (healthLink) {
+  $('#board-action').href = healthLink.href;
+  $('#board-action').textContent = 'View source health →';
+}
+
 function listBoards(data) {
-  $('#board-count').textContent = data.board_count + ' configured endpoints. Check the scan history below for coverage.';
+  $('#board-count').textContent = data.board_count + ' configured endpoints. ' + (healthLink
+    ? 'Open source health to see which employers returned jobs.' : 'Check the scan history below for coverage.');
   const run = data.scan.latest;
   const success = data.scan.last_success;
   const stamp = time => new Date(time).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
   $('#last-check').textContent = data.history_unavailable ? 'Check the local database before reading scan history.' :
-    !run ? 'No scan recorded yet. Start a scan from Discover to check the enabled sources.' :
+    !run ? 'No scan recorded yet. Start a scan from ' + (healthLink ? 'Source health' : 'Discover') + '.' :
     'Last attempt ' + stamp(run.finished || run.started) + ' · ' + (data.scan.interrupted ? 'interrupted' : run.state) +
     ' · ' + run.successful + ' successful checks · ' + run.failures + ' failed. ' +
     (run.state !== 'ok' ? (success ? 'Last complete scan ' + stamp(success.finished) + '. ' : '') + 'Previous listings are retained.' : '');

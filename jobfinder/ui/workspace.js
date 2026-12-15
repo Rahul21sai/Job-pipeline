@@ -76,6 +76,9 @@ window.RoleTrail = Object.freeze({
     const modes = buttons.map(button => ({title:button.textContent + ' theme', info:'Appearance', button}));
     pages.push(...modes.filter(mode => contains(mode.title)));
     if (!value) return draw(pages, 'Pages and appearance');
+    const allSources = find('#site-nav a[href="/search"]');
+    if (allSources) pages.unshift({title:'Search everything for “' + value + '”',
+      info:'Jobs, leads and resources', url:'/search?q=' + encodeURIComponent(value)});
     draw(pages, 'Searching workspace…');
     const controller = new AbortController();
     pending = controller;
@@ -87,19 +90,23 @@ window.RoleTrail = Object.freeze({
         return reply.json();
       };
       const [catalog, records] = await Promise.allSettled([
-        read('/api/catalog/jobs?' + params + '&limit=5&sort=relevance'),
+          allSources ? read('/api/search?q=' + encodeURIComponent(value) + '&kind=jobs')
+            : read('/api/catalog/jobs?' + params + '&limit=5&sort=relevance'),
         value.length > 1 ? read('/api/workspace/search?q=' + encodeURIComponent(value)) : {records:[]}
       ]);
       if (controller.signal.aborted) return;
       const {jobs = [], total = 0} = catalog.value || {};
-      const hits = jobs.map(job => ({
+        const hits = allSources ? (catalog.value?.items || []).slice(0,5).map(row => ({
+          title:row.name, info:row.category, url:row.href
+        })) : jobs.map(job => ({
         title:job.title, info:job.company, url:'/jobs?' + params + '&job=' + encodeURIComponent(job.id)
       }));
-      if (total > hits.length) hits.push({title:'View all matching jobs',info:String(total),url:'/jobs?' + params});
+        if (!allSources && total > hits.length) hits.push({title:'View all matching jobs',info:String(total),url:'/jobs?' + params});
       const partial = catalog.status === 'rejected' || records.status === 'rejected';
-      draw([...pages,...hits,...(records.value?.records || [])],
+        const results = allSources && hits.length && pages.length === 1 ? [...hits,...pages] : [...pages,...hits];
+        draw([...results,...(records.value?.records || [])],
         partial ? 'Some results unavailable. Edit the query to retry.' : '');
-    }, 180);
+      }, allSources ? 450 : 180);
   }
   function show() {
     if (modal.open) return input.select();

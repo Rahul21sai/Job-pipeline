@@ -76,7 +76,7 @@ def _pin_default_master(monkeypatch):
 
 
 @pytest.fixture
-def unconfigured_discovery(monkeypatch):
+def unconfigured_discovery(monkeypatch, tmp_path):
     """Keep source orchestration real and isolate any adapters under test."""
     from jobfinder.discover import (
         adzuna, board_registry, careerjet, goldman, internal_boards, oracle_hcm,
@@ -86,6 +86,7 @@ def unconfigured_discovery(monkeypatch):
     for setting in ("GREENHOUSE_BOARDS", "LEVER_BOARDS", "ASHBY_BOARDS", "RSS_FEEDS"):
         monkeypatch.setattr(jf_config, setting, [])
     monkeypatch.setattr(board_registry, "load", lambda: {})
+    monkeypatch.setattr(jf_config, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(adzuna, "configured", lambda: False)
     monkeypatch.setattr(careerjet, "configured", lambda: False)
     for source in (workday, oracle_hcm, goldman):

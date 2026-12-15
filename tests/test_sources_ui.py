@@ -72,6 +72,7 @@ VERIFY = """<pre id="fixture-status" hidden>RUNNING</pre><script>
   await wait(()=>select('#feedback a'));
   check(requests[2][1].indices.join(',')==='1' && requests[2][1].token==='temporary','reviewed subset');
   await go('boards');
+  check(select('#board-action').getAttribute('href').endsWith('/coverage'),'link to source health');
   check(select('#board-list').textContent.includes('Workday'),'board coverage');
   await go('delivery');
   select('#digest').click();

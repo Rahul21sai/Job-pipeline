@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Source health · RoleTrail</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to source health</a>
+<!-- WORKSPACE -->
+<main id="content" tabindex="-1">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span>Source health</nav>
+  <header>
+    <div>
+      <h1>Source health</h1>
+      <p id="checked">Loading the latest check…</p>
+    </div>
+    <div class="actions">
+        <a href="/openings?scope=companies">Recent company jobs</a>
+      <a href="/resources?group=companies">Company coverage</a>
+      <button type="button" id="check" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 10a7.6 7.6 0 1 0-.5 5.4M20 5.5V10h-4.5"/></svg>
+        <span>Check boards and feeds</span>
+      </button>
+    </div>
+  </header>
+  <noscript>Enable JavaScript to review saved checks.</noscript>
+  <p id="progress" role="status"></p>
+  <div id="notice" hidden><p id="problem" role="alert"></p><button type="button" id="retry">Reload status</button></div>
+  <div id="report" hidden>
+    <p id="ingestion" hidden></p>
+    <section id="company-matches" aria-labelledby="matches-label" hidden>
+      <div class="heading">
+        <h2 id="matches-label">Company matches · last 24 hours</h2>
+        <label>Show
+          <select id="match-scope">
+            <option value="all">All company records</option>
+            <option value="careers">Careers pages only</option>
+          </select>
+        </label>
+      </div>
+      <p class="guide" id="match-guide">A match means at least one recent job in <a href="/openings?scope=companies">Fresh openings</a>. Careers pages are a subset of all records. An unmatched company may still be hiring.</p>
+      <p class="guide" id="match-status" hidden></p>
+      <table aria-labelledby="matches-label" aria-describedby="match-guide" id="match-table">
+        <thead><tr>
+          <th scope="col">Original group</th><th scope="col">Records</th>
+          <th scope="col">Matched</th><th scope="col">Unmatched</th><th scope="col">Last job seen</th>
+        </tr></thead>
+        <tbody id="match-rows"></tbody>
+      </table>
+    </section>
+    <p id="watch-setup" hidden>
+      Public page checks are off.
+      <span id="watch-enable">In the V1 workspace, run <code>python -m jobfinder.source_watch --enable</code>.</span>
+      Enable <strong>Employer boards</strong> in <a href="/collection">Schedules</a> and select 60 minutes for hourly checks.
+    </p>
+    <section id="page-checks" hidden aria-labelledby="watch-label">
+      <div class="heading"><h2 id="watch-label">Website checks</h2>
+        <a href="/search?kind=leads">Review potential openings ↗</a>
+        <a href="/search?kind=pages">Search public pages ↗</a>
+      </div>
+      <p id="watch-summary"></p>
+      <p id="watch-reach"></p>
+      <p id="verified-jobs"></p>
+      <a href="/openings?scope=details">Browse verified job pages ↗</a>
+      <a href="/resources?group=companies&amp;category=Potential%20openings">See companies with potential openings outside connected boards ↗</a>
+      <p id="watch-receipt"></p>
+      <p id="watch-update"></p>
+    </section>
+    <section aria-labelledby="employers">
+      <div class="heading">
+        <h2 id="employers">Employer boards</h2>
+        <label id="original-filter" hidden><input id="original" type="checkbox"> <span>Original boards only</span></label>
+        <a id="jump" href="#feeds" hidden>Search feeds ↓</a>
+      </div>
+      <p id="summary"></p>
+      <div id="states" role="group" aria-label="Filter employer boards by result"></div>
+      <div class="toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="query" type="search" aria-label="Search employers or providers" placeholder="Search employers or providers" maxlength="150" autocomplete="off">
+        </label>
+        <label><input id="india" type="checkbox"> India openings only</label>
+        <label>Sort by
+          <select id="sort">
+            <option value="india">Most in India</option>
+            <option value="jobs">Most jobs</option>
+            <option value="name">Employer A–Z</option>
+            <option value="provider">Provider A–Z</option>
+          </select>
+        </label>
+      </div>
+      <div class="caption">
+        <p id="shown" role="status"></p>
+        <button type="button" id="reset" hidden>Clear filters</button>
+      </div>
+      <p class="guide">Counts cover listings each source returned. India includes locations that name India or an Indian city. Select an employer to search <a href="/jobs?view=all">All jobs</a>.</p>
+      <div id="boards"></div>
+    </section>
+    <section id="feeds" aria-labelledby="feed-title" tabindex="-1" hidden>
+      <div class="heading"><h2 id="feed-title">Search feeds</h2><a href="#content">Back to top ↑</a></div>
+      <p class="guide">These feeds can include several employers. They are counted separately from employer boards.</p>
+      <div id="feed-list"></div>
+    </section>
+  </div>
+  <template id="results">
+    <table>
+      <thead><tr>
+        <th scope="col">Employer</th><th scope="col">Result</th>
+        <th scope="col">Jobs</th><th scope="col">In India</th><th scope="col">Last check</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </template>
+</main>
+<script>/* SCRIPT */</script>
+</body>
+</html>

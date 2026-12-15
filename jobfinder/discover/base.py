@@ -73,13 +73,17 @@ class JobPosting:
 
     @property
     def fingerprint(self) -> str:
-        if self.source == "himalayas" and self.board_posting_id:
-            return "himalayas:" + hashlib.sha256(self.board_posting_id.encode()).hexdigest()[:32]
+        if self.source == "jobsinblr" and re.fullmatch(r"[0-9]+", self.board_posting_id or ""):
+            return "jobsinblr:" + self.board_posting_id
+        if self.source in {"himalayas", "remotive", "remoteok", "weworkremotely"} and self.board_posting_id:
+            return self.source + ":" + hashlib.sha256(self.board_posting_id.encode()).hexdigest()[:32]
         identity = employer_identity(self.source, self.url,
                                      self.board_posting_id or self.req_id)
+        if not identity and self.source in {"clanx", "earlyapply"} and self.board_posting_id:
+            return self.source + ":" + hashlib.sha256(self.board_posting_id.encode()).hexdigest()[:32]
         if not identity and self.source == "unstop":
             identity = unstop_identity(self.url, self.board_posting_id)
-        if not identity and self.source.startswith("page:") and self.board_posting_id:
+        if not identity and self.source.startswith(("page:", "static:")) and self.board_posting_id:
             # Stable listing IDs from an owner-approved career page. A page is
             # discovery evidence, never the authority for an overlapping ATS job.
             key = self.source + "\0" + self.board_posting_id
@@ -103,10 +107,18 @@ def canonical_job_url(url):
                  ("fbclid", "gclid", "gh_src", "lever-source")]
         # A homepage or bare careers index cannot identify one requisition.
         path = p.path.rstrip("/")
+        # Lever appends /apply to an individual job's UUID. A generic Apply
+        # page still lacks a usable identity and must remain excluded.
+        if host in ("jobs.lever.co", "jobs.eu.lever.co") and re.fullmatch(
+                r"/[\w.-]+/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/apply", path):
+            path = path.removesuffix("/apply")
         # Some boards route jobs through a fragment. Ordinary "#apply" is an
         # anchor, but "#/jobs/123" may be the only unique part of the link.
         fragment = p.fragment if re.search(r"[/?=0-9]", p.fragment) else ""
-        if not fragment and not query and path.rsplit("/", 1)[-1].lower() in (
+        # iCIMS uses a literal /job suffix even for the individual posting.
+        # Require its employer host, numeric opening ID and slug before accepting it.
+        icims_post = host.endswith(".icims.com") and re.fullmatch(r"/jobs/[0-9]+/[^/]+/job", path)
+        if not icims_post and not fragment and not query and path.rsplit("/", 1)[-1].lower() in (
                 "", "jobs", "job", "careers", "career", "apply", "search"):
             return ""
         return urlunsplit((p.scheme, host, path, urlencode(sorted(query)), fragment))
@@ -116,12 +128,14 @@ def canonical_job_url(url):
 
 def from_employer(source):
     family, _, token = (source or "").lower().partition(":")
-    return bool((family in ("greenhouse", "lever", "ashby", "oracle", "workday", "goldman")
+    return bool((family in ("greenhouse", "lever", "ashby", "oracle", "workday", "goldman",
+                            "smartrecruiters", "workable", "recruitee", "breezy", "bamboohr",
+                            "keka", "zoho")
                  and token) or family in ("amazon", "apple", "amd", "atlassian"))
 
 
-def employer_identity(source, url, posting_id=""):
-    """Prefer public portal identity over title, employer spelling or location."""
+def employer_url_id(url):
+    """Return the tenant scope and posting ID actually present in a public job link."""
     canonical = canonical_job_url(url)
     p = urlsplit(canonical)
     host, path = p.netloc, p.path
@@ -135,11 +149,46 @@ def employer_identity(source, url, posting_id=""):
         m = re.fullmatch(r"/([\w.-]+)/jobs/(\d+)", path)
         if m:
             scope, ident = f"greenhouse:{m[1].lower()}", m[2]
-    elif host in ("jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com"):
-        m = re.fullmatch(r"/([\w.-]+)/([a-zA-Z0-9-]+)(?:/apply)?", path)
+    elif host.endswith(".zohorecruit.com"):
+        m = re.fullmatch(r"/jobs/Careers/([0-9]+)/[^/]+", path)
+        if m and re.fullmatch(r"[a-z0-9-]+\.zohorecruit\.com", host):
+            scope, ident = f"zoho:{host.split('.')[0]}", m[1]
+    elif host.endswith(".breezy.hr"):
+        m = re.fullmatch(r"/p/([a-fA-F0-9]+)(?:-[^/]+)?", path)
+        if m and re.fullmatch(r"[a-z0-9-]+\.breezy\.hr", host):
+            scope, ident = f"breezy:{host.split('.')[0]}", m[1]
+    elif host.endswith(".bamboohr.com"):
+        m = re.fullmatch(r"/careers/([0-9]+)", path)
+        if m and re.fullmatch(r"[a-z0-9-]+\.bamboohr\.com", host):
+            scope, ident = f"bamboohr:{host.split('.')[0]}", m[1]
+    elif host.endswith(".keka.com"):
+        m = re.fullmatch(r"/careers/jobdetails/([0-9]+)", path)
+        if m and re.fullmatch(r"[a-z0-9-]+\.keka\.com", host):
+            scope, ident = f"keka:{host.split('.')[0]}", m[1]
+    elif host == "jobs.smartrecruiters.com":
+        m = re.fullmatch(r"/([a-zA-Z0-9_.-]+)/([0-9]+)(?:-[^/]+)?", path)
         if m:
-            platform = "ashby" if host == "jobs.ashbyhq.com" else "lever"
-            scope, ident = f"{platform}:{m[1].lower()}", m[2]
+            scope, ident = f"smartrecruiters:{m[1].lower()}", m[2]
+    elif host == "apply.workable.com":
+        m = re.fullmatch(r"/([a-zA-Z0-9_.-]+)/j/([a-zA-Z0-9_-]+)", path)
+        if m:
+            scope, ident = f"workable:{m[1].lower()}", m[2]
+    elif host in ("jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com"):
+        # Ashby tenants can contain spaces. Only decode that exact separator,
+        # never encoded slashes or arbitrary escaped path characters.
+        ashby = host == "jobs.ashbyhq.com"
+        tenant = r"[\w.-]+(?:%20[\w.-]+)*" if ashby else r"[\w.-]+"
+        suffix = r"(?:/application|/apply)?" if ashby else r"(?:/apply)?"
+        m = re.fullmatch(rf"/({tenant})/([a-zA-Z0-9-]+){suffix}", path)
+        if m:
+            platform = "ashby" if ashby else "lever"
+            scope, ident = f"{platform}:{m[1].lower().replace('%20', ' ')}", m[2]
+    return scope, ident
+
+
+def employer_identity(source, url, posting_id=""):
+    """Prefer public portal identity over title, employer spelling or location."""
+    scope, ident = employer_url_id(url)
     source = (source or "").lower()
     if posting_id and from_employer(source):
         # An explicit ID from the employer is strongest even when two upstream

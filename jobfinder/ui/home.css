@@ -316,6 +316,22 @@ h1, h2, h3, p { margin: 0; }
 .activity a:not(:first-child) {border-left:1px solid var(--rule);padding-left:18px}
 .activity strong,.filters span {font-family:var(--mono);font-size:12px;font-weight:520}
 .activity strong {font-size:14px}
+#board-health {
+  display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:6px 16px;
+  background:var(--rt-rail); border:1px solid var(--rt-border); border-radius:8px;
+  margin-bottom:16px; padding:12px 14px; color:var(--rt-ink); text-decoration:none; font-size:13px;
+}
+#board-health:hover {border-color:var(--rt-control)}
+.board-heading {display:flex; align-items:center; gap:8px; font-weight:600}
+#board-health .icon {color:var(--rt-accent)}
+#board-summary {font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+#board-check {color:var(--rt-muted); font-size:12px}
+#board-health .attention {color:var(--rt-warning-text)}
+@media(max-width:1100px) {
+  #board-health {grid-template-columns:1fr auto; gap:4px 8px}
+  #board-summary {grid-column:1/-1; grid-row:2}
+  #board-check {grid-column:1/-1; grid-row:3}
+}
 .workspace .card-heading h2 {font-size:16px;font-weight:620;letter-spacing:-.025em}
 .workspace .text-link,.workspace .text-button,.workspace .button {font-weight:550;font-size:12.5px}
 .role-stack .filters button {font-weight:520}
@@ -353,7 +369,8 @@ h1, h2, h3, p { margin: 0; }
 }
 @media(max-width:560px) {
   .workspace .topbar {padding-top:0;min-height:42px}
-  .workspace .topbar .global-search,.workspace .topbar-actions {display:none}
+  .workspace .topbar-actions {display:none}
+  .workspace .topbar .global-search {flex-basis:100%;margin-top:8px}
   .role-row .role-title {font-size:14px}
   .role-location,.role-source {padding-left:42px}
   .role-row .role-end {align-self:center}

@@ -32,6 +32,17 @@ def profile():
     return FakeProfile()
 
 
+@pytest.mark.parametrize("phrase,text,expected", [
+    ("Go", "Google", False), ("C++", "use C++", True),
+    ("Backend Engineer", "engineers building backend services", True),
+    ("Backend Engineer", "engineers building frontends", False),
+    ("REST API design", "designed REST APIs", True),
+    ("office", "oﬃce", True),
+])
+def test_literal_prefilter_preserves_boundaries_and_multiword_fallback(phrase, text, expected):
+    assert scoring._contains_phrase(scoring._normalise(text), phrase) is expected
+
+
 class TestRemoteRegionDetection:
     @pytest.mark.parametrize("location,expected", [
         ("remote", ""),

@@ -160,7 +160,7 @@ def _result_card(link, parts):
             work_mode = mode
         elif _EMPLOYMENT.fullmatch(value):
             employment = value
-        elif not location and not re.match(r"(?:via\b|posted\b|not disclosed\b|[-—]+$)", value, re.I):
+        elif not location and not re.match(r"(?:via\b|posted\b|not disclosed\b|[₹$€£]|[-—]+$)", value, re.I):
             location = value[:120]
     summary_index = next((i for i, (tag, _) in enumerate(facts) if tag == "p"), None)
     description = [f"Experience: {experience}"] if experience else []

@@ -229,3 +229,40 @@ R198,Workflow idea,Readable section order,Résumé and ATS,,lead,Check that clea
 R199,Workflow idea,Recently funded employers,Social intake,,lead,Use funding as a prompt for employer research. Confirm hiring on a separate official page.
 R220,Workflow idea,Thank-you and scheduling,LinkedIn,,lead,"Thank the recipient for a concrete detail. If invited to meet, supply available dates and one explicit timezone."
 R224,Workflow idea,Warm connection,LinkedIn,,lead,"Use a concrete point from a public talk, project or conversation you personally observed. Keep the invitation brief."
+"V1-01","Portal reference","Rozgar Jobs","Source review","https://www.rozgarjobs.in/","reference","Study freshness and job search filters. Browse listings directly under the publisher’s terms."
+"V1-02","Portal reference","The Anti Job Board · Dropbox","Source review","https://www.theantijobboard.com/startups/companies/dropbox","reference","Use the employer view for research and Dropbox’s own board for collection."
+"V1-03","Social post","Aloha on résumé screening","Source review","https://x.com/alohaproxy/status/2132392146128781614","reference","Use clear dates and a plain résumé structure. Treat the claimed callback and keyword figures as unverified."
+"V1-04","Portal reference","Inroad","Source review","https://inroad.work/","reference","Browse referrals and guides manually. A referral opportunity does not establish a live role."
+"V1-05","Walkthrough","Crack Cold Email","Source review","https://crackcoldemail.vercel.app/","reference","Review a concise introduction and relevant work sample. The advertised response rate is unverified."
+"V1-06","Job feed","ClanX","Source review","https://jobs.clanx.ai/","public feed","Read the public hiring board and keep the publisher, role link and work arrangement together."
+"V1-07","Research tool","Monid people research","Source review","https://t.co/LUDulWda8B","reference","Leads to monid.ai/lp/free-people-api. People search is separate from open job listings. No contacts imported."
+"V1-08","Job feed","EarlyApply","Source review","https://earlyapply.site/","public feed","Collect supported India postings observed by the publisher in the last 24 hours. Prefer employer URLs."
+"V1-09","Social post","Arsh Goyal · 20 startup leads","Source review","https://x.com/arsh_goyal/status/2132515438156517533","reference","Check the 20 named startups against official careers pages. A social hiring claim is a research lead."
+"V1-10","Startup reference","Speedrun talent network","Source review","https://t.co/hcKBwSHvsI","reference","Leads to speedrun-talent-network.com/join/. The candidate registration form is separate from the job board."
+"V1-11","Research tool","GoGetJob","Source review","https://gogetjob.fit/","reference","Review its outreach workflow. Do not upload a résumé or send messages as part of collection."
+"V1-12","Research tool","31 outbound skills","Source review","https://outboundskills31.lovable.app/?w","reference","Access asks for the referring X post. No skill was installed and no post was submitted."
+"V1-13","Portal reference","Hiring Right Now","Source review","https://hiringrightnow.com/","reference","Check the publisher and the original employer before importing a posting. Repeated submission consolidated."
+"V1-14","Walkthrough","Canwe job search guide","Source review","https://canwe-guides.vercel.app/hired/","reference","Use a daily shortlist with recency and transparent filters. Applications stay under the applicant’s control."
+"V1-15","Startup reference","GetAnyAPI YC W27","Source review","https://getanyapi.com/yc-w27","reference","Find employers in this startup cohort. Require a separate posting for each vacancy."
+"V1-16","Portal reference","The Anti Job Board","Source review","https://www.theantijobboard.com/","reference","Use hiring patterns and company pages as manual references. Automated collection is excluded."
+"V1-17","Startup search","Speedrun portfolio jobs","Source review","https://speedrun-talent-network.com/jobs","reference","Check publicly accessible startup vacancies independently from the talent network registration form."
+X20-1,Startup from X,Sarvam AI,Source review,https://www.sarvam.ai/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-2,Startup from X,Paradev,Source review,https://paradev.com/careers,reviewed,Arsh Goyal’s startup list. Review individual job links when published.
+X20-3,Startup from X,Marathon Fusion,Source review,https://www.marathonfusion.com/careers/,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-4,Startup from X,Smallest.ai,Source review,https://smallest.ai/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-5,Startup from X,Ghost,Source review,https://ghost.ai/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-6,Startup from X,Alljoined,Source review,https://jobs.ashbyhq.com/alljoined,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-7,Startup from X,Composio,Source review,https://jobs.ashbyhq.com/composio,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-8,Startup from X,WhiteCircle,Source review,https://whitecircle.com/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-9,Startup from X,Reflection AI,Source review,https://reflection.ai/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-10,Startup from X,Dodo Payments,Source review,https://dodopayments.com/careers,reviewed,Arsh Goyal’s startup list. Review individual job links when published.
+X20-11,Startup from X,Ricursive Intelligence,Source review,https://www.ricursive.com/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-12,Startup from X,Recursive Superintelligence,Source review,https://recursive.com/join-us,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-13,Startup from X,Emergent,Source review,https://emergent.sh/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-14,Startup from X,SpAItial,Source review,https://spaitial.ai/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-15,Startup from X,Axiom Math,Source review,https://axiommath.ai/careers/,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-16,Startup from X,Aina,Source review,https://www.aina.com/careers,reviewed,Arsh Goyal’s startup list. Review individual job links when published.
+X20-17,Startup from X,Aikido Security,Source review,https://www.aikido.dev/company/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-18,Startup from X,Nimble,Source review,https://www.nimbleway.com/open-position,reviewed,Arsh Goyal’s startup list. Review individual job links when published.
+X20-19,Startup from X,Liquid AI,Source review,https://www.liquid.ai/careers,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.
+X20-20,Startup from X,TypeSafe AI,Source review,https://jobs.ashbyhq.com/typesafe-ai,reviewed,Arsh Goyal’s startup list. Checked through the company's recruiting platform.

@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from jobfinder import catalog, config, private_pack, store
+from jobfinder import catalog, config, private_pack, store, vacancy_identity
 from jobfinder.discover.base import JobPosting
 from jobfinder.web import app
 
@@ -16,6 +16,33 @@ ASHBY_ID = "11223344-5566-7788-99aa-bbccddeeff00"
 ASHBY = "https://jobs.ashbyhq.com/acme/" + ASHBY_ID
 JOB = JobPosting("ashby:acme", "Acme", "Software Engineer", "Bengaluru", ASHBY,
                  board_posting_id=ASHBY_ID)
+
+
+def test_url_cache_only_reuses_public_listing_shapes_locally(monkeypatch):
+    calls = []
+
+    @vacancy_identity._cache_board_url
+    def resolve(url):
+        calls.append(url)
+        return len(calls)
+
+    monkeypatch.setenv("JF_HOSTED", "false")
+    for link in (ASHBY, "https://job-boards.greenhouse.io/example/jobs/8123",
+                 "https://example.com/careers?gh_jid=9876"):
+        assert resolve(link) == resolve(link)
+    for value in (None, [], "https://private.example/file", ASHBY + "?token=private",
+                  ASHBY + "#application", ASHBY.replace("https://", "https://user@"),
+                  "https://example.com/careers?gh_jid=9876&account=private"):
+        assert resolve(value) != resolve(value)
+    monkeypatch.setenv("JF_HOSTED", "true")
+    assert resolve(ASHBY) != resolve(ASHBY)
+
+
+@pytest.mark.parametrize("url", [ASHBY, ASHBY + "?source=another", YC, "", None,
+                                 "https://example.com/careers?gh_jid=9876"])
+def test_cached_posting_identity_and_alias_match_uncached_values(url):
+    for resolver in (vacancy_identity._public_key, vacancy_identity.public_alias_url):
+        assert resolver(url) == resolver.__wrapped__(url)
 
 
 def import_snapshot(tmp, *, seen="2026-06-05", link=ASHBY, **changes):

@@ -329,6 +329,12 @@ def save_market_catalog(conn, postings, *, personal_fingerprints) -> None:
     def records():
         for p in dedupe(postings):
             key = _storage_fingerprint(conn, p)
+            if key.startswith("board:") and not from_employer(p.source):
+                # A syndicated replay can add provenance above, but it cannot
+                # replace an employer's metadata or revive a withdrawn role.
+                prior = conn.execute("SELECT source FROM market_catalog WHERE fingerprint=?", (key,)).fetchone()
+                if prior and from_employer(prior[0]):
+                    continue
             yield (key, p.source, p.company, p.title, p.location, p.url,
                    "" if key in personal_fingerprints else p.description,
                    p.description_is_summary, p.posted_at, p.first_published, p.source_expires_at,
@@ -346,14 +352,23 @@ def save_market_catalog(conn, postings, *, personal_fingerprints) -> None:
             missing_since = NULL, delisted_at = NULL, requisition_id = excluded.requisition_id,
             source = excluded.source, company = excluded.company,
             title = excluded.title, location = excluded.location, url = excluded.url,
-            description = excluded.description,
-            description_is_summary = excluded.description_is_summary,
+            description = CASE WHEN excluded.source='jobsinblr' AND excluded.description_is_summary=1
+                AND market_catalog.description_is_summary=0 AND market_catalog.description <> ''
+                THEN market_catalog.description ELSE excluded.description END,
+            description_is_summary = CASE WHEN excluded.source='jobsinblr' AND excluded.description_is_summary=1
+                AND market_catalog.description_is_summary=0 AND market_catalog.description <> ''
+                THEN 0 ELSE excluded.description_is_summary END,
             posted_at = excluded.posted_at, first_published = excluded.first_published,
-            source_expires_at = excluded.source_expires_at, req_id = excluded.req_id,
+            source_expires_at = CASE WHEN market_catalog.source=excluded.source
+                AND market_catalog.url=excluded.url
+                THEN COALESCE(excluded.source_expires_at, market_catalog.source_expires_at)
+                ELSE excluded.source_expires_at END, req_id = excluded.req_id,
             employment_type = excluded.employment_type, workplace_type = excluded.workplace_type,
             annual_base_min = excluded.annual_base_min,
             annual_base_currency = excluded.annual_base_currency,
-            last_seen = excluded.last_seen""",
+            last_seen = excluded.last_seen
+        WHERE NOT (excluded.source IN ('earlyapply','clanx','page:verified')
+                   AND market_catalog.source NOT IN ('earlyapply','clanx','page:verified'))""",
         records(),
     )
 

@@ -143,15 +143,25 @@ _EARLY_CAREER = (
 
 def _experience_requirements(block: str) -> tuple[float | None, float | None, str | None]:
     """Return the mandatory floor, a degree alternative, and unresolved wording."""
+    if not block:
+        return None, None, None
     thresholds, alternatives = [], []
     optional_section = excluded = ambiguous = early_career = False
-    for raw_clause in _CLAUSE_BREAK.split(unicodedata.normalize("NFKC", block or "")):
-        clause = _normalise(raw_clause).lstrip("#•*- ")
+    for raw_clause in _CLAUSE_BREAK.split(unicodedata.normalize("NFKC", block)):
+        # NFKC is already applied to the entire block before splitting.
+        clause = " ".join(raw_clause.split()).lstrip("#•*- ")
         optional_heading = _OPTIONAL_SECTION.match(clause)
         heading = optional_heading or _REQUIRED_SECTION.match(clause)
         if heading:
             optional_section = bool(optional_heading)
             clause = clause[heading.end():].strip()
+        lower = clause.lower()
+        if not optional_section and not early_career:
+            early_career = any(phrase in lower for phrase in _EARLY_CAREER)
+        # Both year expressions require one of these units. Still process
+        # headings and early-career markers even when no unit is present.
+        if "year" not in lower and "yr" not in lower:
+            continue
         degree = _DEGREE_OR_YEARS.search(clause)
         bare_requirement = _YEARS.fullmatch(clause)
         hits = [m for m in _YEARS.finditer(clause)
@@ -162,7 +172,6 @@ def _experience_requirements(block: str) -> tuple[float | None, float | None, st
             excluded |= bool(hits)
             continue
 
-        early_career |= any(phrase in clause.lower() for phrase in _EARLY_CAREER)
         for idx, hit in enumerate(hits):
             previous = hits[idx - 1] if idx else None
             following = hits[idx + 1] if idx + 1 < len(hits) else None
@@ -570,14 +579,21 @@ def _role_tokens(title: str) -> str:
     return tokens
 
 
+@lru_cache(maxsize=128)
+def _target_phrases(targets: tuple[str, ...]) -> tuple[str, ...]:
+    # Cache by value so an in-place edit to a saved profile takes effect immediately.
+    return tuple(f" {term} " for target in targets if (term := _role_tokens(target)))
+
+
 def matches_target_title(title: str, profile) -> bool:
     """Recognize a configured role in the title, with a QA exclusion."""
     if is_qa_title(title):
         return False
-    words = _role_tokens(title)
-    return any(_has_token(words, needle)
-               for target in setting(profile, "target_titles", [])
-               if (needle := _role_tokens(target)))
+    # Normalized role tokens are separated by single spaces. Padding ensures
+    # whole-token matches at both ends without per-target regular expressions.
+    words = f" {_role_tokens(title)} "
+    phrases = _target_phrases(tuple(setting(profile, "target_titles", [])))
+    return any(phrase in words for phrase in phrases)
 
 
 def title_level(title: str) -> float | None:

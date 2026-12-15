@@ -1,7 +1,7 @@
 import pytest
 from jobfinder import config
 from jobfinder.eligibility import (
-    assess, title_level, extract_min_years, is_fixed_term,
+    assess, title_level, extract_min_years, is_fixed_term, matches_target_title,
     mentions_seniority)
 
 
@@ -23,6 +23,19 @@ class Profile:
 
 
 CFG, PROF, TODAY = Cfg(), Profile(), "2026-09-27"
+
+
+def test_target_phrases_follow_in_place_profile_changes_and_whole_tokens():
+    profile = {"target_titles": ["Back end Engineer", "SDE", "AI", "   "]}
+    assert matches_target_title("Backend Engineer-II", profile)
+    assert matches_target_title("Junior SDE1", profile)
+    assert matches_target_title("Engineer, ＡＩ", profile)
+    assert not matches_target_title("Backend Engineering", profile)
+    assert not matches_target_title("Retail Associate", profile)
+    assert not matches_target_title("SDE, QA", profile)
+    profile["target_titles"][:] = ["Data Scientist"]
+    assert matches_target_title("Data Scientist", profile)
+    assert not matches_target_title("Backend Engineer-II", profile)
 
 
 # ---- Step 3: title level ----------------------------------------------------

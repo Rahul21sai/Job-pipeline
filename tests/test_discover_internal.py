@@ -266,6 +266,26 @@ def test_apple_empty_search_results_is_a_genuine_no_match(monkeypatch):
 # The other two boards.
 # ---------------------------------------------------------------------------
 
+def test_atlassian_current_portal_shape_keeps_review_links_and_role_text(monkeypatch):
+    url = "https://careers-apac-atlassian.icims.com/jobs/11/example/job"
+    row = {"id": 11, "title": "Engineer", "locations": ["Bengaluru", "Remote - India"],
+           "type": "Full-Time", "applyUrl": url + "?mode=apply",
+           "portalJobPost": {"portalUrl": url, "updatedDate": "2026-12-11 02:13 AM"},
+           "overview": "<p>Team</p>", "responsibilities": "<b>Build</b>",
+           "qualifications": "<p>One year</p>"}
+    monkeypatch.setattr(ib, "_json", lambda _: [row])
+    [listing] = ib.atlassian()
+    assert listing.url == url and listing.board_posting_id == "11"
+    assert listing.description == "Team\n\nBuild\n\nOne year"
+    assert listing.posted_at == ""
+    assert listing.employment_type == "Full-Time"
+    del row["portalJobPost"]
+    assert ib.atlassian()[0].url == row["applyUrl"]
+    del row["applyUrl"]
+    with pytest.raises(ib.BoardError, match="no posting"):
+        ib.atlassian()
+
+
 def test_atlassian_filters_to_india(monkeypatch):
     monkeypatch.setattr(ib, "fetch", lambda url, **kw: json.dumps(ATLASSIAN))
     out = ib.atlassian()

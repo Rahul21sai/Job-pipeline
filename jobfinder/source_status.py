@@ -14,7 +14,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from . import config, connections, database, eligibility, inbox_sources, mail_digest, store
-from .discover import adzuna, board_registry, careerjet, goldman, oracle_hcm, workday
+from .discover import adzuna, board_registry, careerjet, extra_registry, goldman, oracle_hcm, workday
 from .profile import search_preferences_path, search_settings
 
 router = APIRouter(prefix="/api/sources", include_in_schema=False)
@@ -56,8 +56,9 @@ def _intake():
 
 def _boards():
     """Mirror discovery.run_sources by endpoint, excluding query fan-out and watchlists."""
+    from collections import Counter
+
     if database.hosted():
-        from collections import Counter
         from .hosted_collection import BOARDS
 
         counts = Counter(board.kind for board in BOARDS)
@@ -65,6 +66,7 @@ def _boards():
                  "enabled": True, "group": _EMPLOYERS}
                 for kind, count in sorted(counts.items())]
     registry = board_registry.load()
+    extra = Counter(b.provider for b in extra_registry.load())
     boards = []
 
     def add(key, label, count, group=_EMPLOYERS):
@@ -73,18 +75,32 @@ def _boards():
 
     for key in board_registry.PLATFORMS:
         tokens = getattr(config, f"{key.upper()}_BOARDS")
-        add(key, key.title(), len(set(tokens).union(registry.get(key, ()))))
-    add("workday", "Workday", len(workday.SEEDS))
+        add(key, key.title(), len(set(tokens).union(registry.get(key, ()))) + extra[key])
+    add("workday", "Workday", len(workday.SEEDS) + extra["workday"])
+    labels = {"smartrecruiters": "SmartRecruiters", "zoho": "Zoho Recruit",
+              "bamboohr": "BambooHR", "static": "Employer career pages"}
+    for key, count in sorted(extra.items()):
+        if key not in (*board_registry.PLATFORMS, "workday") and count:
+            add(key, labels.get(key, key.title()), count)
     add("oracle", "Oracle HCM", len(oracle_hcm.SEEDS))
     add("goldman", "Goldman Sachs", len(goldman.SEEDS))
     for label in ("Amazon", "Apple", "AMD", "Atlassian"):
         add(label.lower(), label, 1)
     add("unstop", "Unstop", 1, _FEEDS)
     add("himalayas", "Himalayas", int(config.HIMALAYAS_ENABLED), _FEEDS)
+    from .resource_feeds import portal_feeds
+    for key, title, _ in portal_feeds():
+        add(key, title, 1, _FEEDS)
     add("adzuna", "Adzuna", int(adzuna.configured()), _FEEDS)
     add("careerjet", "Careerjet", int(careerjet.configured()), _FEEDS)
     add("rss", "RSS", len(set(config.RSS_FEEDS)), _FEEDS)
     return boards
+
+
+def employer_count(boards=None):
+    """Use the same inventory for status and Sources, excluding search feeds."""
+    return sum(b["count"] for b in (_boards() if boards is None else boards)
+               if b["group"] == _EMPLOYERS)
 
 
 def _receipt(row):
@@ -156,7 +172,7 @@ def overview():
         unavailable = True
     return JSONResponse({
         "intake": _intake(), "delivery": delivery, "boards": boards,
-        "board_count": sum(b["count"] for b in boards if b["group"] == _EMPLOYERS),
+        "board_count": employer_count(boards),
         "scan": scan, "research": research, "history_unavailable": unavailable,
         "digest_timezone_valid": valid_zone,
     }, headers=connections.NO_CACHE)

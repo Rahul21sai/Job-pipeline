@@ -42,7 +42,8 @@ from jobfinder import (compiler, config, eligibility, guards, market,  # noqa: E
                        llm, notify, referrals, report, scoring, store, tailor)
 from jobfinder.discover import base as discover_base  # noqa: E402
 from jobfinder.discover.details import DetailFetcher, saved_description  # noqa: E402
-from jobfinder.discover import manual, run_sources  # noqa: E402
+from jobfinder.discover import manual  # noqa: E402
+from jobfinder.coverage import legacy_sources as run_sources  # noqa: E402
 from jobfinder.profile import load_profile, search_preferences_path, search_settings  # noqa: E402
 
 

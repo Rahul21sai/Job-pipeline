@@ -44,6 +44,14 @@ _OFFICIAL = frozenset(
         "greenhouse",
         "lever",
         "ashby",
+        "smartrecruiters",
+        "workable",
+        "recruitee",
+        "breezy",
+        "bamboohr",
+        "keka",
+        "zoho",
+        "static",
         "workday",
         "oracle",
         "goldman",
@@ -53,9 +61,17 @@ _OFFICIAL = frozenset(
         "atlassian",
     )
 )
-_POSTED = _OFFICIAL - {"greenhouse", "lever", "workday"}
-_DISCOVERY = frozenset(("page", "rss", "adzuna", "careerjet", "unstop", "himalayas"))
+_POSTED = _OFFICIAL - {"greenhouse", "lever", "workday", "static"}
+_DISCOVERY = frozenset(("page", "rss", "adzuna", "careerjet", "unstop", "himalayas",
+                        "remotive", "remoteok", "weworkremotely", "jobsinblr", "earlyapply", "clanx"))
 HIMALAYAS_URL = "https://himalayas.app/"
+_PUBLISHERS = {
+    "himalayas": ("Himalayas", HIMALAYAS_URL), "weworkremotely": ("We Work Remotely", "https://weworkremotely.com/"),
+    "remoteok": ("Remote OK", "https://remoteok.com/"), "remotive": ("Remotive", "https://remotive.com/"),
+    "jobsinblr": ("Jobs in BLR", "https://jobsinblr.in/"),
+    "clanx": ("ClanX", "https://jobs.clanx.ai/"),
+    "earlyapply": ("EarlyApply", "https://earlyapply.site/"),
+}
 
 _IN = re.compile(
     r"\b(india|bengaluru|bangalore|hyderabad|gurugram|gurgaon|"
@@ -362,8 +378,8 @@ def segment(job, *, evidence=None):
         "market": key,
         "market_label": MARKETS[key],
         "source_kind": kind,
-        "source_label": "Himalayas" if src == "himalayas" else SOURCE_KINDS[kind],
-        "source_url": HIMALAYAS_URL if src == "himalayas" else "",
+        "source_label": _PUBLISHERS[src][0] if src in _PUBLISHERS else SOURCE_KINDS[kind],
+        "source_url": _PUBLISHERS[src][1] if src in _PUBLISHERS else "",
         "company_tag_keys": tags,
         "company_tags": [TAG_LABELS[t] for t in tags],
         "proofs": proofs,

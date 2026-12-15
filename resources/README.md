@@ -12,7 +12,7 @@ These files give a new engineer the public facts and reusable decisions from the
 | [Historical openings](historical-openings.csv) | 29 | Test imports and ID resolution. Recheck a role on the employer site before using it. |
 | [Board checks](board-checks.csv) | 21 | Inspect the original endpoint, date, status and row count. Do not automatically schedule these URLs. |
 | [Funding signals](funding-signals.csv) | 21 | Group news by `review_group`, verify the event and look for a real careers page. |
-| [Resource register](resources.csv) | 230 | Filter by workflow, category and evidence. Covers job sites, code repositories, provider documentation, videos, agencies, design examples and outreach ideas. |
+| [Resource register](resources.csv) | 267 | Filter by workflow, category and evidence. Includes the original 230 entries, 16 unique additions, the Speedrun portfolio board and 20 startup links from X. |
 | [Source materials](source-materials.csv) | 179 | Trace company lists, image groups, historical briefs and documents to the usable lessons. Restricted originals are represented by descriptions. |
 | [Workflows](workflows.csv) | 60 | Filter by area and status. Each row includes trigger, setup, result, recovery, related IDs and a code path when implemented. |
 
@@ -49,7 +49,7 @@ The employer data has 549 primary careers URLs, 3 board URLs and 746 organizatio
 
 ## Find a reference by responsibility
 
-Use [the resource register](resources.csv) to find sources by `workflow`, then read `evidence` and `use` before opening a link. The register contains **230 references and ideas, including 164 distinct URLs**. An empty URL means the entry describes a concept, a named lead or a capability without a recorded link. The register never enables polling or delivery.
+Use [the resource register](resources.csv) to find sources by `workflow`, then read `evidence` and `use` before opening a link. The register contains **267 references and ideas, including 201 distinct URLs**. An empty URL indicates a concept, named lead or capability without a recorded link. The local page watch reads selected categories when enabled. The [V1 review](../docs/resource-review/README.md) explains the checks for each new resource.
 
 | Workflow | Start here | Decision or test |
 | --- | --- | --- |
