@@ -13,7 +13,6 @@ import time
 from . import config, market
 from .discover.base import canonical_job_url
 from .discover.page_feed import current_receipts
-from .discover.verified_pages import _rows
 
 _lock = Lock()
 _cache = {}
@@ -38,6 +37,9 @@ def _review(base):
     path = base / "companies.jsonl"
     if not path.is_file():
         return {}
+    # Minimal local checkouts can run the dashboard without the review CLI.
+    from .discover.verified_pages import _rows
+
     return {r["company"]: r for r in _rows(path) if isinstance(r.get("company"), str)
             and isinstance(r.get("targets"), list) and all(isinstance(k, str) for k in r["targets"])}
 
@@ -183,9 +185,9 @@ def prewarm():
             pass  # Optional startup optimization. The first reader can retry.
 
 
-def snapshot():
+def snapshot(*, timeout=10):
     current, pending = _request_snapshot()
-    return current if current is not None else pending.result(timeout=10)
+    return current if current is not None else pending.result(timeout=timeout)
 
 
 @lru_cache(maxsize=8192)
@@ -265,7 +267,9 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
 
 def export_status():
     """Save a private per-employer summary for review or Notion tracking."""
-    registry, postings, counts = snapshot()
+    # This background export runs immediately after invalidation. It can wait
+    # longer for the shared rebuild than an interactive browser request.
+    registry, postings, counts = snapshot(timeout=120)
     if not registry:
         return
     from .page_index import _cell
