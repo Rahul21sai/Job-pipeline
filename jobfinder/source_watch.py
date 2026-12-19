@@ -148,9 +148,21 @@ async def scan(stop=None, *, missing_only=False):
     inventory_map = inventory()
     out, pending = base / "live.jsonl", base / "pending.jsonl"
     previous = {r["seed"]: r for r in records(out)}
-    done = {r["seed"]: r for r in records(pending) if r["seed"] in inventory_map}
-    if done and time.time() - pending.stat().st_mtime > 3600:
-        done.clear()
+    # The mtime of a partially resumed file says nothing about its earliest
+    # checks. Reuse individual fresh receipts and retain *all* cooldowns.
+    done = {}
+    now = time.time()
+    for row in records(pending):
+        if row["seed"] not in inventory_map:
+            continue
+        try:
+            age = now - datetime.fromisoformat(row["checked_at"]).timestamp()
+            if 0 <= age < 3600:
+                done[row["seed"]] = row
+            elif _cooldown(row):
+                done[row["seed"]] = dict(row, deferred=True)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            continue
     if missing_only:
         for file in ("alternate-observations.jsonl", "indexed-observations.jsonl"):
             for old in records(base / file):
@@ -164,8 +176,10 @@ async def scan(stop=None, *, missing_only=False):
     status = dict(started_at=_stamp(), state="running", total=len(inventory_map),
                   checked=len(done), updated_at=_stamp())
     status_file = base / "watch-progress.json"
-    if missing_only:
-        status["started_at"] = _read(status_file).get("started_at") or status["started_at"]
+    if missing_only or done:
+        prior = _read(status_file)
+        if missing_only or not due({"started_at": prior.get("started_at")}, 60, now):
+            status["started_at"] = prior.get("started_at") or status["started_at"]
     _write(status_file, status)
 
     async def check(seed):
@@ -184,10 +198,13 @@ async def scan(stop=None, *, missing_only=False):
 
     # A smaller queue avoids unbounded work on shutdown. A single writer supports resume.
     queue = [seed for seed in inventory_map if seed not in done]
-    with pending.open("w", encoding="utf8") as output:
+    # Retain the last checkpoint until all reusable rows are safely copied.
+    scratch = pending.with_suffix(".new")
+    with scratch.open("w", encoding="utf8") as output:
         for row in done.values():
             print(json.dumps(row), file=output)
-        output.flush()
+    _replace(scratch, pending)
+    with pending.open("a", encoding="utf8") as output:
 
         async def worker():
             while queue and not (stop and stop.is_set()):
@@ -204,7 +221,9 @@ async def scan(stop=None, *, missing_only=False):
                         # optional progress display can wait for the next tick.
                         _log.warning("Live page progress update deferred")
         await asyncio.gather(*(worker() for _ in range(18)))
-    if status["checked"] != status["total"]:
+    if status["checked"] != status["total"] or (not missing_only and time.time() - now >= 3600):
+        # Sleep or hibernation can span several hours mid-check. Resume fresh
+        # rows at the next tick rather than publish a stale scan as current.
         status.update(state="paused", updated_at=_stamp())
         _write(status_file, status)
         return False
@@ -214,8 +233,22 @@ async def scan(stop=None, *, missing_only=False):
     return True
 
 
+def _recover_import():
+    """A new page sweep may acquire the lock first. Free its predecessor's slot now."""
+    from . import workbench
+
+    path = config.DB_PATH
+    if config.hosted() or path != config.ROOT / "data" / "jobfinder.db" or not path.is_file():
+        return
+    # Avoid creating a database or contending for a writer on ordinary ticks.
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db, db:
+        if (db.execute("SELECT 1 FROM sqlite_master WHERE name='workbench_runs'").fetchone()
+                and workbench.page_import_active(db)):
+            workbench.interrupt_page_import(db)
+
+
 @contextmanager
-def reservation():
+def reservation(*, recover_import=True):
     root().mkdir(exist_ok=True, parents=True)
     with closing(sqlite3.connect(root() / "watch-lock.db", timeout=0)) as conn:
         try:
@@ -223,6 +256,8 @@ def reservation():
         except sqlite3.OperationalError:
             yield False
             return
+        if recover_import:
+            _recover_import()
         yield True
 
 
@@ -234,7 +269,7 @@ def status():
     if not isinstance(last, dict):
         last = {}
     progress = _read(base / "watch-progress.json")
-    if isinstance(progress, dict) and progress.get("state") in ("running", "indexing", "failed"):
+    if isinstance(progress, dict) and progress.get("state") in ("running", "indexing", "paused", "failed"):
         last["progress"] = progress
     last["verification"] = _read(base / "verification-report.json")
     last["crawler"] = _read(base / "crawl-status.json")
@@ -259,23 +294,27 @@ def verify_and_ingest(stop=None):
     """Recheck job details after publishing fresh pages. Keep the last successful snapshot on failure."""
     from .discover import verified_pages
     dest = root() / "verification-report.json"
-    old = _read(dest)
     if stop and stop.is_set():
         return None
-    _write(dest, {**old, "state": "checking", "started_at": _stamp()})
+    # The verified snapshot persists separately. Never attach the last run's
+    # counts or finish time to a new checking/failed receipt.
+    attempt = dict(state="checking", started_at=_stamp())
+    _write(dest, attempt)
     try:
         result = verified_pages.refresh(stop=stop)
         if not result:
-            _write(dest, {**old, "state": "deferred"})
+            _write(dest, dict(attempt, state="deferred", attempted_at=_stamp(),
+                              retry_after=time.time() + (0 if stop and stop.is_set() else 900)))
             return None
-        result.update(state="ready", checked_at=_stamp())
+        result.update(state="ready", started_at=attempt["started_at"], checked_at=_stamp())
         _write(dest, result)
         if stop and stop.is_set():
             return result
         return _ingest(result)
     except Exception as exc:
         _log.warning("Job page verification stopped (%s)", type(exc).__name__)
-        _write(dest, {**old, "state": "failed", "attempted_at": _stamp()})
+        _write(dest, dict(attempt, state="failed", error=type(exc).__name__,
+                          attempted_at=_stamp(), retry_after=time.time() + 900))
         return None
 
 
@@ -284,7 +323,7 @@ def _ingest(result):
     from . import coverage, employer_jobs
     dest = root() / "verification-report.json"
     try:
-        scan_result = coverage.scan(targets=["page:verified"])
+        scan_result = coverage.scan(targets=["page:verified"], page_import=True)
         receipt = next(r for r in scan_result["feeds"] if r["id"] == "page:verified")
     except coverage.Busy:
         result.update(state="queued", retry_after=time.time() + 60)
@@ -332,20 +371,82 @@ def _resume_import(stop):
             _ingest(_read(root() / "verification-report.json"))
 
 
-def _run(stop):
+def _finish(stop, *, crawl):
+    # Sleep can also interrupt indexing. Let the scheduler start a new
+    # sweep immediately instead of spending the next hour on old captures.
+    progress = _read(root() / "watch-progress.json")
+    if progress.get("state") == "complete" and due(progress, 60, time.time()):
+        return
+    if crawl and not stop.is_set() and (root() / "crawl-enabled").is_file():
+        from .rendered_sources import refresh
+        refresh(stop)
+    if not stop.is_set() and not (progress.get("state") == "complete" and due(progress, 60, time.time())):
+        verify_and_ingest(stop)
+
+
+def _recovery_stage(progress):
+    """Identify unfinished work without starting an extra hourly network sweep."""
+    if progress.get("state") == "indexing":
+        return "index"
+    if progress.get("state") != "complete":
+        return None
+    base = root()
+    # A shutdown between two stages can leave an older, successful receipt
+    # instead of a running marker. Compare only our own UTC receipt stamps.
+    published = progress.get("updated_at") or ""
+    if (base / "crawl-enabled").is_file():
+        crawler = _read(base / "crawl-status.json")
+        if (crawler.get("state") in {"extracting", "rendering", "paused"}
+                or (crawler.get("started_at") or crawler.get("checked_at") or "") < published
+                or crawler.get("retry_after", float("inf")) <= time.time()):
+            return "crawl"
+    receipt = _read(base / "verification-report.json")
+    if receipt.get("state") in {"ready", "queued"}:
+        return None
+    if (receipt.get("state") == "checking"
+            or (receipt.get("started_at") or receipt.get("checked_at") or "") < published
+            or receipt.get("retry_after", float("inf")) <= time.time()
+            or not receipt):
+        return "verify"
+    return None
+
+
+def _interrupted():
+    """Only called with the interprocess lock held, before a fresh sweep."""
+    for filename, active, state in (
+            ("crawl-status.json", {"extracting", "rendering"}, "paused"),
+            ("verification-report.json", {"checking"}, "deferred")):
+        path = root() / filename
+        old = _read(path)
+        if old.get("state") in active:
+            _write(path, dict(state=state, started_at=old.get("started_at"),
+                              attempted_at=_stamp(), error="Interrupted", retry_after=0))
+
+
+def _run(stop, *, recover=False):
     with reservation() as acquired:
-        if not acquired:
+        if not acquired or stop.is_set():
             return
         try:
-            if asyncio.run(scan(stop)) and _publish(stop):
-                if not stop.is_set() and (root() / "crawl-enabled").is_file():
-                    from .rendered_sources import refresh
-                    refresh(stop)
-                verify_and_ingest(stop)
+            if recover:
+                # Another process may have finished before we got the lock.
+                stage = _recovery_stage(_read(root() / "watch-progress.json"))
+                if not stage or (stage == "index" and not _publish(stop)):
+                    return
+                _finish(stop, crawl=stage != "verify")
+            else:
+                _interrupted()
+                if asyncio.run(scan(stop)) and _publish(stop):
+                    _finish(stop, crawl=True)
         except Exception as exc:
             # Never surface response contents, URLs or query values in diagnostics.
             _log.warning("Public page check stopped (%s)", type(exc).__name__)
-            _write(root() / "watch-progress.json", {"state": "failed", "updated_at": _stamp()})
+            _write(root() / "watch-progress.json", dict(state="failed", updated_at=_stamp(),
+                                                        error=type(exc).__name__))
+
+
+def _resume_postprocess(stop):
+    _run(stop, recover=True)
 
 
 def due(progress, interval, now):
@@ -368,10 +469,16 @@ def schedule(stop, schedule_row):
     with _lock:
         if _thread and _thread.is_alive():
             return
-        refresh = due(_read(root() / "watch-progress.json"), schedule_row["interval_minutes"], time.time())
-        if not refresh and not _import_due():
+        progress = _read(root() / "watch-progress.json")
+        if due(progress, schedule_row["interval_minutes"], time.time()) or progress.get("state") == "running":
+            target = _run
+        elif _import_due():
+            target = _resume_import
+        elif _recovery_stage(progress):
+            target = _resume_postprocess
+        else:
             return
-        _thread = Thread(target=_run if refresh else _resume_import, args=(stop,),
+        _thread = Thread(target=target, args=(stop,),
                          name="roletrail-page-watch", daemon=True)
         _thread.start()
 

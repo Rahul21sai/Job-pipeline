@@ -59,8 +59,8 @@ def test_public_seeds_and_local_supplements_do_not_duplicate(local):
 
 def test_busy_import_retries_saved_snapshot_without_network(local, monkeypatch):
     events = []
-    def collect(*, targets):
-        assert targets == ["page:verified"]
+    def collect(*, targets, page_import):
+        assert targets == ["page:verified"] and page_import
         events.append("scan")
         if len(events) == 1:
             raise coverage.Busy()

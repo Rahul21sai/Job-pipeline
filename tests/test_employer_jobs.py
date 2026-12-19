@@ -16,7 +16,7 @@ def test_readers_share_refresh_and_keep_current_results(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "hosted", lambda: False)
     monkeypatch.setattr(jobs, "_cache", {})
     release, started = Event(), Event()
-    fresh, previous = object(), object()
+    fresh, previous = ({}, [], Counter()), ({}, [], Counter())
 
     def rebuild():
         started.set()
@@ -24,7 +24,7 @@ def test_readers_share_refresh_and_keep_current_results(tmp_path, monkeypatch):
         return fresh
 
     monkeypatch.setattr(jobs, "_index", rebuild)
-    jobs._cache.update(identity=(tmp_path, None), result=previous, expires=jobs.time.monotonic()+20)
+    jobs._cache.update(identity=(tmp_path, None, None), result=previous, expires=jobs.time.monotonic()+20)
     try:
         current, pending = jobs._request_snapshot()
         assert current is previous and started.wait(3)
@@ -41,16 +41,31 @@ def test_readers_share_refresh_and_keep_current_results(tmp_path, monkeypatch):
     assert jobs.snapshot() is fresh
 
 
-def test_preview_excludes_expired_postings_during_rebuild(monkeypatch):
+def test_external_board_receipt_invalidates_a_warm_index(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "data/jobfinder.db")
+    monkeypatch.setattr(config, "hosted", lambda: False)
+    monkeypatch.setattr(jobs, "_cache", {})
+    monkeypatch.setattr(jobs, "_index", lambda: ({}, [], Counter()))
+    old = jobs.snapshot()
+    assert jobs.snapshot() is old
+    (tmp_path / "private").mkdir()
+    (tmp_path / "private/coverage.json").write_text("{}")
+    assert jobs.snapshot() is not old
+
+
+@pytest.mark.parametrize("preview", [True, False])
+def test_cached_results_exclude_expired_postings(monkeypatch, preview):
     now = datetime.now(timezone.utc)
     job = dict(company="Example", title="Engineer", source="lever:sample", location="India",
                last_seen=now.isoformat(), url="https://example.org/job/1", source_expires_at=None)
     old = dict(job, last_seen=(now - timedelta(days=1)).isoformat())
     expired = dict(job, source_expires_at=now.timestamp() - 1)
-    cached = ({}, [(item, set()) for item in (old, expired, job)], Counter())
-    monkeypatch.setattr(jobs, "_request_snapshot", lambda *, preview: (cached, object()))
-    data = jobs.search(preview=True)
-    assert data["refreshing"] and data["count"] == 1
+    cached = ({}, [(old, {"One"}), (expired, {"Two"}), (job, {"Three"})], Counter())
+    monkeypatch.setattr(jobs, "_request_snapshot", lambda *, preview=False: (cached, object()))
+    data = jobs.search(preview=preview)
+    assert bool(data.get("refreshing")) == preview and data["count"] == 1
+    assert data["with_jobs"] == 1
     assert "source_expires_at" not in data["items"][0]
 
 

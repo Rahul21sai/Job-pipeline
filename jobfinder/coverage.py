@@ -25,7 +25,7 @@ class Busy(RuntimeError):
 
 
 def running():
-    """Use the same two-hour reservation as /api/find, collection and workbench."""
+    """Use the same reservation as /api/find, collection and workbench."""
     if config.hosted() or not config.DB_PATH.is_file():
         return False
     try:
@@ -61,7 +61,16 @@ def _publish(report):
         temp = Path(f.name)
         json.dump(report, f, ensure_ascii=False, indent=2)
     try:
-        temp.replace(path)
+        # On Windows a concurrent dashboard reader may briefly hold the file.
+        # Retry publication alone, never the completed network sweep.
+        for attempt in range(5):
+            try:
+                temp.replace(path)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(.05 * 2**attempt)
     finally:
         temp.unlink(missing_ok=True)
 
@@ -148,6 +157,10 @@ def _problem(error):
         return "Some listings could not be verified. Retrying on the next check."
     if isinstance(error, ats_boards.UnsupportedBoard):
         return str(error)
+    if isinstance(error, requests.exceptions.SSLError):
+        return "The secure connection failed. Check the system clock and certificate trust."
+    if isinstance(error, (requests.exceptions.ProxyError, httpx.ProxyError)):
+        return "The proxy connection failed. Check the local network or proxy settings."
     if isinstance(error, (requests.Timeout, TimeoutError, httpx.TimeoutException)):
         return "The source timed out."
     if isinstance(error, (requests.ConnectionError, ConnectionError, httpx.NetworkError)):
@@ -159,6 +172,18 @@ def _problem(error):
     if code:
         return f"HTTP {code}." if str(code) != "429" else "Rate limited (HTTP 429)."
     return "The source could not return a valid response."
+
+
+def recovery_targets(report):
+    """A widespread transport outage warrants one delayed pass over failures only."""
+    targets = report.get("targets", ())
+    transient = {"The source timed out.", "Could not connect to the source.",
+                 "HTTP 502.", "HTTP 503.", "HTTP 504."}
+    failed = [row["id"] for row in targets
+              if row["state"] == "failed" and row["detail"] in transient]
+    # Single-board timeouts already have a bounded retry in discovery.
+    # Never include throttled, unavailable, partial or identity-blocked boards.
+    return failed if len(failed) >= 5 and 4 * len(failed) >= len(targets) else []
 
 
 def _usable(job):
@@ -263,7 +288,7 @@ def _refresh(report, employers):
     return saved
 
 
-def scan(*, audit_only=False, targets=None):
+def scan(*, audit_only=False, targets=None, collection_run=None, page_import=False):
     """Collect only public sources and save through the standard local scoring and eligibility gate."""
     if config.hosted():
         raise RuntimeError("Public coverage scans are local only.")
@@ -288,7 +313,8 @@ def scan(*, audit_only=False, targets=None):
                 raise ValueError(f"{key} is not an active employer board.")
         tasks = [(label, fetch) for label, fetch in tasks if _target(label) in requested]
 
-    run_id = store.retry_busy(workbench.reserve_scan)
+    run_id = store.retry_busy(lambda: workbench.reserve_scan(collection_run=collection_run,
+                                                            page_import=page_import))
     if run_id is None:
         raise Busy("Another source scan is running.")
     state = "failed"

@@ -64,6 +64,7 @@ def test_offline_publish_handles_shared_pages_and_restrictions(tmp_path, monkeyp
     row = dict(url=seed, state="Read", boards={}, links=[])
     source_watch._save_html(row, "<title>We hire</title><p>We are hiring Java engineers</p>")
     rows = [dict(seed=key, trail=[row], checked_at="2026-12-15T00:00:00Z") for key in seeds]
+    rows[1]["deferred"] = True
     (base / "live.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows), encoding="utf8")
     from jobfinder.discover import listing_leads
     monkeypatch.setattr(listing_leads, "extract", lambda *_: [
@@ -76,6 +77,7 @@ def test_offline_publish_handles_shared_pages_and_restrictions(tmp_path, monkeyp
             assert not competing
     result = page_index.publish()
     assert result["results"] == {"manual":1, "read":2}
+    assert result["attempts"] == {"manual":1, "checked":1, "deferred":1}
     assert result["companies"] == 2 and result["pages"] == 1 and result["leads"] == 1
     assert result["additional_searchable"] == 2
     link = json.loads((base / "search-leads.jsonl").read_text(encoding="utf8"))

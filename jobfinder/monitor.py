@@ -23,6 +23,15 @@ DEFAULT_BOARDS = {"greenhouse:hackerrank": 1, "greenhouse:observeai": 1,
                   "greenhouse:groww": 3, "ashby:g2": 1, "lever:paytm": 3}
 
 
+def _diagnostic(stage, error, board=""):
+    """Log the failing operation without serializing paths, provider replies or credentials."""
+    code = getattr(error, "sqlite_errorcode", None)
+    detail = f" sqlite_code={code}" if isinstance(code, int) else ""
+    label = f" board={board}" if board else ""
+    print(f"{watch._stamp(time.time())} monitor stage={stage}{label} "
+          f"error={type(error).__name__}{detail}", flush=True)
+
+
 @dataclass(frozen=True)
 class Source:
     board: str
@@ -214,13 +223,19 @@ def _sync_saved_jobs(source, rows, raw, checked, profile):
         return priority_prepare._posting(board, source.company, raw[ident],
                                          {"title": title, "url": url, "deadline": deadline})
 
-    try:
+    def sync():
         with store.session() as jobs:
+            # Bound time spent on a competing broad import. Retry this local
+            # transaction only, never the employer request or alert reservation.
+            jobs.execute("PRAGMA busy_timeout=1200")
             jobs.execute("BEGIN IMMEDIATE")
             store.sync_listings(jobs, board, live, checked, read, profile or load_profile())
-    except sqlite3.Error:
+
+    try:
+        store.retry_busy(sync)
+    except sqlite3.Error as exc:
         # The next complete check repeats the comparison. Alerts must not wait.
-        print(f"{board} saved jobs were busy. Their listing status updates on the next check.", flush=True)
+        _diagnostic("catalog-sync", exc, board)
 
 
 def prepare_observation(source, observation):
@@ -233,8 +248,9 @@ def prepare_observation(source, observation):
                 include_undated=True, limit=15, prefer_india=True)
             if any("will retry" in s or "Skipped an unreadable" in s for s in messages):
                 error = "Check the job description or master in Studio."
-        except Exception:
+        except Exception as exc:
             db.rollback()
+            _diagnostic("studio-capture", exc, source.board)
             error = "Draft preparation failed. Retrying live items on the next poll."
         with db:
             db.execute("UPDATE monitor_sources SET draft_error=? WHERE board=?", (error, source.board))
@@ -243,8 +259,14 @@ def prepare_observation(source, observation):
 
 def deliver_one(evidence):
     # Each worker thread owns its connection. Network waits never stall the heartbeat.
-    with closing(state.connect()) as db:
-        return state.dispatch(db, int(time.time()), evidence)
+    try:
+        with closing(state.connect()) as db:
+            return state.dispatch(db, int(time.time()), evidence)
+    except Exception as exc:
+        # The provider might already have accepted the message. Leave any
+        # committed reservation uncertain for owner review, never replay it.
+        _diagnostic("dispatch", exc)
+        return "failed"
 
 
 def service_tick(name, stop):
@@ -264,8 +286,25 @@ def service_tick(name, stop):
             result = outage.tick()
             if result in ("withheld", "failed"):
                 print(f"Outage signal {result}. Check the job boards and this computer's network.", flush=True)
-    except Exception:
-        print(f"{name.capitalize()} tick failed. Check the local dashboard.", flush=True)
+    except Exception as exc:
+        _diagnostic(name, exc)
+
+
+def _poll_task(source, settings):
+    try:
+        return poll(source, settings.prepare, scope=settings.scope,
+                    notify=settings.change_alerts and settings.delivery == "telegram")
+    except Exception as exc:
+        # A snapshot claim may already have committed. A subsequent ordinary
+        # poll will respect that claim and the provider's cooldown.
+        _diagnostic("poll", exc, source.board)
+        now = int(time.time())
+        try:
+            with closing(state.connect()) as db:
+                state.record_failure(db, source, now, False)
+        except sqlite3.Error as failure:
+            _diagnostic("record-failure", failure, source.board)
+        return Observation(None, now, True)
 
 
 def run(settings, *, once=False, stop=None):
@@ -276,24 +315,39 @@ def run(settings, *, once=False, stop=None):
     services = {name: 0 for name in ("collection", "applications", "outage") if getattr(settings, name)}
     running = {}
     with state.singleton(), closing(state.connect()) as db:
-        state.start(db, settings, int(time.time()))
+        store.retry_busy(lambda: state.start(db, settings, int(time.time())))
         evidence = market.load_evidence()
         failed = False
         checked = set()
         fetching, preparing, latest, available = {}, {}, {}, {}
+        retry_at = {}
         try:
             with (ThreadPoolExecutor(max_workers=4, thread_name_prefix="source") as pool,
                   ThreadPoolExecutor(max_workers=1, thread_name_prefix="studio") as studio,
                   ThreadPoolExecutor(max_workers=1, thread_name_prefix="alerts") as alerts,
                   ThreadPoolExecutor(max_workers=3, thread_name_prefix="services") as jobs):
                 sending = None
+                next_delivery = 0
                 last_beat = 0
                 while not stop.is_set():
                     now = int(time.time())
-                    if now - last_beat >= 10 or last_beat > now:
-                        state.repair_clock(db, now)
-                        state.beat(db, now)
-                        last_beat = now
+                    try:
+                        if now - last_beat >= 10 or last_beat > now:
+                            state.repair_clock(db, now)
+                            state.beat(db, now)
+                            last_beat = now
+                        due = state.due_times(db)
+                    except sqlite3.OperationalError as exc:
+                        _diagnostic("scheduler", exc)
+                        # SQLite already waited up to ten seconds. Yield on a
+                        # busy writer without tearing down in-flight workers.
+                        if (getattr(exc, "sqlite_errorcode", 0) & 0xff) not in (
+                                sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                            raise
+                        if once:
+                            return 1
+                        stop.wait(5)
+                        continue
                     for name, next_tick in services.items():
                         if time.monotonic() >= next_tick and (name not in running or running[name].done()):
                             running[name] = jobs.submit(service_tick, name, stop)
@@ -306,6 +360,8 @@ def run(settings, *, once=False, stop=None):
                         observation = future.result()
                         if observation.failed:
                             failed = True
+                            # The failure ledger may itself have been locked.
+                            retry_at[source] = time.monotonic() + min(60, source.seconds)
                             print(f"{source.board} check failed. See /monitor.", flush=True)
                         elif observation.raw:
                             # Keep one complete snapshot per board while Studio is busy.
@@ -314,14 +370,19 @@ def run(settings, *, once=False, stop=None):
                     for source, future in list(preparing.items()):
                         if future.done():
                             del preparing[source]
-                            if not future.result():
+                            try:
+                                prepared = future.result()
+                            except Exception as exc:
+                                _diagnostic("studio", exc, source.board)
+                                prepared = False
+                            if not prepared:
                                 failed = True
                                 print(f"{source.board} needs a Studio review.", flush=True)
                     for source in list(latest):
                         if source not in preparing and not stop.is_set():
                             preparing[source] = studio.submit(prepare_observation, source, latest.pop(source))
-                    due = state.due_times(db)
                     pending = [s for s in settings.sources if s not in fetching
+                               and time.monotonic() >= retry_at.get(s, 0)
                                and (not once or s not in checked) and due[s.board] <= now]
                     busy = {s.platform for s in fetching}
                     for source in sorted(pending, key=lambda s: due[s.board]):
@@ -331,14 +392,14 @@ def run(settings, *, once=False, stop=None):
                             continue
                         checked.add(source)
                         busy.add(source.platform)
-                        fetching[source] = pool.submit(
-                            poll, source, settings.prepare, scope=settings.scope,
-                            notify=settings.change_alerts and settings.delivery == "telegram")
+                        fetching[source] = pool.submit(_poll_task, source, settings)
                     done = once and not pending and not fetching and not preparing
                     if settings.delivery == "telegram" and not stop.is_set():
                         if sending is not None and sending.done():
                             status = sending.result()
                             sending = None
+                            if status == "failed":
+                                next_delivery = time.monotonic() + 30
                             if status:
                                 print(f"Telegram delivery {status}.", flush=True)
                         if done:
@@ -346,14 +407,14 @@ def run(settings, *, once=False, stop=None):
                             if status:
                                 print(f"Telegram delivery {status}.", flush=True)
                                 failed |= status != "accepted"
-                        elif sending is None and not once:
+                        elif sending is None and not once and time.monotonic() >= next_delivery:
                             sending = alerts.submit(deliver_one, evidence)
                     if done:
                         break
                     stop.wait(1 if fetching or preparing or pending or settings.delivery == "telegram"
                               else min(10, max(1, min(due.values()) - now)))
         finally:
-            state.beat(db, int(time.time()), False)
+            store.retry_busy(lambda: state.beat(db, int(time.time()), False))
     return int(failed and once)
 
 
@@ -473,6 +534,7 @@ def main(argv=None):
             for sig, handler in prior.items():
                 signal.signal(sig, handler)
     except (OSError, sqlite3.Error, ImportError) as exc:
+        _diagnostic("worker", exc)
         print(f"Monitor unavailable ({type(exc).__name__}). Check storage and installed requirements.")
         return 1
     except (ValueError, watch.WatchError) as exc:

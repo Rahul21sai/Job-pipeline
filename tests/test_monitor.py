@@ -3,6 +3,7 @@ from contextlib import closing
 from importlib.util import find_spec
 import json
 from pathlib import Path
+import sqlite3
 import threading
 import time
 
@@ -214,6 +215,108 @@ def test_scheduler_success_and_failure_in_one_pass(isolated, monkeypatch):
     report = monitor.status_report()
     assert report["state"] == "stopped"
     assert {s["board"]: s["failures"] for s in report["sources"]} == {KEY: 1, second.board: 0}
+
+
+def busy_error():
+    error = sqlite3.OperationalError("private diagnostic")
+    error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+    return error
+
+
+def test_unexpected_poll_failure_does_not_abort_healthy_boards(monkeypatch, capsys):
+    second = monitor.Source("ashby:g2", "G2", 120)
+    cfg = monitor.Settings((SRC, second), "preview", False)
+    real_poll = monitor.poll
+
+    def poll(source, *args, **kwargs):
+        if source == SRC:
+            raise busy_error()
+        return real_poll(source, *args, fetch=lambda *_: {}, **kwargs)
+
+    monkeypatch.setattr(monitor, "poll", poll)
+    assert monitor.run(cfg, once=True) == 1
+    sources = {s["board"]: s for s in monitor.status_report()["sources"]}
+    assert sources[KEY]["failures"] == 1
+    assert sources[second.board]["last_ok"]
+    log = capsys.readouterr().out
+    assert f"stage=poll board={KEY} error=OperationalError sqlite_code=5" in log
+    assert "private diagnostic" not in log
+
+
+def test_continuous_scheduler_recovers_from_locked_heartbeat(queue, monkeypatch, capsys):
+    stop, waits = threading.Event(), []
+    beat = state.beat
+
+    def flaky(db, now, running=True):
+        if not waits:
+            # Force a genuine SQLite writer conflict without waiting ten seconds.
+            db.execute("PRAGMA busy_timeout=0")
+            queue.execute("BEGIN IMMEDIATE")
+        else:
+            db.execute("PRAGMA busy_timeout=10000")
+        beat(db, now, running)
+
+    def wait(delay):
+        waits.append(delay)
+        queue.rollback()
+        if len(waits) > 1:
+            stop.set()
+
+    monkeypatch.setattr(state, "beat", flaky)
+    monkeypatch.setattr(stop, "wait", wait)
+    monkeypatch.setattr(monitor, "_fetch", sample())
+    assert monitor.run(monitor.Settings((SRC,), "preview", False), stop=stop) == 0
+    assert waits == [5, 1]
+    assert monitor.status_report()["sources"][0]["last_ok"]
+    assert "stage=scheduler error=OperationalError sqlite_code=5" in capsys.readouterr().out
+
+
+def test_catalog_retry_rolls_back_and_does_not_repeat_fetch(queue, isolated, monkeypatch):
+    with store.session() as db:
+        db.execute("CREATE TABLE attempts(value INTEGER)")
+    requested, attempts = [], []
+
+    def sync(db, *_):
+        attempts.append(1)
+        db.execute("INSERT INTO attempts VALUES(?)", (len(attempts),))
+        if len(attempts) == 1:
+            raise busy_error()
+
+    monkeypatch.setattr(store, "sync_listings", sync)
+    result = monitor.poll(SRC, False, fetch=lambda *_: requested.append(1) or {},
+                          clock=lambda: isolated)
+    assert not result.failed and len(requested) == 1
+    with store.session() as db:
+        assert [r[0] for r in db.execute("SELECT * FROM attempts")] == [2]
+
+
+def test_failed_ack_is_never_replayed(queue, isolated, monkeypatch, capsys):
+    observe(isolated)
+    observe(isolated+60, posting(2, None))
+    sent = []
+
+    def send(text):
+        sent.append(text)
+        raise OSError("private diagnostic")
+
+    monkeypatch.setattr(monitor_delivery, "deliver", send)
+    assert monitor.deliver_one({}) == "failed"
+    assert monitor.deliver_one({}) is None
+    assert len(sent) == 1
+    assert monitor.status_report()["sources"][0]["uncertain"] == 1
+    log = capsys.readouterr().out
+    assert "stage=dispatch error=OSError" in log and "private diagnostic" not in log
+
+
+def test_studio_lock_does_not_discard_snapshot(monkeypatch, capsys):
+    def busy(*_):
+        raise busy_error()
+
+    monkeypatch.setattr(monitor, "_fetch", sample(posting(1, None)))
+    monkeypatch.setattr(monitor, "prepare_observation", busy)
+    assert monitor.run(monitor.Settings((SRC,), "preview", True), once=True) == 1
+    assert monitor.status_report()["sources"][0]["last_ok"]
+    assert f"stage=studio board={KEY}" in capsys.readouterr().out
 
 
 @pytest.mark.skipif(find_spec("crawl4ai") is None, reason="Optional CSS extractor")

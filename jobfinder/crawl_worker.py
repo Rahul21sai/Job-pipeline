@@ -15,6 +15,12 @@ import time
 import traceback
 
 _LIMIT = 2 * 1024 * 1024
+# The parent discards all stdout/stderr. Report a bounded failure class
+# through the exit code, never paths, request data or exception strings.
+FAILURES = {
+    60: ImportError, 61: PermissionError, 62: FileNotFoundError, 63: TimeoutError,
+    64: OSError, 65: MemoryError, 66: RuntimeError, 67: ValueError, 68: Exception,
+}
 _SCHEMA = {
     "name": "public careers",
     "baseSelector": "a[href]",
@@ -88,6 +94,9 @@ async def run(base, strategy, browser=None):
                         previous[key] = result
                 except (ValueError, KeyError, TypeError):
                     continue
+    # Restore completed rows before spending the render budget on retries.
+    # Each one still has to pass _load's capture and timestamp checks.
+    rows.sort(key=lambda row: (row["company"], row["url"], row.get("checked_at")) not in previous)
     start = time.monotonic()
     with out.open("w", encoding="utf8") as stream:
         for row in rows:
@@ -143,4 +152,7 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except Exception as exc:
+        raise SystemExit(next(code for code, kind in FAILURES.items() if isinstance(exc, kind))) from None

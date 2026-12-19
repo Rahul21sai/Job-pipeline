@@ -51,17 +51,54 @@ hours. First seen, last seen and the publisher's date can differ.
 
 The local V1 pilot uses **Employer boards** every 60 minutes. In a new workspace
 choose this interval in Schedules and enable the source. The first run is due
-immediately. The next interval starts when a run finishes. If the computer was
-asleep when a check was due, the worker can pick it up when V1 is running again.
-Keep the computer awake and online and leave the V1 dashboard process running.
-Closing a browser tab does not stop the worker. The stop shortcut shuts down
-the dashboard and its preview monitor.
+immediately. The interval is measured between starts. For example, a scan
+starting at 09:00 and finishing at 09:12 is due again at 10:00. The scheduler
+polls every 30 seconds. Overdue checks resume after wake or sign-in. Overlapping
+board scans are prevented and a long run leaves at least five minutes before
+another full board check. A separate timer starts website checks even during a
+board scan. Each page pass finishes or checkpoints before another can start.
 
-A partial check with returned jobs waits the full interval. A failed run uses
-backoff. A busy worker retries after five minutes. The shared reservation
-prevents two collectors from running broad checks simultaneously. Scheduled
+If at least five boards and one quarter of the inventory fail with connection
+errors, timeouts or upstream 502–504 responses, the collector can retry those
+boards once after 15 minutes. It skips the retry close to the next full scan.
+Other failed runs use backoff. A busy worker retries after five minutes.
+Source health keeps each board's own observation time during a retry. The
+website report separates fresh checks, cooldowns and manual destinations.
+The underlying URL receipts are in `private/all-source-checks.csv`. A site
+can be readable without providing any current individual listings. Scheduled
 checks skip secondary description requests and model calls. No job
 applications or external messages are sent by the employer collector.
+
+## Windows sign-in
+
+After initial setup, enable the board and website schedules as described
+above. From PowerShell in this checkout, run the sign-in installer once.
+
+```powershell
+.\tools\install-local-session.ps1
+```
+
+The Windows task runs immediately and whenever this user signs in. It uses
+the existing virtual environment, limited rights and an interactive logon.
+It stores no password. It supervises the dashboard, collector and priority
+monitor independently. The priority monitor runs in preview mode. Existing
+inbox schedules retain their own opt-in settings. Keep the PC signed in,
+awake and online for continuous checks.
+
+Open **Start RoleTrail.cmd** to open the existing dashboard. Closing the tab
+leaves the session running. Source health shows the worker status. The
+following commands inspect the task and the active process locks.
+
+```powershell
+.\tools\install-local-session.ps1 -Status
+.\.venv\Scripts\python.exe -I tools\local_session.py status
+```
+
+Use `stop` in place of `status` to end the current session until the next
+launch or sign-in. Use `.\tools\install-local-session.ps1 -Remove` to stop
+and unregister this checkout's task. Other checkouts have separate tasks.
+For startup failures check `private/supervisor.log` and the individual
+`private/*-session.log` files. Keep local receipts and logs private.
 
 ## Searching beyond connected boards
 

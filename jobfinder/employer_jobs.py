@@ -167,9 +167,11 @@ def _build(future, identity):
 def _request_snapshot(*, preview=False):
     if config.hosted() or config.DB_PATH != config.ROOT / "data/jobfinder.db":
         return ({}, [], Counter()), None
-    path = config.ROOT / "private/company-review/verified-jobs.jsonl"
-    revision = path.stat().st_mtime_ns if path.is_file() else None
-    identity = (config.ROOT, revision)
+    # A dedicated Windows collector cannot clear the dashboard's in-memory
+    # index. Both receipts are atomically replaced after a successful sweep.
+    private = config.ROOT / "private"
+    paths = (private / "company-review/verified-jobs.jsonl", private / "coverage.json")
+    identity = (config.ROOT, *(p.stat().st_mtime_ns if p.is_file() else None for p in paths))
     with _lock:
         remaining = _cache.get("expires", 0) - time.monotonic()
         # Only the HTML preview may use the previous result during a rebuild.
@@ -198,9 +200,28 @@ def prewarm():
             pass  # Optional startup optimization. The first reader can retry.
 
 
+def _current(data):
+    """A listing can reach its closing time even during a short cache lifetime."""
+    registry, postings, _ = data
+    now = time.time()
+    active = []
+    for entry in postings:
+        job, names = entry
+        try:
+            if (datetime.fromisoformat(job["last_seen"]).timestamp() <= now - DAY
+                    or (job.get("source_expires_at") is not None and job["source_expires_at"] <= now)):
+                continue
+        except (KeyError, ValueError, TypeError, OverflowError, OSError):
+            continue
+        active.append(entry)
+    if len(active) == len(postings):
+        return data
+    return registry, active, Counter(name for _, names in active for name in names)
+
+
 def snapshot(*, timeout=10):
     current, pending = _request_snapshot()
-    return current if current is not None else pending.result(timeout=timeout)
+    return _current(current if current is not None else pending.result(timeout=timeout))
 
 
 @lru_cache(maxsize=8192)
@@ -225,10 +246,9 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
             current = pending.result(timeout=2)
         else:
             refreshing = pending is not None
-        registry, postings, counts = current
+        registry, postings, counts = _current(current)
     else:
         registry, postings, counts = snapshot()
-    now = time.time()
     today = datetime.now(_INDIA).date()
     terms = _label(q).replace("bangalore","bengaluru").split()
     pilot = (set(pilot_pages(config.ROOT / "private/company-review"))
@@ -239,13 +259,6 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
     groups = Counter()
     for job, names in postings:
         source = job["source"]
-        if refreshing:
-            try:
-                if (datetime.fromisoformat(job["last_seen"]).timestamp() <= now - DAY
-                        or (job.get("source_expires_at") is not None and job["source_expires_at"] <= now)):
-                    continue
-            except (ValueError, TypeError, OverflowError, OSError):
-                continue
         if employer and employer not in names:
             continue
         if early and not _EARLY.search(job["title"]):

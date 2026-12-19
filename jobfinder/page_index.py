@@ -94,6 +94,7 @@ def publish(stop=None):
         with (base / "companies.jsonl").open(encoding="utf8") as stream:
             connected = {r["company"] for r in map(json.loads, stream) if r["state"] == "Connected"}
     outcome = Counter()
+    attempts = Counter()
     owners, page_info = defaultdict(set), {}
     receipts = []
     labels, read_labels, lead_labels = set(), set(), set()
@@ -105,7 +106,12 @@ def publish(stop=None):
         companies = {name for name, kind, _ in seeds[seed] if kind not in ("portal", "startup")}
         labels.update(companies)
         if _manual(seed):
+            attempts["manual"] += 1
             row["trail"] = [{"state": "Manual access", "url": seed}]
+        elif row.get("deferred"):
+            attempts["deferred"] += 1
+        else:
+            attempts["checked"] += 1
         state = result(row["trail"])
         outcome[state] += 1
         if state == "read":
@@ -176,7 +182,7 @@ def publish(stop=None):
             urls = row.pop("urls")
             row.update(pages=len(searchable.intersection(urls)), posting_links=sum(discovered[u] for u in set(urls)))
             writer.writerow({key: _cell(v) for key, v in row.items()})
-    if not receipts or len(receipts) != len(seeds):
+    if len(receipts) != len(seeds) or not receipts or {r["seed"] for r in receipts} != set(seeds):
         raise ValueError("Incomplete link review. Keep the previous search index.")
     searchable_labels = {name for u in searchable for name in owners[u] if name in labels}
     for path in (pages_out, leads_out, export):
@@ -193,6 +199,7 @@ def publish(stop=None):
                     return None
                 time.sleep(0.5)
     report = dict(state="complete", finished_at=_stamp(), total=len(receipts), results=dict(outcome),
+                  attempts=dict(attempts),
                   companies=len(labels), connected=len(labels & connected), read_companies=len(read_labels),
                   additional_read=len(read_labels - connected), additional_searchable=len(searchable_labels - connected),
                   additional_leads=len((lead_labels & labels) - connected),

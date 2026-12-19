@@ -135,8 +135,14 @@ def health():
 
 
 @router.get("/api/coverage")
-def status():
+def status(request: Request):
     report = coverage.status()
+    workers = getattr(request.app.state, "local_workers", None)
+    if workers:
+        try:
+            report["workers"] = workers()
+        except (OSError, sqlite3.Error):
+            report["workers"] = {}
     report["page_checks"] = search_status_data()
     report["company_matches"] = _company_matches()
     baseline = coverage._path().with_name("coverage-baseline.json")

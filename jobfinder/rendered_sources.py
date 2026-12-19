@@ -124,6 +124,14 @@ def runtime():
     return folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+class _WorkerExit(RuntimeError):
+    """A subprocess failure, without forwarding stderr or page content."""
+
+    def __init__(self, code):
+        self.code = code
+        super().__init__("Crawl4AI worker exited")
+
+
 def _worker(mode, stop=None):
     env = {k: v for k, v in os.environ.items() if k.upper() in {
         "PATH", "HOME", "USERPROFILE", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "SYSTEMROOT",
@@ -138,9 +146,13 @@ def _worker(mode, stop=None):
         while worker.poll() is None:
             if (stop and stop.is_set()) or time.monotonic() > deadline:
                 worker.terminate()
-                return False
+                if stop and stop.is_set():
+                    return False
+                raise TimeoutError("Crawl4AI worker timed out")
             time.sleep(0.5)
-        return worker.returncode == 0
+        if worker.returncode:
+            raise _WorkerExit(worker.returncode)
+        return True
 
 
 def _lines(path):
@@ -170,7 +182,7 @@ def _leads(row, output):
                    kind="link")
 
 
-def merge(rows, base, *, browser=True, publish=True):
+def merge(rows, base, *, browser=True, publish=True, diagnostics=None):
     """Never take a company name, ownership decision or date from browser output."""
     indexed = {(row["company"], row["url"], row.get("checked_at")): row for row in rows if row.get("file")}
     leads, stats = {}, {}
@@ -186,16 +198,17 @@ def merge(rows, base, *, browser=True, publish=True):
                     leads.setdefault((lead["company"], lead["url"]), {**lead, "method": mode})
     if not publish:
         return list(leads.values())
-    pending = {(company, url) for (company, url, stamp), row in indexed.items()
-               if row.get("render") and stats.get((company, url, stamp), {}).get("browser") != "extracted"}
-    # Never renew a candidate merely because its browser timed out. The
+    pending = {mode: {key[:2] for key, row in indexed.items()
+                      if (mode == "css" or row.get("render")) and stats.get(key, {}).get(mode) != "extracted"}
+               for mode in ("css", "browser")}
+    # Never renew a candidate merely because its worker timed out. The
     # verifier rechecks current ownership, restrictions and the detail itself.
-    if pending:
+    if any(pending.values()):
         now = time.time()
         for old in _lines(base / "rendered-leads.jsonl"):
             key = old.get("company"), old.get("source_url")
             try:
-                if (old.get("method") == "browser" and key in pending and isinstance(old.get("url"), str)
+                if (key in pending.get(old.get("method"), ()) and isinstance(old.get("url"), str)
                         and 0 <= now - datetime.fromisoformat(old["checked_at"]).timestamp() < MAX_AGE):
                     leads.setdefault((key[0], old["url"]), old)
             except (KeyError, TypeError, ValueError, OverflowError, OSError):
@@ -209,14 +222,19 @@ def merge(rows, base, *, browser=True, publish=True):
         raise RuntimeError("Crawl4AI batch unavailable")
     _write_lines(base / "crawl-results.jsonl", results)
     _write_lines(base / "rendered-leads.jsonl", leads.values())
-    partial = pending or any(stats.get(key, {}).get("css") != "extracted" for key in indexed)
+    partial = any(pending.values())
     report = dict(state="partial" if partial else "complete", checked_at=watch._stamp(),
-                  companies=len({r["company"] for r in rows}), browser_incomplete=len(pending),
+                  companies=len({r["company"] for r in rows}), browser_incomplete=len(pending["browser"]),
+                  css_incomplete=len(pending["css"]),
                   pilot=len({r["company"] for r in rows if r["cohort"] == "pilot"}),
                   pages=len(rows), css=sum(s.get("css") == "extracted" for s in stats.values()),
                   browser=sum(s.get("browser") == "extracted" for s in stats.values()),
                   browser_attempted=sum("browser" in s for s in stats.values()), leads=len(leads),
                   employers=len({r["company"] for r in leads.values()}))
+    if diagnostics:
+        report.update(diagnostics)
+        if diagnostics.get("error"):
+            report.update(state="partial")
     watch._write(base / "crawl-status.json", report)
     return report
 
@@ -243,6 +261,15 @@ def _select(rows, leads, previous=()):
         min(choices, key=rank).update(render=True, last_render=watch._stamp())
 
 
+def _diagnostic(stage, exc):
+    error = {"stage": stage, "error": type(exc).__name__}
+    if isinstance(exc, _WorkerExit):
+        from .crawl_worker import FAILURES
+        cause = FAILURES.get(exc.code)
+        error.update(exit_code=exc.code, error=cause.__name__ if cause else "WorkerExit")
+    return error
+
+
 def refresh(stop=None):
     base = watch.root()
     if not (base / "crawl-enabled").is_file():
@@ -250,24 +277,41 @@ def refresh(stop=None):
     if config.hosted() or config.DB_PATH != config.ROOT / "data/jobfinder.db":
         return
     status = base / "crawl-status.json"
-    watch._write(status, dict(state="extracting", started_at=watch._stamp()))
+    started = watch._stamp()
+    stage = "prepare"
+    watch._write(status, dict(state="extracting", started_at=started))
     try:
         rows = prepare()
-        if not _worker("css", stop):
-            raise RuntimeError("Crawl4AI worker stopped")
-        from tools import crawler_inventory
-        crawler_inventory.write_report()
+        stage = "css"
+        if (stop and stop.is_set()) or not _worker("css", stop):
+            raise InterruptedError()
+        stage = "select"
         candidates = merge(rows, base, browser=False, publish=False)
         _select(rows, candidates, _lines(base / "crawl-results.jsonl"))
         _write_lines(base / "crawl-input.jsonl", rows)
         use_browser = any(r.get("render") for r in rows)
-        if use_browser:
-            watch._write(status, dict(state="rendering", pages=len(rows), started_at=watch._stamp()))
+        failure = {}
+        if use_browser and not (stop and stop.is_set()):
+            stage = "browser"
+            watch._write(status, dict(state="rendering", pages=len(rows), started_at=started))
             # Merge successful rows even when the worker has a partial exit.
-            _worker("browser", stop)
+            try:
+                _worker("browser", stop)
+            except (_WorkerExit, OSError) as exc:
+                failure = _diagnostic(stage, exc)
         if stop and stop.is_set():
-            return
-        return merge(rows, base, browser=use_browser)
+            raise InterruptedError()
+        stage = "merge"
+        return merge(rows, base, browser=use_browser, diagnostics=dict(started_at=started, **failure))
     except Exception as exc:
-        watch._write(status, dict(state="failed", error=type(exc).__name__, checked_at=watch._stamp()))
-        _log.warning("Optional careers crawl failed (%s)", type(exc).__name__)
+        paused = bool(stop and stop.is_set())
+        report = dict(state="paused" if paused else "failed", checked_at=watch._stamp(),
+                      started_at=started, **_diagnostic(stage, exc))
+        if not paused:
+            # Only offline CSS failures get an early retry. Successful rows
+            # are checkpointed by capture timestamp. Never repeat a blocked
+            # browser request to recover a local worker exit.
+            if stage == "css" and report["error"] in {"WorkerExit", "PermissionError", "OSError"}:
+                report.update(retry_after=time.time() + 900)
+            _log.warning("Optional careers crawl failed at %s (%s)", stage, report["error"])
+        watch._write(status, report)

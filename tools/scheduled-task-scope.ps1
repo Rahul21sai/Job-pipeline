@@ -31,6 +31,12 @@ function Assert-RoleTrailTaskOwner {
     param($Task, $Identity, [string]$Root, [string]$Executable, [string]$Arguments)
 
     $user = $Task.Principal.UserId
+    # Windows may display just the account name. Verify the registered SID
+    # before accepting a display name that could belong to another domain.
+    if ($user -ine $Identity.Name -and $user -ieq $Identity.Name.Split('\')[-1]) {
+        $definition = [xml](Export-ScheduledTask -TaskName $Task.TaskName -TaskPath $Task.TaskPath -ErrorAction Stop)
+        $user = $definition.Task.Principals.Principal.UserId
+    }
     if (($user -ine $Identity.Name -and $user -ine $Identity.User.Value) -or
         -not (Test-RoleTrailTaskAction $Task $Root $Executable $Arguments)) {
         throw "Scheduled task '$($Task.TaskName)' belongs to a different Windows account, checkout or command. Choose a different task name or inspect it in Task Scheduler."

@@ -34,7 +34,9 @@ globalThis.fetch = async (url, options = {}) => {
   if (++reads === 1) return new Response('', {status:503});
   return Response.json({
     targets, feeds:[{...targets[0], company:'Sample feed'}], ingested:false, unique:7, new:0,
-    interval_minutes:60, next_run_at:checked_at, finished_at:checked_at, running:reads === 3
+    interval_minutes:60, next_run_at:checked_at, finished_at:checked_at, running:reads === 3,
+    workers:{supervisor:true, collector:false, monitor:true},
+    page_checks:{total:1, interval_minutes:60, verification:{state:'checking'}}
   });
 };
 </script>
@@ -57,6 +59,9 @@ async function verify() {
   check(find('#checked').textContent.includes('Over 24 hours') && find('#checked').textContent.includes('Next due')
     && find('#checked a').getAttribute('href') === '/collection',
     'freshness and schedule');
+  check(find('#checked').textContent.includes('Check overdue') &&
+    find('#checked').textContent.includes('collector'), 'overdue and missing workers');
+  check(find('#verified-jobs').textContent === 'Checking posting details', 'no invented zero count');
   check(find('#feed-list').textContent.includes('Sample feed'), 'separate feeds');
   check(find('#ingestion').textContent.includes('no jobs imported'), 'audit only');
   check(!find('tbody b') && !find('tbody img'), 'safe rendering');

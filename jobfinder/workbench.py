@@ -24,6 +24,15 @@ def prepare(conn):
 def scan_active(conn, now=None):
     """Check whether an unfinished scan still owns the shared reservation."""
     now = now or datetime.now(timezone.utc)
+    if "collection_run" in {r[1] for r in conn.execute("PRAGMA table_info(workbench_runs)")}:
+        # A suspended scheduler retains its OS lock. Do not let a manual
+        # request steal the slot merely because two wall-clock hours elapsed.
+        if conn.execute(
+            """SELECT 1 FROM workbench_runs w JOIN collection_schedules s
+               ON s.active_run=w.collection_run
+               WHERE s.source='boards' AND w.finished IS NULL LIMIT 1"""
+        ).fetchone():
+            return True
     return conn.execute(
         """SELECT 1 FROM workbench_runs WHERE finished IS NULL AND started>?
            LIMIT 1""",
@@ -31,17 +40,48 @@ def scan_active(conn, now=None):
     ).fetchone() is not None
 
 
-def reserve_scan(now=None):
+def page_import_active(conn):
+    return conn.execute(
+        "SELECT 1 FROM workbench_runs WHERE finished IS NULL AND scan_state='page_import' LIMIT 1"
+    ).fetchone() is not None
+
+
+def interrupt_page_import(conn):
+    """Only the process holding the page watch lock may retire a lost import."""
+    conn.execute(
+        """UPDATE workbench_runs SET finished=?,scan_state='interrupted'
+           WHERE finished IS NULL AND scan_state='page_import'""",
+        (store.now(),),
+    )
+
+
+def reserve_scan(now=None, *, collection_run=None, page_import=False):
     """Claim the shared scan slot before starting network requests."""
     now = now or datetime.now(timezone.utc)
     with store.session() as conn:
         prepare(conn)
         conn.execute("BEGIN IMMEDIATE")
+        if not config.hosted() and page_import_active(conn):
+            # The scheduler may restart before the page watcher. Probe its OS
+            # lock without waiting, even after a suspend longer than two hours.
+            from . import source_watch
+            with source_watch.reservation(recover_import=False) as acquired:
+                if not acquired:
+                    return None
+                interrupt_page_import(conn)
         if scan_active(conn, now):
             return None
+        if collection_run is not None:
+            if "collection_run" not in {r[1] for r in conn.execute("PRAGMA table_info(workbench_runs)")}:
+                conn.execute("ALTER TABLE workbench_runs ADD COLUMN collection_run INTEGER")
+            return conn.execute(
+                """INSERT INTO workbench_runs(started,scan_state,collection_run)
+                   VALUES(?,'running',?)""",
+                (now.isoformat(timespec="seconds"), collection_run),
+            ).lastrowid
         return conn.execute(
-            "INSERT INTO workbench_runs(started,scan_state) VALUES(?,'running')",
-            (now.isoformat(timespec="seconds"),),
+            "INSERT INTO workbench_runs(started,scan_state) VALUES(?,?)",
+            (now.isoformat(timespec="seconds"), "page_import" if page_import else "running"),
         ).lastrowid
 
 

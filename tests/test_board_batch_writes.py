@@ -211,4 +211,4 @@ def test_page_import_queues_only_lock_conflicts(isolated, monkeypatch, code, exp
     assert ("retry_after" in result) == (expected == "queued")
     assert result["verified"] == 25 and "secret" not in str(result)
     assert source_watch._read(isolated.parent / "verification-report.json") == result
-    scan.assert_called_once_with(targets=["page:verified"])
+    scan.assert_called_once_with(targets=["page:verified"], page_import=True)

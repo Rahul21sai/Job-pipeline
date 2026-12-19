@@ -2,6 +2,8 @@
 
 Use **Start RoleTrail.cmd** in the project folder to open the full local application. The launcher starts the same FastAPI server, SQLite database and interface as the command line. The Windows launcher opens the default browser and prints the local address. No Docker service is needed. Open the workspace status address printed by the terminal to verify the local server and SQLite database.
 
+For unattended hourly checks after sign-in, use the [Windows sign-in installer](source-coverage.md#windows-sign-in) after first launch. Once installed, **Start RoleTrail.cmd** opens the supervised dashboard. Closing that tab leaves the collectors running.
+
 ## First launch
 
 1. Install Python 3.13 or 3.12 on a personal Windows computer. Download the [clean source](https://github.com/Rahul21sai/Job-pipeline/tree/main) and **extract** it to a short, private, writable path. Use an existing checkout if it already holds your data. Keep it outside synced or shared folders.

@@ -16,10 +16,11 @@
   };
   const observed = row => ['jobs', 'partial', 'empty'].includes(row.state);
   const hasJobs = row => observed(row) && row.jobs > 0;
-  const ageWarning = value => {
+  const ageWarning = (value, interval) => {
     const age = Date.now() - Date.parse(value);
     if (age < -300000) return 'Check system clock';
-    return age >= 86400000 ? 'Over 24 hours ago' : '';
+    if (age >= 86400000) return 'Over 24 hours ago';
+    return interval && age > (interval + 5) * 60000 ? 'Older than the scheduled interval' : '';
   };
 
   function table(container, rows, feeds = false) {
@@ -64,7 +65,7 @@
         time.dateTime = row.checked_at;
         time.title = new Date(row.checked_at).toLocaleString();
         when.append(time);
-        const warning = ageWarning(row.checked_at);
+        const warning = ageWarning(row.checked_at, report.interval_minutes);
         if (warning) when.append(el('small', warning, 'late'));
       } else when.textContent = 'No check recorded';
       tr.append(when);
@@ -150,13 +151,17 @@
       (Number.isInteger(info.additional_searchable) ? display(info.additional_searchable) + ' had searchable text, ' : '') +
       'and ' + display(info.additional_leads) +
       ' had possible posting links. Check each link for availability.' : '';
+    const attempts = info.attempts;
     byId('watch-receipt').textContent = info.results ?
+      (attempts ? display(attempts.checked) + ' checked · ' + display(attempts.deferred) +
+        ' on cooldown · ' + display(attempts.manual) + ' manual-only. Latest results include saved checks. ' : '') +
       display(statuses.read) + ' readable links · ' + display(statuses.board) + ' direct boards · ' +
       display(statuses.restricted) + ' access limited · ' + display(statuses.manual) + ' manual · ' +
       display(statuses.unavailable) + ' unavailable. Restricted sites are checked less often.' : '';
     const details = info.verification;
     byId('verified-jobs').textContent = details?.state ? (
-      display(details.verified) + ' verified postings from ' + display(details.employers) + ' employers · ' +
+      (Number.isInteger(details.verified) ? display(details.verified) + ' verified postings from ' +
+        display(details.employers) + ' employers · ' : '') +
       ({imported:'Saved to the job catalog',checking:'Checking posting details',failed:'Verification interrupted',
         queued:'Waiting for the current scan to finish',deferred:'Verification deferred',ready:'Ready to save'}[details.state] || '')
     ) : '';
@@ -166,7 +171,8 @@
       byId('verified-jobs').textContent += ['complete', 'partial'].includes(crawl.state)
         ? ' · Crawl4AI extracted ' + display(crawl.css) + ' pages, rendered ' + display(crawl.browser) +
           ' of ' + display(crawl.browser_attempted) + ' browser attempts and found ' + display(crawl.leads) +
-          ' candidate links. ' + display(details?.rendered_verified || 0) + ' additional postings verified.' +
+          ' candidate links.' + (Number.isInteger(details?.rendered_verified)
+            ? ' ' + display(details.rendered_verified) + ' additional postings verified.' : '') +
           (crawl.state === 'partial' ? ' Partial check. ' + display(crawl.browser_incomplete) + ' renders incomplete.' : '')
         : ' · Crawl4AI ' + (crawl.state === 'failed' ? 'interrupted. Previous results retained.' : crawl.state);
     }
@@ -174,6 +180,7 @@
     const text = progress?.state === 'running'
       ? 'Checking ' + display(progress.checked) + ' of ' + display(progress.total) + ' URLs'
       : progress?.state === 'indexing' ? 'Updating search results'
+      : progress?.state === 'paused' ? 'Page check paused'
       : progress?.state === 'failed' ? 'Page check interrupted. Previous results are still available.'
       : info.finished_at ? 'Last updated ' + dates.format(new Date(info.finished_at)) : '';
     byId('watch-update').textContent = text + (info.interval_minutes
@@ -185,7 +192,7 @@
     renderMatches(data.company_matches);
     report = data;
     const {finished_at, targets, feeds = []} = data;
-    const warning = ageWarning(finished_at);
+    const warning = ageWarning(finished_at, data.interval_minutes);
     const date = Date.parse(finished_at);
     const stamp = byId('checked');
     stamp.textContent = Number.isFinite(date)
@@ -196,11 +203,18 @@
       const schedule = el('a', interval ? 'Every ' + interval + ' min' : 'Schedule paused');
       schedule.href = '/collection';
       stamp.append(' · ', schedule);
-      if (interval && Number.isFinite(Date.parse(data.next_run_at))) {
+      if (interval && !data.running && Number.isFinite(Date.parse(data.next_run_at))) {
         stamp.append(' · Next due ' + dates.format(new Date(data.next_run_at)));
       }
     }
-    stamp.classList.toggle('late', Boolean(warning));
+    const overdue = interval && !data.running && Date.now() > Date.parse(data.next_run_at) + 60000;
+    if (overdue) stamp.append(' · Check overdue');
+    const offline = data.workers && ['supervisor', 'collector', 'monitor'].filter(key => !data.workers[key]);
+    if (offline) {
+      stamp.append(!Object.keys(data.workers).length ? ' · Worker status unavailable'
+        : offline.length ? ' · Offline workers — ' + offline.join(', ') : ' · Collector and preview monitor online');
+    }
+    stamp.classList.toggle('late', Boolean(warning || overdue || offline?.length));
     const ingestion = byId('ingestion');
     ingestion.hidden = !Number.isInteger(data.unique) || typeof data.ingested !== 'boolean';
     if (!ingestion.hidden) {
@@ -263,22 +277,30 @@
       if (!Array.isArray(data.targets)) throw Error('load');
       const wasRunning = report?.running || start;
       // Keep the current rows and keyboard focus while an update runs.
-      if (!report || !data.running || data.finished_at !== report.finished_at) render(data);
-      else renderPages(data.page_checks);
+      if (!report || !data.running || data.finished_at !== report.finished_at ||
+          data.running !== report.running || JSON.stringify(report.workers) !== JSON.stringify(data.workers)) render(data);
+      else {
+        renderPages(data.page_checks);
+        if (data.company_matches) renderMatches(data.company_matches);
+      }
       report = data;
       byId('report').hidden = false;
       const problem = data.error || (conflict && !data.running ? 'Another scan is using the workspace. Try again shortly.' : '');
       message(problem);
       progress.textContent = data.running ? 'Checking sources and saving openings. You can leave this page.'
         : wasRunning && !problem && data.finished_at ? 'Check finished.' : '';
-      if (data.running) poll = setTimeout(() => { if (!document.hidden) refresh(); }, 4000);
+      if (data.running || (data.company_matches === null && data.page_checks?.companies))
+        poll = setTimeout(() => { if (!document.hidden) refresh(); }, data.running ? 4000 : 15000);
       else if (['running','indexing'].includes(data.page_checks?.progress?.state) || data.page_checks?.verification?.state === 'checking') {
         poll = setTimeout(() => { if (!document.hidden) refresh(); }, 30000);
+      } else if (data.interval_minutes) {
+        poll = setTimeout(() => { if (!document.hidden) refresh(); }, 60000);
       }
       check.disabled = Boolean(data.running);
       check.querySelector('span').textContent = data.running ? 'Checking…' : 'Check boards and feeds';
     } catch (error) {
       if (!report) byId('checked').textContent = 'Status unavailable';
+      poll = setTimeout(() => { if (!document.hidden) refresh(); }, 30000);
       progress.textContent = '';
       check.querySelector('span').textContent = 'Check boards and feeds';
       message(error.message === 'start' ? 'Could not start the check. Reload status and try again.'
@@ -313,8 +335,7 @@
   check.onclick = () => refresh(true);
   byId('retry').onclick = () => refresh();
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && (report?.running || report?.page_checks?.progress
-      || report?.page_checks?.verification?.state === 'checking')) refresh();
+    if (!document.hidden) refresh();
   });
   refresh();
 })();

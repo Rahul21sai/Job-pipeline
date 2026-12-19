@@ -62,6 +62,10 @@ async def lifespan(_app):
         return
     from . import employer_jobs
     employer_jobs.prewarm()
+    if getattr(_app.state, "local_workers", None):
+        # The Windows supervisor owns a dedicated collector, even during UI restarts.
+        yield
+        return
     worker = collection.start_worker()
     try:
         yield

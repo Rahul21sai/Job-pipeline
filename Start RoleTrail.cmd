@@ -20,6 +20,12 @@ goto failed
 if errorlevel 1 goto failed
 
 :launch
+if exist "private\local-session.enabled" (
+    ".venv\Scripts\python.exe" -I -X utf8 "tools\local_session.py" open
+    if errorlevel 1 goto failed
+    popd
+    exit /b 0
+)
 ".venv\Scripts\python.exe" -I "tools\launch_roletrail.py"
 if errorlevel 1 goto failed
 popd

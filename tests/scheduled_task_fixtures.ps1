@@ -115,6 +115,23 @@ Assert-Blocked { & $firstInstaller -Remove } 'different Windows account, checkou
 if ($removed.Count -ne 1) { throw 'Removal touched a task owned by a different Windows account.' }
 $firstTask.Principal = $firstPrincipal
 
+# Windows sometimes exposes only the unqualified account name. Verify
+# ownership against the exported SID even if the account names are equal.
+function Export-ScheduledTask {
+    param($TaskName, $TaskPath, $ErrorAction)
+    return "<Task><Principals><Principal><UserId>$script:registeredSid</UserId></Principal></Principals></Task>"
+}
+$identity = [pscustomobject]@{Name='Domain\Owner'; User=[pscustomobject]@{Value='S-1-5-21-1'}}
+$firstTask.Principal = [pscustomobject]@{UserId='Owner'}
+$expected = $firstTask.Actions[0]
+$script:registeredSid = 'S-1-5-21-1'
+Assert-RoleTrailTaskOwner $firstTask $identity $first $expected.Execute $expected.Arguments
+$script:registeredSid = 'S-1-5-21-2'
+Assert-Blocked {
+    Assert-RoleTrailTaskOwner $firstTask $identity $first $expected.Execute $expected.Arguments
+} 'different Windows account, checkout or command'
+$firstTask.Principal = $firstPrincipal
+
 $firstTask.TaskName = 'JobFinder-PrivateMorning'
 Assert-Blocked { & $firstInstaller } 'already has an enabled task'
 if ($registered.Count -ne 3) { throw 'A duplicate morning task was registered.' }

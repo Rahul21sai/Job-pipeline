@@ -30,6 +30,7 @@ SOURCES = ("boards", "gmail", "telegram", "x", "instagram")
 DEFAULT_INTERVAL = 360
 MIN_INTERVAL, MAX_INTERVAL = 15, 7 * 24 * 60
 POLL_SECONDS = 30
+BOARD_RECOVERY_SECONDS = 15 * 60
 PROVENANCE = {
     "gmail": "Scheduled Gmail label",
     "telegram": "Scheduled Telegram owner inbox",
@@ -178,6 +179,8 @@ class Batch:
     cursor: str = ""
     received: int = 0
     added: int = 0
+    recover_boards: bool = False
+    boards_checked: int = 0
 
 
 def _board_failure(exc):
@@ -214,7 +217,7 @@ def _board_failure(exc):
     return f"{stage}: {kind}"
 
 
-def _boards():
+def _boards(*, collection_run=None):
     if database.hosted():
         from .hosted_collection import run_scan
         result = run_scan()
@@ -225,7 +228,7 @@ def _boards():
     from . import coverage, workbench
     from .profile import load_profile
 
-    run_id = store.retry_busy(workbench.reserve_scan)
+    run_id = store.retry_busy(lambda: workbench.reserve_scan(collection_run=collection_run))
     if run_id is None:
         return Batch("busy")
     state = "failed"
@@ -244,7 +247,27 @@ def _boards():
         state, healthy, failures = workbench.source_coverage(sweep)
     finally:
         store.retry_busy(lambda: workbench.finish_scan(run_id, state, received, added, healthy, failures))
-    return Batch(state, received=received, added=added)
+    return Batch(state, received=received, added=added,
+                 recover_boards=bool(coverage.recovery_targets(report)),
+                 boards_checked=sum(bool(r["checked_at"]) for r in report.get("targets", ())))
+
+
+def _recover_boards(run_id):
+    """Recheck current failures only. A manual refresh may have fixed some already."""
+    from . import coverage
+
+    targets = coverage.recovery_targets(coverage.status())
+    if not targets:
+        return Batch("skipped")
+    try:
+        report = coverage.scan(targets=targets, collection_run=run_id)
+    except coverage.Busy:
+        return Batch("busy")
+    states = {row["state"] for row in report["targets"]}
+    state = "ok" if states <= {"empty", "jobs"} else "partial"
+    if states == {"failed"}:
+        state = "failed"
+    return Batch(state, received=report["unique"], added=report["new"])
 
 
 def collect(source, value, cursor):
@@ -323,7 +346,18 @@ def collect(source, value, cursor):
     )
 
 
-def _claim(path, source, now):
+def _due(row, now, allow_recovery):
+    if not row["enabled"] or row["next_due"] is None:
+        return False
+    if row["next_due"] <= now:
+        return True
+    # If the laptop woke close to the next full sweep, wait for that instead.
+    return (allow_recovery and row["source"] == "boards" and "board_retry_at" in row.keys()
+            and row["board_retry_at"] is not None and row["board_retry_at"] <= now
+            and row["next_due"] >= now + BOARD_RECOVERY_SECONDS)
+
+
+def _claim(path, source, now, *, allow_recovery=False):
     with _open(path) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         if "cursor_owner" not in {
@@ -340,6 +374,15 @@ def _claim(path, source, now):
             return None
         if row["active_run"] is not None:
             # The OS released the previous worker's exclusive sidecar lock on exit.
+            if source == "boards" and "collection_run" in {
+                r[1] for r in conn.execute("PRAGMA table_info(workbench_runs)")
+            }:
+                # Release only this interrupted worker's slot, never a manual scan.
+                conn.execute(
+                    """UPDATE workbench_runs SET finished=?,scan_state='interrupted'
+                       WHERE finished IS NULL AND collection_run=?""",
+                    (_utc(now), row["active_run"]),
+                )
             conn.execute(
                 "UPDATE collection_runs SET state='interrupted',finished=? WHERE id=?",
                 (now, row["active_run"]),
@@ -349,8 +392,11 @@ def _claim(path, source, now):
                          finished=? WHERE source=?""",
                 (now, source),
             )
-        if not row["enabled"] or row["next_due"] is None or row["next_due"] > now:
+        if not _due(row, now, allow_recovery):
             return None
+        if source == "boards" and "board_retry_at" in row.keys():
+            # Consume once, before network I/O, even if the process is later interrupted.
+            conn.execute("UPDATE collection_schedules SET board_retry_at=NULL WHERE source='boards'")
         run_id = conn.execute(
             "INSERT INTO collection_runs(source,state,started) VALUES(?,'running',?)", (source, now)
         ).lastrowid
@@ -360,7 +406,8 @@ def _claim(path, source, now):
         return row, run_id
 
 
-def _finish(path, row, run_id, result, now, *, cursor_owner=None, failure_detail=None):
+def _finish(path, row, run_id, result, now, *, cursor_owner=None, failure_detail=None,
+            recovery=False):
     source, state = row["source"], result.state
     with _open(path) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -386,7 +433,7 @@ def _finish(path, row, run_id, result, now, *, cursor_owner=None, failure_detail
                     url=item.url,
                     source=PROVENANCE[source],
                 )
-        if state != "reconfigured":
+        if state != "reconfigured" and not recovery:
             # Record partial board health on the run, but a committed catalog
             # ends the consecutive failure streak for scheduler backoff.
             bad = state in {"failed", "partial"} and not (
@@ -396,6 +443,22 @@ def _finish(path, row, run_id, result, now, *, cursor_owner=None, failure_detail
             delay = min(300 * 2 ** min(6, failures - 1), interval) if bad else interval
             if state == "busy":
                 delay = 300
+            elif source == "boards" and not database.hosted() and (not bad or result.boards_checked):
+                # Start to start for normal scans. After suspend or an overrun,
+                # coalesce missed intervals and give providers a quiet window.
+                # A completed empty or throttled sweep must not be replayed by
+                # the five-minute backoff used for worker/transaction failures.
+                started = conn.execute(
+                    "SELECT started FROM collection_runs WHERE id=?", (run_id,)
+                ).fetchone()[0]
+                delay = max(300, interval - max(0, now - started))
+                if result.recover_boards and delay >= 2 * BOARD_RECOVERY_SECONDS:
+                    if "board_retry_at" not in current.keys():
+                        conn.execute("ALTER TABLE collection_schedules ADD COLUMN board_retry_at INTEGER")
+                    conn.execute(
+                        "UPDATE collection_schedules SET board_retry_at=? WHERE source='boards'",
+                        (now + BOARD_RECOVERY_SECONDS,),
+                    )
             owner = row["cursor_owner"] if cursor_owner is None else cursor_owner
             previous = row["cursor"] if owner == row["cursor_owner"] else ""
             cursor = result.cursor if state == "ok" else previous
@@ -403,13 +466,17 @@ def _finish(path, row, run_id, result, now, *, cursor_owner=None, failure_detail
                 "UPDATE collection_schedules SET next_due=?,failures=?,cursor=?,cursor_owner=? WHERE source=?",
                 (now + delay, failures, cursor, owner, source),
             )
-        conn.execute(
-            "UPDATE collection_schedules SET active_run=NULL,last_state=?,finished=? WHERE source=?",
-            (state, now, source),
-        )
+        if recovery:
+            # Preserve the full sweep's health, finish timestamp and next due time.
+            conn.execute("UPDATE collection_schedules SET active_run=NULL WHERE source=?", (source,))
+        else:
+            conn.execute(
+                "UPDATE collection_schedules SET active_run=NULL,last_state=?,finished=? WHERE source=?",
+                (state, now, source),
+            )
         conn.execute(
             "UPDATE collection_runs SET state=?,finished=?,received=?,added=? WHERE id=?",
-            (state, now, result.received, added, run_id),
+            ("targeted_" + state if recovery else state, now, result.received, added, run_id),
         )
         if failure_detail and source == "boards":
             # Older installations can keep their schedule and full run history.
@@ -447,13 +514,13 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
             "SELECT 1 FROM sqlite_master WHERE name='collection_schedules'"
         ).fetchone():
             return {}
-        due = conn.execute(
-            """SELECT source FROM collection_schedules WHERE active_run IS NOT NULL
-                           OR (enabled=1 AND next_due<=?) ORDER BY next_due,source""",
-            (int(clock()),),
-        ).fetchall()
+        now = int(clock())
+        scheduled_boards = collector is collect and not database.hosted()
+        due = [row["source"]
+               for row in conn.execute("SELECT * FROM collection_schedules ORDER BY next_due,source")
+               if row["active_run"] is not None or _due(row, now, scheduled_boards)]
     results = {}
-    for (source,) in due:
+    for source in due:
         if stop is not None and stop.is_set():
             break
         if source not in available_sources() or source not in sources:
@@ -462,14 +529,21 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
             # A SQLite lock on a separate file holds across network I/O without locking the app DB.
             # OS process exit releases it immediately. Recheck the schedule under the lock.
             with connections._run_lock(path, "collect-" + source):
-                claim = _claim(path, source, int(clock()))
+                started = int(clock())
+                claim = _claim(path, source, started, allow_recovery=scheduled_boards)
                 if claim is None:
                     continue
                 row, run_id = claim
                 if source == "boards":
                     detail = None
+                    recovery = row["next_due"] > started
                     try:
-                        batch = collector(source, row["value"], row["cursor"])
+                        if recovery:
+                            batch = _recover_boards(run_id)
+                        elif scheduled_boards:
+                            batch = _boards(collection_run=run_id)
+                        else:
+                            batch = collector(source, row["value"], row["cursor"])
                     except Exception as exc:
                         detail = _board_failure(exc)
                         logging.getLogger(__name__).warning("Board run %d failed at %s", run_id, detail)
@@ -478,7 +552,8 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
                     # committed sweep's counts or replay its network requests.
                     finished = int(clock())
                     results[source] = store.retry_busy(
-                        lambda: _finish(path, row, run_id, batch, finished, failure_detail=detail))
+                        lambda: _finish(path, row, run_id, batch, finished,
+                                        failure_detail=detail, recovery=recovery))
                     continue
                 try:
                     if source in PROVENANCE and collector is collect:
@@ -494,7 +569,8 @@ def run_due(*, path=None, clock=time, collector=collect, stop=None, sources=SOUR
     return results
 
 
-def _loop(stop):
+def _page_loop(stop):
+    """A board sweep can span many ticks. Page reservations stay in source_watch."""
     while not stop.is_set():
         if not config.hosted() and config.DB_PATH == config.ROOT / "data" / "jobfinder.db":
             try:
@@ -502,13 +578,24 @@ def _loop(stop):
                 if (source_watch.root() / "enabled").is_file():
                     boards = next(s for s in status()["schedules"] if s["source"] == "boards")
                     source_watch.schedule(stop, boards)
-            except (sqlite3.Error, OSError, ImportError, StopIteration):
-                pass  # A page refresh must never prevent a due employer or inbox check.
-        try:
-            run_due(stop=stop)
-        except (sqlite3.Error, OSError):
-            pass  # A temporarily unavailable local DB is retried at the next tick.
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Page schedule unavailable (%s)", type(exc).__name__)
         stop.wait(POLL_SECONDS)
+
+
+def _loop(stop):
+    pages = Thread(target=_page_loop, args=(stop,), name="roletrail-page-scheduler", daemon=True)
+    pages.start()
+    try:
+        while not stop.is_set():
+            try:
+                run_due(stop=stop)
+            except (sqlite3.Error, OSError) as exc:
+                logging.getLogger(__name__).warning("Schedule unavailable (%s)", type(exc).__name__)
+            stop.wait(POLL_SECONDS)
+    finally:
+        stop.set()
+        pages.join(timeout=1)
 
 
 def start_worker():
