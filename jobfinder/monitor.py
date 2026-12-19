@@ -228,7 +228,11 @@ def _sync_saved_jobs(source, rows, raw, checked, profile):
             # Bound time spent on a competing broad import. Retry this local
             # transaction only, never the employer request or alert reservation.
             jobs.execute("PRAGMA busy_timeout=1200")
-            jobs.execute("BEGIN IMMEDIATE")
+            # Read a consistent snapshot without monopolizing SQLite's writer
+            # while decoding descriptions and assessing a full priority board.
+            # A concurrent catalog commit makes the upgrade fail with BUSY_SNAPSHOT,
+            # which retry_busy replays against fresh rows on a new connection.
+            jobs.execute("BEGIN")
             store.sync_listings(jobs, board, live, checked, read, profile or load_profile())
 
     try:

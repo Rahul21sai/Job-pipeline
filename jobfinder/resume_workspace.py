@@ -145,11 +145,29 @@ def _get(conn, version):
 def _suggest(master, terms):
     """Keep employment and section context. Select bullets only when the JD provides a signal."""
     lines = master.splitlines()
-    bullets = [line for line in lines if _BULLET.match(line.strip())]
-    relevant = {line for line in bullets if catalog._skills(line, tuple(terms))}
-    if not relevant:
+    groups = []
+    group = None
+    for i, line in enumerate(lines):
+        if not line.strip():
+            continue
+        if not _BULLET.match(line.strip()):
+            group = None
+            continue
+        if group is None:
+            group = []
+            groups.append(group)
+        group.append(i)
+    vocabulary = tuple(terms)
+    hits = {i for group in groups for i in group if catalog._skills(lines[i], vocabulary)}
+    if not hits:
         return master
-    return "\n".join(line for line in lines if line not in bullets or line in relevant).strip()
+    # Headings must stay in the draft. Retain a supporting fact for every
+    # role or project even if only another section contains matching terms.
+    omit = set()
+    for group in groups:
+        selected = hits.intersection(group) or {group[0]}
+        omit.update(i for i in group if i not in selected)
+    return "\n".join(line for i, line in enumerate(lines) if i not in omit).strip()
 
 
 def _validate_selection(master, draft):

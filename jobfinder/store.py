@@ -552,6 +552,8 @@ def sync_listings(conn, board, live, checked, read, profile):
     # takes a while for the jobs database to become available.
     stamp = datetime.fromtimestamp(checked, timezone.utc).isoformat(timespec="seconds")
     tables = {}
+    withdrawals = []
+    edits = []
     for table in ("jobs", "market_catalog"):
         rows = conn.execute(f"SELECT * FROM {table} WHERE source=? AND fingerprint LIKE 'board:%'",
                             (board,)).fetchall()
@@ -562,9 +564,9 @@ def sync_listings(conn, board, live, checked, read, profile):
                 continue
             missing = row["missing_since"]
             if missing is None:
-                conn.execute(f"UPDATE {table} SET missing_since=? WHERE id=?", (checked, row["id"]))
+                withdrawals.append((table, "missing_since", row["id"]))
             elif row["delisted_at"] is None and missing < checked:
-                conn.execute(f"UPDATE {table} SET delisted_at=? WHERE id=?", (checked, row["id"]))
+                withdrawals.append((table, "delisted_at", row["id"]))
 
     confirmed = {"jobs": [], "market_catalog": []}
     for key, saved in tables.items():
@@ -589,18 +591,29 @@ def sync_listings(conn, board, live, checked, read, profile):
                     for name, value in current.items()):
                 confirmed[table].append(old["id"])
                 continue
+            assessment = None
             if table == "jobs":
                 current["identity_url"] = posting_url_alias(posting.url) or None
                 verdict = eligibility.assess(posting, profile, config.ELIGIBILITY)
                 previous = old["assessed_at"] if verdict.bucket == old["eligibility"] else None
-                set_eligibility(conn, old["id"], verdict.bucket, verdict.reasons, assessed_at=previous)
                 score, reasons = scoring.fit_score(posting, profile)
-                set_fit_score(conn, old["id"], score, reasons)
-            changes = ", ".join(name + "=?" for name in current)
-            conn.execute(f"""UPDATE {table} SET {changes}, last_seen=?, missing_since=NULL,
-                             delisted_at=NULL WHERE id=?""", (*current.values(), stamp, old["id"]))
-            if old["url"] != posting.url:
-                _remember_posting_sources(conn, (posting,), stamp)
+                assessment = (verdict, previous, score, reasons)
+            edits.append((table, old["id"], current, assessment, posting if old["url"] != posting.url else None))
+
+    # Acquire the writer only after the last potentially slow posting parse.
+    # Keep withdrawals, edits and confirmations atomic for this snapshot.
+    for table, column, jid in withdrawals:
+        conn.execute(f"UPDATE {table} SET {column}=? WHERE id=?", (checked, jid))
+    for table, jid, current, assessment, moved in edits:
+        if assessment is not None:
+            verdict, previous, score, reasons = assessment
+            set_eligibility(conn, jid, verdict.bucket, verdict.reasons, assessed_at=previous)
+            set_fit_score(conn, jid, score, reasons)
+        changes = ", ".join(name + "=?" for name in current)
+        conn.execute(f"""UPDATE {table} SET {changes}, last_seen=?, missing_since=NULL,
+                         delisted_at=NULL WHERE id=?""", (*current.values(), stamp, jid))
+        if moved is not None:
+            _remember_posting_sources(conn, (moved,), stamp)
 
     # Confirm earlier edits without renewing their assessment or triggering
     # another digest. A distinct later observation clears a same-second tie.

@@ -290,6 +290,37 @@ def test_catalog_retry_rolls_back_and_does_not_repeat_fetch(queue, isolated, mon
         assert [r[0] for r in db.execute("SELECT * FROM attempts")] == [2]
 
 
+def test_board_parse_leaves_collector_write_slot_free(isolated, monkeypatch):
+    raw = {}
+    rows = sample(posting(2, isolated), posting(3, isolated))(SRC, raw)
+    original = priority_prepare._posting
+    with store.session() as db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("CREATE TABLE scheduler_tick(value INTEGER)")
+        for key, (title, _, url, _, deadline) in rows.items():
+            item = original(KEY, SRC.company, raw[key], {"title": title, "url": url, "deadline": deadline})
+            store.save_discovered_job(db, item)
+
+    attempts = []
+
+    def parse(*args):
+        attempts.append(1)
+        if len(attempts) == 1:
+            with closing(sqlite3.connect(config.DB_PATH, timeout=0)) as other, other:
+                other.execute("INSERT INTO scheduler_tick VALUES (1)")
+        return original(*args)
+
+    monkeypatch.setattr(priority_prepare, "_posting", parse)
+    raw = {}
+    rows = sample(posting(3, isolated, title="Python Engineer"))(SRC, raw)
+    monitor._sync_saved_jobs(SRC, rows, raw, isolated, None)
+    with store.session() as db:
+        assert db.execute("SELECT count(*) FROM scheduler_tick").fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM jobs WHERE missing_since IS NOT NULL").fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM jobs WHERE title='Python Engineer'").fetchone()[0] == 1
+    assert len(attempts) == 2  # The snapshot changed once. Only local parsing repeats.
+
+
 def test_failed_ack_is_never_replayed(queue, isolated, monkeypatch, capsys):
     observe(isolated)
     observe(isolated+60, posting(2, None))

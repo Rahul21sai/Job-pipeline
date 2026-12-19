@@ -186,6 +186,20 @@ def test_no_supported_keyword_keeps_all_master_bullets(studio):
     assert prepare(client, job, jd="MCP and OpenAI").json()["draft"] == MASTER
 
 
+def test_suggestion_keeps_context_for_each_role_and_project(studio):
+    client, job = studio
+    first = "Earlier role\n- Streamlined releases.\n\n- Maintained schedules."
+    project = "Project Fern\n- Wrote the documentation."
+    master = "\n".join([first, MASTER, project])
+    version = prepare(client, job, master=master).json()
+    assert version["draft"] == "\n".join([
+        first.removesuffix("\n- Maintained schedules."),
+        MASTER.removesuffix("\n- Maintained conference schedules."), project,
+    ])
+    assert version["missing"] == ["SQL"]
+    assert not version["pdf_problem"]
+
+
 def test_approval_and_cross_origin_guards(studio):
     client, job = studio
     remote = TestClient(app, base_url="http://localhost", client=("192.0.2.1", 50000))
