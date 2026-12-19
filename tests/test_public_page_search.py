@@ -41,6 +41,25 @@ def test_disabled_or_hosted_watch_does_not_start(monkeypatch, tmp_path):
     assert not resource_feeds.portal_feeds()
 
 
+def test_resource_inventory_includes_original_startup_links_without_counting_them_as_companies(monkeypatch):
+    from jobfinder import resource_library
+    url = "https://example.org/careers"
+    monkeypatch.setattr(source_watch.review, "sources", lambda: [])
+    monkeypatch.setattr(source_watch, "additional_sites", lambda: [("Demo", url, "startup")])
+    monkeypatch.setattr(resource_library, "register_sources", lambda: [
+        dict(resource="Demo", category="Startup from X", url=url),
+        dict(resource="Other", category="Startup from X", url=url + "/open"),
+        dict(resource="Interview", category="Walkthrough", url=url + "/video"),
+        dict(resource="Unresolved", category="Employer lead", url=""),
+        dict(resource="Portal", category="Portal reference", url="https://inroad.work/"),
+    ])
+    seeds = source_watch.inventory()
+    assert seeds[url] == [("Demo", "startup", "")]
+    assert seeds[url + "/open"] == [("Other", "startup", "")]
+    assert source_watch._manual("https://inroad.work/")
+    assert len(seeds) == 3
+
+
 def test_pages_remove_contact_details_without_treating_scripts_as_text():
     title, body = page_index.visible("""
     <title>Acme jobs</title><style>secret-style</style>

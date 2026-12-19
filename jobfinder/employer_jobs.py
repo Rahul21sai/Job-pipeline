@@ -229,6 +229,16 @@ def _in_india(location):
     return market.market_area(location) in ("india", "remote_india")
 
 
+@lru_cache(maxsize=8192)
+def _early_title(title):
+    from .eligibility import title_level
+    # A level-I suffix may follow a higher rank such as Principal or Lead.
+    if not _EARLY.search(title):
+        return False
+    level = title_level(title)
+    return level is None or level <= 2
+
+
 def _recent_date(value, today, days):
     if not days:
         return True
@@ -261,7 +271,7 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
         source = job["source"]
         if employer and employer not in names:
             continue
-        if early and not _EARLY.search(job["title"]):
+        if early and not _early_title(job["title"]):
             continue
         if posted_days and not _recent_date(job.get("posted_at"), today, posted_days):
             continue

@@ -74,8 +74,14 @@ def inventory():
         seeds[url].append((name, kind, ""))
     from .resource_library import register_sources
     for r in register_sources():
-        if r["category"] in {"Job search", "Portfolio", "Startup search", "Agency", "Employer lead"} and r["url"]:
-            seeds[r["url"]].append((r["resource"], "portal", ""))
+        kind = r["category"]
+        if kind in {"Job search", "Portfolio", "Startup search", "Agency", "Employer lead",
+                    "Startup from X", "Startup reference", "Portal reference"} and r["url"]:
+            # Keep a supplied career URL even if its hiring board was linked
+            # separately. A directory is a lead, never an employer identity.
+            entry = (r["resource"], "startup" if kind == "Startup from X" else "portal", "")
+            if entry not in seeds[r["url"]]:
+                seeds[r["url"]].append(entry)
     return dict(seeds)
 
 

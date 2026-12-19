@@ -86,6 +86,22 @@ def test_date_filter_uses_publisher_date_and_early_filter_uses_title():
     assert not jobs._EARLY.search("Software Engineer II")
 
 
+def test_explicit_seniority_overrides_a_level_one_suffix():
+    for title in ("Principal Software Engineer 1", "Sr. Software Engineer I",
+                  "C++ Media Lead Engineer I IRC310299", "Staff Engineer I"):
+        assert not jobs._early_title(title)
+    for title in ("Software Engineer I", "Software Engineer, New Grad", "Junior SDE", "SDE-1"):
+        assert jobs._early_title(title)
+
+
+def test_development_abbreviation_matches_without_overriding_qa_exclusions():
+    from jobfinder import eligibility
+    profile = {"target_titles": ["Software Development Engineer"]}
+    assert eligibility.matches_target_title("Software Dev Engineer I, University Hiring", profile)
+    assert not eligibility.matches_target_title("Software Dev Engineer in Test", profile)
+    assert not eligibility.matches_target_title("Business Dev Engineer I", profile)
+
+
 def test_verified_aliases_must_come_from_a_current_employer_receipt():
     now = datetime.now(timezone.utc)
     row = {"employer_labels": ["Acme", "Acme India", "Other"], "checked_at": now.isoformat()}

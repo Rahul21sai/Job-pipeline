@@ -105,6 +105,22 @@ def _watch(name, stopped):
             return
 
 
+def _daily_alerts(stopped):
+    """Keep opted-in daily summaries independent from board and page work."""
+    from jobfinder import new_job_mail
+
+    previous = None
+    while not stopped.is_set():
+        try:
+            status = new_job_mail.tick()
+        except Exception as exc:
+            status = f"check failed {type(exc).__name__}"
+        if status != previous and status != "disabled":
+            _log("daily alerts " + status)
+        previous = status
+        stopped.wait(60)
+
+
 def worker(name):
     sys.path.insert(0, str(ROOT))
     os.environ["JF_HOSTED"] = "0"
@@ -117,7 +133,14 @@ def worker(name):
         with claim("collector") as acquired:
             if acquired:
                 from jobfinder import collection
-                collection._loop(stopped)
+                daily = threading.Thread(target=_daily_alerts, args=(stopped,),
+                                         name="roletrail-daily-alerts", daemon=True)
+                daily.start()
+                try:
+                    collection._loop(stopped)
+                finally:
+                    stopped.set()
+                    daily.join(timeout=30)
         return 0
     from tools import launch_roletrail
     from jobfinder.web import app

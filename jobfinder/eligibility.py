@@ -572,6 +572,7 @@ def is_qa_title(title: str) -> bool:
 @lru_cache(maxsize=50_000)  # The same target titles are compared with every job.
 def _role_tokens(title: str) -> str:
     tokens = _tokens(title)
+    tokens = re.sub(r"\bsoftware dev engineer\b", "software development engineer", tokens)
     tokens = re.sub(r"\b(sde|swe)([1-5]|i{1,3}|iv|v)\b", r"\1 \2", tokens)
     tokens = re.sub(r"\bback end\b", "backend", tokens)
     tokens = re.sub(r"\bfull stack\b", "fullstack", tokens)

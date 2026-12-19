@@ -313,6 +313,14 @@ def test_openings_browser(client, chromium, tmp_path, width):
       find('#india').click();
       await wait();
       check(attempts === 2 && find('#results li') && find('#error').hidden, 'automatic retry');
+      // A catalog rebuild that takes more than three retries used to leave
+      // the page permanently stuck with the preceding filter's results.
+      globalThis.setTimeout = (f,ms,...a) => pause(f, ms===30000 || ms===3000 ? 10 : ms, ...a);
+      attempts = 0;
+      globalThis.fetch = async url => ++attempts <= 4 ? new Response(null,{status:503}) : respond(url);
+      find('#india').click();
+      await new Promise(r => pause(r,120));
+      check(attempts === 5 && !find('#results li') && find('#error').hidden, 'long import recovery');
       find('#fixture-status').textContent='PASS';
     })().catch(e=>document.querySelector('#fixture-status').textContent=String(e));
     </script>"""

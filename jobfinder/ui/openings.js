@@ -9,7 +9,7 @@
     return node;
   };
   const filters = new URLSearchParams(location.search);
-  let request;
+  let request, retryTimer;
   const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   function entry(job) {
     const li=make('li'), body=make('div'), actions=make('div','','actions');
@@ -33,6 +33,8 @@
     load();
   }
   async function load(initial = null, attempt = 0) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
     request?.abort();
     const controller=request=new AbortController();
     const scope = filters.get('scope') || 'all';
@@ -58,21 +60,32 @@
       find('#error').hidden = false;
       results.removeAttribute('aria-busy');
     };
+    // A scan, import or dashboard restart can outlast the short initial retries.
+    // Leave the visible page able to recover without another click. A filter
+    // change cancels the old retry as well as the old network request.
+    const retryLater = delay => {
+      retryTimer = setTimeout(() => {
+        if (controller === request && !document.hidden) load(null, attempt + 1);
+      }, delay);
+    };
     const timer = setTimeout(() => {
       if (controller !== request) return;
       controller.abort();
-      failed('The search took too long. Please retry.');
+      failed('The search took too long. Retrying automatically.');
+      retryLater(15000);
     }, 15000);
     try {
       let data = initial;
       if (!data) {
         const response=await fetch('/api/openings?' + filters, {signal:controller.signal,cache:'no-store'});
         if (controller.signal.aborted || controller !== request) return;
-        if (response.status === 503 && attempt < 3) {
-          find('#total').textContent = hasRows ? 'Refreshing saved results…' : 'Building the job list. Retrying automatically…';
-          setTimeout(() => {
-            if (controller === request && !controller.signal.aborted) load(null, attempt + 1);
-          }, 3000);
+        if (response.status === 503) {
+          if (attempt < 3) {
+            find('#total').textContent = hasRows ? 'Refreshing saved results…' : 'Building the job list. Retrying automatically…';
+          } else {
+            failed('The job catalog is busy. Retrying automatically in 30 seconds.');
+          }
+          retryLater(attempt < 3 ? 3000 : 30000);
           return;
         }
         if (!response.ok) throw Error();
@@ -107,7 +120,10 @@
         button.onclick=()=>{change(target);find('#heading').scrollIntoView();};
       }
     } catch (error) {
-      if (!controller.signal.aborted && controller === request) failed('Could not load openings. Please retry.');
+      if (!controller.signal.aborted && controller === request) {
+        failed('Could not load openings. Retrying automatically in 30 seconds.');
+        retryLater(30000);
+      }
     } finally {
       clearTimeout(timer);
       if (controller === request) results.removeAttribute('aria-busy');
@@ -118,6 +134,9 @@
   find('#early').onchange=e=>{filters.set('early',String(e.target.checked));change(0);};
   find('#posted').onchange=e=>{filters.set('posted_days',e.target.value);change(0);};
   find('#retry').onclick=()=>load();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && retryTimer !== null) load();
+  });
   window.addEventListener('popstate',()=>location.reload());
   let initial;
   try {

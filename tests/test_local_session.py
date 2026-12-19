@@ -130,3 +130,14 @@ def test_stop_persists_until_the_next_explicit_start(workspace, monkeypatch):
     assert session.main("stop") == 0
     assert session.HALT.is_file()
     assert all((workspace / f"{name}.stop").exists() for name in session.WORKERS)
+
+
+def test_daily_worker_keeps_running_after_failed_tick(workspace, monkeypatch):
+    from jobfinder import new_job_mail
+    stopped = Mock()
+    stopped.is_set.side_effect = [False, False, True]
+    monkeypatch.setattr(new_job_mail, "tick", Mock(side_effect=[OSError("private"), "disabled"]))
+    session._daily_alerts(stopped)
+    assert new_job_mail.tick.call_count == 2
+    assert stopped.wait.call_count == 2
+    assert "private" not in (workspace / "supervisor.log").read_text()
