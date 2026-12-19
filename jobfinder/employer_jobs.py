@@ -174,8 +174,8 @@ def _request_snapshot(*, preview=False):
     identity = (config.ROOT, *(p.stat().st_mtime_ns if p.is_file() else None for p in paths))
     with _lock:
         remaining = _cache.get("expires", 0) - time.monotonic()
-        # Only the HTML preview may use the previous result during a rebuild.
-        # Never cross a workspace or receipt revision. The API waits for a fresh index.
+        # The dashboard can explicitly display a marked preview while rebuilding.
+        # Never cross a workspace or receipt revision. Other callers wait for fresh data.
         usable = remaining > 0 or (preview and remaining > -900)
         current = _cache.get("result") if _cache.get("identity") == identity and usable else None
         if current is not None and remaining > 30:

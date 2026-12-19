@@ -29,8 +29,10 @@ def _openings_data(request: Request, q: str = "", scope: str = "all", employer: 
             or posted_days not in (0, 1, 7, 20)):
         raise HTTPException(422,"Invalid openings filter.")
     try:
+        preview = (request.url.path == "/openings"
+                   or request.headers.get("X-RoleTrail-Preview") == "1")
         return employer_jobs.search(q, scope, employer, offset, india, posted_days, early,
-                                    preview=request.url.path == "/openings")
+                                    preview=preview)
     except (OSError, sqlite3.Error):
         return None
 

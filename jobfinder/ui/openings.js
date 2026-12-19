@@ -77,7 +77,9 @@
     try {
       let data = initial;
       if (!data) {
-        const response=await fetch('/api/openings?' + filters, {signal:controller.signal,cache:'no-store'});
+        const response=await fetch('/api/openings?' + filters, {
+          signal:controller.signal, cache:'no-store', headers:{'X-RoleTrail-Preview':'1'}
+        });
         if (controller.signal.aborted || controller !== request) return;
         if (response.status === 503) {
           if (attempt < 3) {
@@ -111,6 +113,10 @@
         find('.choices').append(a);
       }
       find('#total').textContent=data.count ? count(data.offset+1)+'–'+count(data.offset+data.items.length)+' of '+count(data.count) : '0 openings';
+      if (data.refreshing) {
+        find('#total').textContent += ' · Saved results. Refreshing automatically…';
+        retryLater(10000);
+      }
       results.replaceChildren(...cards);
       find('.empty').hidden=!!data.count;
       find('.pager').hidden=data.count<=data.limit;
@@ -144,5 +150,4 @@
   } catch { /* Fall back to a fresh search if the embedded response is incomplete. */ }
   delete root.dataset.initial;
   load(initial);
-  if (initial?.refreshing) load();
 })();

@@ -71,6 +71,21 @@ def test_openings_delayed_index_has_retry(client, monkeypatch):
     assert response.status_code == 503 and response.headers["retry-after"] == "3"
 
 
+def test_openings_preview_is_explicit_during_a_slow_rebuild(client, monkeypatch):
+    from jobfinder import employer_jobs
+
+    def rebuilding(*args, preview=False, **kwargs):
+        if not preview:
+            raise TimeoutError
+        return {"count": 1, "refreshing": True}
+
+    monkeypatch.setattr(employer_jobs, "search", rebuilding)
+    assert client.get("/api/openings").status_code == 503
+    response = client.get("/api/openings", headers={"X-RoleTrail-Preview": "1"})
+    assert response.json() == {"count": 1, "refreshing": True}
+    assert "no-store" in response.headers["cache-control"]
+
+
 def test_register_matches_source_files(client):
     def read(name):
         path = config.ROOT / "resources" / (name + ".csv")
@@ -265,9 +280,17 @@ def test_openings_browser(client, chromium, tmp_path, width):
       check(!find('#results b') && find('#results h3').textContent === '<b>Engineer</b>', 'escaping');
       check(find('#results a').rel.includes('noreferrer'), 'privacy');
       check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'layout overflow');
+      const normalSearch = globalThis.fetch;
+      globalThis.fetch = async (url, options) => {
+        check(options.headers['X-RoleTrail-Preview'] === '1', 'preview opt-in');
+        const previous = await (await normalSearch(url)).json();
+        return Response.json({...previous, refreshing:true});
+      };
       find('#next').click();
       await wait();
       check(find('#results h3').textContent === 'Second' && find('#next').disabled, 'paging');
+      check(find('#total').textContent.includes('Saved results') && find('#error').hidden, 'busy preview');
+      globalThis.fetch = normalSearch;
       find('.choices a:nth-child(3)').click();
       await wait();
       check(find('#heading').textContent === 'Verified job pages', 'source filter');
