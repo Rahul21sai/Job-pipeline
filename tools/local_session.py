@@ -88,10 +88,15 @@ def spawn(action):
     log = PRIVATE / f"{child}-session.log"
     if log.exists() and log.stat().st_size > 2_000_000:
         log.replace(log.with_suffix(".log.previous"))
+    # Task Scheduler can start the supervisor below normal priority. Keep
+    # interactive searches and time-sensitive polls at ordinary app priority.
+    flags = subprocess.CREATE_NO_WINDOW
+    if action in WORKERS:
+        flags |= subprocess.NORMAL_PRIORITY_CLASS
     with log.open("ab") as output:
         return subprocess.Popen(
             [str(ROOT / ".venv/Scripts/python.exe"), "-I", "-X", "utf8", "-u", str(Path(__file__).resolve()), action],
-            cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW,
+            cwd=ROOT, creationflags=flags,
             stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
         )
 

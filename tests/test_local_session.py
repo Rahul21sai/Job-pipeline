@@ -21,6 +21,16 @@ def workspace(tmp_path, monkeypatch):
     return private
 
 
+@pytest.mark.parametrize("action", ["dashboard", "monitor", "collector", "supervise"])
+def test_hidden_worker_priority_is_explicit(workspace, monkeypatch, action):
+    popen = Mock()
+    monkeypatch.setattr(session.subprocess, "Popen", popen)
+    monkeypatch.setattr(session.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+    monkeypatch.setattr(session.subprocess, "NORMAL_PRIORITY_CLASS", 0x20, raising=False)
+    session.spawn(action)
+    assert popen.call_args.kwargs["creationflags"] == (0x08000000 if action == "supervise" else 0x08000020)
+
+
 def test_session_leases_are_independent_and_release_on_exit(workspace):
     assert not any(session.worker_status().values())
     with session.claim("supervisor") as acquired:
