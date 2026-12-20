@@ -93,6 +93,10 @@ def test_page_needs_same_employer_and_job_link(folder, monkeypatch):
     assert check("", dict(row, url="https://example.net/careers")) == "held"
     assert check('<a href="/about">Our team</a>') == "empty"
     assert not (folder / "improved-sites.json").exists()
+    owners["https://example.org/products/tool"] = [("Example Tool", "organization_link", "")]
+    assert check('<a href="/jobs/12345">Backend Engineer</a>') == "review"
+    assert not (folder / "improved-sites.json").exists()
+    del owners["https://example.org/products/tool"]
     assert check('<a href="/jobs/12345">Backend Engineer</a>') == "connected"
     assert list(loop.watch.additional_sites()) == [("Acme", row["url"], "careers_link")]
     owners[row["seed"]].append(("Other", "employer", ""))

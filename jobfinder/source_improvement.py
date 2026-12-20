@@ -89,6 +89,12 @@ async def _check(row, owners, known, reviewer, bodies):
     if (row["kind"] != "page" or not review.related(seed, url) or not candidates._page(url)
             or candidates._url(source, url) != url or url in owners):
         return "held", "Outside the original career site or already registered"
+    # A product page and its parent employer may have different paths on the
+    # same site. A unique seed does not establish ownership of the hiring page.
+    if any(name != row["company"] and kind != "portal"
+           for link, entries in owners.items() if review.related(link, url)
+           for name, kind, _ in entries):
+        return "review", "Multiple company records share this hiring domain"
     result = await reviewer._one(url)
     if result.get("state") != "Read":
         return "review", "Review destination before following a redirect"
