@@ -16,7 +16,7 @@ from .ats_boards import BoardError
 from .base import JobPosting, html_to_text
 from .extra_boards import SearchError
 
-PLATFORMS = ("zoho",)
+PLATFORMS = ("zoho", "zoho-in")
 _TENANT = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 
@@ -36,24 +36,34 @@ class _ZohoPage(HTMLParser):
             self.jobs.append(row.get("value") or "")
 
 
-def _host(slug):
-    if not isinstance(slug, str) or not _TENANT.fullmatch(slug):
+def _host(slug, provider="zoho"):
+    if provider not in PLATFORMS or not isinstance(slug, str) or not _TENANT.fullmatch(slug):
         raise BoardError("Invalid Zoho Recruit tenant.")
-    return f"{slug}.zohorecruit.com"
+    suffix = "in" if provider == "zoho-in" else "com"
+    return f"{slug}.zohorecruit.{suffix}"
+
+
+def _path(slug, provider):
+    # Zoho's public site names are case-sensitive. Do not follow redirects
+    # or fall back to another region if the registered site is unavailable.
+    if (provider, slug) == ("zoho-in", "go-yubi"):
+        return "/jobs/careers"
+    return "/jobs/Careers"
 
 
 def _text(value):
     return value.strip() if isinstance(value, str) else ""
 
 
-def extract(html, slug, company):
+def extract(html, slug, company, *, provider="zoho"):
     """Require the canonical tenant and a typed public listing array, even when empty."""
-    host = _host(slug)
+    host = _host(slug, provider)
+    site = _path(slug, provider)
     page = _ZohoPage()
     page.feed(html)
     page.close()
     parsed = urlsplit(page.board_url)
-    if (parsed.scheme != "https" or parsed.netloc != host or parsed.path.rstrip("/") != "/jobs/Careers"
+    if (parsed.scheme != "https" or parsed.netloc != host or parsed.path.rstrip("/") != site
             or len(page.jobs) != 1):
         raise BoardError("Missing or mismatched Zoho Recruit careers page.")
     try:
@@ -83,8 +93,8 @@ def extract(html, slug, company):
             country = "India"
         experience = html_to_text(_text(row.get("Work_Experience")), limit=200)
         postings[job_id] = JobPosting(
-            source=f"zoho:{slug}", company=company, title=title, board_posting_id=job_id,
-            url=f"https://{host}/jobs/Careers/{job_id}/{path}?source=CareerSite",
+            source=f"{provider}:{slug}", company=company, title=title, board_posting_id=job_id,
+            url=f"https://{host}{site}/{job_id}/{path}?source=CareerSite",
             location=", ".join(filter(None, (city, country))),
             employment_type=_text(row.get("Job_Type")),
             description=f"Work experience: {experience}" if experience else "",
@@ -95,12 +105,20 @@ def extract(html, slug, company):
     return list(postings.values())
 
 
-def zoho(slug, company):
+def _jobs(slug, company, provider):
     from . import crawl_pages
 
     if config.hosted():
         raise BoardError("Zoho Recruit checks run only in the local workspace.")
-    url = f"https://{_host(slug)}/jobs/Careers"
+    url = f"https://{_host(slug, provider)}{_path(slug, provider)}"
     page = crawl_pages.Page(slug, company, url, "", "", "")
     address = crawl_pages._resolve(crawl_pages._host(url))
-    return extract(asyncio.run(crawl_pages._fetch(page, address)), slug, company)
+    return extract(asyncio.run(crawl_pages._fetch(page, address)), slug, company, provider=provider)
+
+
+def zoho(slug, company):
+    return _jobs(slug, company, "zoho")
+
+
+def zoho_in(slug, company):
+    return _jobs(slug, company, "zoho-in")

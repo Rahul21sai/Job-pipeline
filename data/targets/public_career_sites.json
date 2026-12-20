@@ -43,6 +43,9 @@
     "Barclays": [
       "https://home.barclays/careers"
     ],
+    "Bechtle AG": [
+      "https://jobs.bechtle.com/search/"
+    ],
     "Bentley Systems": [
       "https://www.bentley.com/careers"
     ],
@@ -61,7 +64,8 @@
       "https://bolt.eu/en/careers/positions/?location=France"
     ],
     "Booking.com": [
-      "https://careers.booking.com/"
+      "https://careers.booking.com/",
+      "https://careers.booking.com/search"
     ],
     "BookMyShow": [
       "https://bookmyshow.com"
@@ -70,7 +74,8 @@
       "https://careers.boozallen.com/locations/europe"
     ],
     "Boston Consulting Group (BCG) – Technology Services": [
-      "https://careers.bcg.com/global/en/search-results?from=10&s=1"
+      "https://careers.bcg.com/global/en/search-results?from=10&s=1",
+      "https://careers.bcg.com/global/en/careers-in-ai"
     ],
     "Britannia": [
       "https://www.britannia.co.in/careers"
@@ -120,7 +125,10 @@
     ],
     "Colgate-Palmolive": [
       "https://jobs.colgate.com/?locale=es_MX",
-      "https://jobs.colgate.com/go/View-All-Jobs-en_GB/8506500/"
+      "https://jobs.colgate.com/go/View-All-Jobs-en_GB/8506500/",
+      "https://jobs.colgate.com/search/",
+      "https://jobs.colgate.com/viewalljobs/",
+      "https://jobs.colgate.com/search/?q=India"
     ],
     "CometChat": [
       "https://careers.cometchat.com/careers",
@@ -286,7 +294,8 @@
     "IBM": [
       "https://www.ibm.com/careers",
       "https://www.ibm.com/careers/career-opportunities",
-      "https://www.ibm.com/careers/search"
+      "https://www.ibm.com/careers/search",
+      "https://www.ibm.com/in-en/careers"
     ],
     "iGate": [
       "https://www.capgemini.com/careers/career-paths/"
@@ -330,10 +339,16 @@
       "https://www.atlassian.com/company/careers/teams"
     ],
     "KPIT Technologies": [
-      "https://www.kpit.com/careers-graduates/"
+      "https://www.kpit.com/careers-graduates/",
+      "https://www.kpit.com/careers-experienced-professionals/"
     ],
     "KredX": [
       "https://www.kredx.com/join-our-team"
+    ],
+    "Kyndryl (USA)": [
+      "https://www.kyndryl.com/us/en/careers/early-careers",
+      "https://www.kyndryl.com/us/en/careers",
+      "https://www.kyndryl.com/in/en/careers/early-careers"
     ],
     "L&T Technology Services": [
       "https://www.ltts.com/fr/careers"
@@ -376,8 +391,15 @@
     "Marico": [
       "https://marico.com/jobs"
     ],
+    "Maruti Suzuki": [
+      "https://careers.marutisuzuki.com/in/en/search-results"
+    ],
     "Meesho": [
       "https://meesho.com"
+    ],
+    "Microland": [
+      "https://careers.microland.com/microland/search/",
+      "https://careers.microland.com/microland/jobs/"
     ],
     "Mintifi": [
       "https://mintifi.com/careers"
@@ -436,8 +458,12 @@
     "OutSystems": [
       "https://www.outsystems.com/careers"
     ],
+    "Peerbits": [
+      "https://www.peerbits.com/careers.html"
+    ],
     "Pepper Square": [
-      "https://www.peppersquare.com/careers"
+      "https://www.peppersquare.com/careers",
+      "https://www.peppersquare.com/open-roles"
     ],
     "Perplexity AI": [
       "https://www.perplexity.ai/hub/careers/austin"
@@ -479,6 +505,12 @@
     "Quikr": [
       "https://www.quikr.com/html/jobs.php"
     ],
+    "Qure.ai": [
+      "https://career.qure.ai/jobs"
+    ],
+    "Radixweb": [
+      "https://radixweb.com/current-openings"
+    ],
     "Railyatri": [
       "https://www.railyatri.in/career?position=Other+Roles"
     ],
@@ -498,7 +530,8 @@
       "https://redseer.com/jobs"
     ],
     "Remote": [
-      "https://remote.com/jobs"
+      "https://remote.com/jobs",
+      "https://remote.com/en-in/careers"
     ],
     "Rippling": [
       "https://www.rippling.com/country-hiring/spain-employees"
@@ -558,11 +591,16 @@
     ],
     "Slalom Consulting": [
       "https://www.slalom.com/au/en/careers",
-      "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs"
+      "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs",
+      "https://jobs.slalom.com/de_DE/careersmarketplace/SearchJobs"
     ],
     "Snap Inc.": [
       "https://careers.snap.com/jobs?lang=ta-IN&location=Mumbai",
       "https://careers.snap.com/jobs"
+    ],
+    "Softchoice": [
+      "https://careers.softchoice.com/viewalljobs/",
+      "https://careers.softchoice.com/search/"
     ],
     "Sonata Software": [
       "https://www.sonata-software.com/careers/explore"
@@ -602,6 +640,9 @@
     ],
     "T-Systems": [
       "https://www.t-systems.com/de/en/company/careers/your-entry/pupils"
+    ],
+    "Talview": [
+      "https://careers.talview.com/"
     ],
     "Tata Consultancy Services": [
       "https://www.tcs.com/careers/peru"
@@ -643,7 +684,12 @@
       "https://www.tismotech.com/careers"
     ],
     "Titan Company": [
-      "https://careers.titan.in/in/en/search-results?from=10&s=1"
+      "https://careers.titan.in/in/en/search-results?from=10&s=1",
+      "https://careers.titan.in/in/en/home"
+    ],
+    "Traveloka": [
+      "https://careers.traveloka.com/jobs",
+      "https://careers.traveloka.com/"
     ],
     "Trent (Westside / Zudio)": [
       "https://careers.trentlimited.com/?locale=en_GB"
@@ -694,11 +740,19 @@
       "https://whimsical.com/careers"
     ],
     "Wiingy": [
-      "https://wiingy.com/online-tutoring-jobs/math/canada/"
+      "https://wiingy.com/online-tutoring-jobs/math/canada/",
+      "https://wiingy.com/online-tutoring-jobs/biology/india/",
+      "https://wiingy.com/online-tutoring-jobs/physics/india/"
     ],
     "Wipro": [
       "https://careers.wipro.com/search?locale=ar_SA",
-      "https://careers.wipro.com/viewalljobs/"
+      "https://careers.wipro.com/viewalljobs/",
+      "https://careers.wipro.com/viewalljobs/50/",
+      "https://careers.wipro.com/viewalljobs/100/",
+      "https://careers.wipro.com/go/AI/9368555/",
+      "https://careers.wipro.com/search/?q=&locationsearch=India",
+      "https://careers.wipro.com/go/Cloud/9368755/",
+      "https://careers.wipro.com/go/Engineering/9369255/"
     ],
     "Wix": [
       "https://careers.wix.com/",
@@ -706,7 +760,8 @@
     ],
     "Xoriant": [
       "https://careers.xoriant.com/careers",
-      "https://careers.xoriant.com/in/en/search-results"
+      "https://careers.xoriant.com/in/en/search-results",
+      "https://careers.xoriant.com/in/en/home"
     ],
     "YASH Technologies": [
       "https://careers.yash.com/viewalljobs/",

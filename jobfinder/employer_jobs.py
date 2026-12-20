@@ -81,6 +81,34 @@ def _same_posting(job, receipt):
     return True
 
 
+# These are geographic views of reviewed boards, not aliases for every
+# opening at the parent company. Only accept explicit native location labels.
+_INDIA_LOCATION = re.compile(
+    r"(?:(?:hybrid in |in-office in |remote, )?india|india remote|"
+    r"(?:hybrid in |in-office in )?(?:bangalore|bengaluru|gurugram|hyderabad|mumbai)(?:, india)?"
+    r"(?: remote| - wfo| - work from office)?)", re.I)
+_UK_LOCATION = re.compile(r"(?:london(?:, (?:uk|united kingdom))?|uk|united kingdom)", re.I)
+_REGIONAL = {
+    "workday:browserstack": ("BrowserStack", "BrowserStack India", "https://www.browserstack.com/careers", _INDIA_LOCATION),
+    "greenhouse:hackerrank": ("HackerRank", "HackerRank India", "https://www.hackerrank.com/careers", _INDIA_LOCATION),
+    "smartrecruiters:Nagarro1": ("Nagarro", "Nagarro India", "https://www.nagarro.com", _INDIA_LOCATION),
+    "workday:postman": ("Postman", "Postman India", "https://www.postman.com/company/careers", _INDIA_LOCATION),
+    "greenhouse:stripe": ("Stripe", "Stripe India", "https://stripe.com/jobs", _INDIA_LOCATION),
+    "ashby:checkout.com": ("Checkout.com", "Checkout UK", "https://www.checkout.com/careers", _UK_LOCATION),
+}
+
+
+def _regional_owner(row, registry):
+    rule = _REGIONAL.get(row["source"])
+    if rule:
+        parent, region, url, locations = rule
+        if (row["company"] == parent and row["source"] in registry.get(parent, {}).get("targets", ())
+                and registry.get(region, {}).get("url") == url
+                and locations.fullmatch((row["location"] or "").strip())):
+            return region
+    return None
+
+
 @lru_cache(maxsize=32768)
 def _posting_key(raw):
     # Successive hourly sweeps usually contain the same URLs. Cache only the
@@ -102,7 +130,7 @@ def _index():
     # Do not join on partial brand names or unreviewed aliases.
     verified = current_receipts(base)
     now = time.time()
-    postings, counts, seen = [], Counter(), set()
+    postings, counts, seen = [], Counter(), {}
     if db.is_file():
         with closing(sqlite3.connect(db.resolve().as_uri()+"?mode=ro",uri=True,timeout=2)) as conn:
             conn.row_factory = sqlite3.Row
@@ -129,16 +157,29 @@ def _index():
                         or not row["title"] or _POOL.search(row["title"])):
                     continue
                 url = _posting_key(row["url"])
-                if not url or url in seen:
+                if not url:
                     continue
                 receipt = verified[url][0] if url in verified else None
                 same = _same_posting(row, receipt)
                 if source == "page:verified" and not same:
                     continue
-                seen.add(url)
                 matches = by_board.get(source.casefold()) or names.get(_label(row["company"])) or set()
+                region = _regional_owner(row, registry)
+                if region:
+                    matches = matches | {region}
                 if same:
                     matches = matches | _owners(receipt, registry, now)
+                if url in seen:
+                    # Keep the winning card intact. A second source may prove a
+                    # label for the same role, but URLs can also be recycled.
+                    index = seen[url]
+                    winner, owners = postings[index]
+                    if matches - owners and all(_label(winner[k]) == _label(row[k])
+                                                for k in ("title", "company", "location", "posted_at")):
+                        counts.update(matches - owners)
+                        postings[index] = (winner, owners | matches)
+                    continue
+                seen[url] = len(postings)
                 counts.update(matches)
                 job = dict(row)
                 # A native board wins deduplication even when its card omitted the city.

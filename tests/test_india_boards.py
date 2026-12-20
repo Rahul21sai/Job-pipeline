@@ -41,3 +41,46 @@ def test_invalid_and_partial_results_do_not_masquerade_as_empty():
     assert len(error.value.postings) == 1
     with pytest.raises(BoardError):
         india_boards.zoho("not.a.valid.tenant", "Example")
+
+
+def test_india_board_keeps_region_specific_identity_and_publish_checks():
+    doc = html([listing(), listing(id="2", Publish=False),
+                listing(id="3", Is_Locked=True)]).replace("zohorecruit.com", "zohorecruit.in")
+    role, = india_boards.extract(doc, "example", "Example", provider="zoho-in")
+    assert role.source == "zoho-in:example"
+    assert role.url == "https://example.zohorecruit.in/jobs/Careers/123456/Software-Developer-II?source=CareerSite"
+    assert role.fingerprint == base.employer_identity("", role.url)
+    assert role.fingerprint != base.employer_identity("", role.url.replace(".in/", ".com/"))
+    with pytest.raises(BoardError):
+        india_boards.extract(doc, "example", "Example")
+    for invalid in (html([listing()]), doc.replace(".in/", ".in.bad.org/"),
+                    doc.replace("example.", "other."), doc.replace("Careers", "careers")):
+        with pytest.raises(BoardError):
+            india_boards.extract(invalid, "example", "Example", provider="zoho-in")
+    with pytest.raises(BoardError):
+        india_boards.extract(doc, "example", "Example", provider="unregistered")
+
+
+def test_region_is_explicit_and_never_falls_back_to_another_host(monkeypatch):
+    from jobfinder.discover import crawl_pages
+
+    calls = []
+
+    async def fetch(page, address):
+        calls.append((page.url, address))
+        return html([listing()]).replace("example.zohorecruit.com/jobs/Careers",
+                                          "go-yubi.zohorecruit.in/jobs/careers")
+
+    monkeypatch.setattr(india_boards.config, "hosted", lambda: False)
+    monkeypatch.setattr(crawl_pages, "_resolve", lambda host: "pinned")
+    monkeypatch.setattr(crawl_pages, "_fetch", fetch)
+    role, = india_boards.zoho_in("go-yubi", "Yubi")
+    assert role.url.startswith("https://go-yubi.zohorecruit.in/jobs/careers/123456/")
+    assert role.fingerprint == base.employer_identity("", role.url)
+    assert calls == [("https://go-yubi.zohorecruit.in/jobs/careers", "pinned")]
+    with pytest.raises(BoardError):
+        india_boards.zoho_in("another.host", "Unknown")
+    monkeypatch.setattr(india_boards.config, "hosted", lambda: True)
+    with pytest.raises(BoardError):
+        india_boards.zoho_in("go-yubi", "Yubi")
+    assert len(calls) == 1

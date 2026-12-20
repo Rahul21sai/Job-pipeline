@@ -218,19 +218,19 @@ def _smart_prior(slug, rows):
     return prior
 
 
-def smartrecruiters(slug: str, company: str) -> list[JobPosting]:
+def smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[JobPosting]:
     # Reuse one TLS connection for this employer's listing and its bounded details.
     with requests.Session() as client:
         client.trust_env = False
         token = _client.set(client)
         try:
-            return _smartrecruiters(slug, company)
+            return _smartrecruiters(slug, company, global_fallback=global_fallback)
         finally:
             _client.reset(token)
 
 
-def _smartrecruiters(slug: str, company: str) -> list[JobPosting]:
-    """Search India. The list may omit postingUrl, so bound detail lookups separately."""
+def _smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[JobPosting]:
+    """Prefer India. Only a confirmed empty page can trigger a reviewed global fallback."""
     _validate(slug, company)
     base = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
     deadline = time.monotonic() + 40
@@ -238,11 +238,18 @@ def _smartrecruiters(slug: str, company: str) -> list[JobPosting]:
     offset = details = 0
     expected_total = None
     seen = set()
+    country = "country=in&"
     try:
         for page in range(MAX_PAGES):
             if page:
                 time.sleep(.3)
-            data = _json(f"{base}?country=in&limit=100&offset={offset}", deadline)
+            data = _json(f"{base}?{country}limit=100&offset={offset}", deadline)
+            if (page == 0 and global_fallback and data.get("content") == []
+                    and type(data.get("totalFound")) is int and data["totalFound"] == 0
+                    and data.get("offset", 0) == 0):
+                country = ""
+                time.sleep(.3)
+                data = _json(f"{base}?limit=100&offset=0", deadline)
             rows, total = data.get("content"), data.get("totalFound")
             if (not isinstance(rows, list) or type(total) is not int or total < 0
                     or (expected_total is not None and total != expected_total)

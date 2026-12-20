@@ -743,5 +743,453 @@
       "https://bolt.eu/en/careers/positions/",
       "https://bolt.eu/en/careers/positions/2e9d5bb0-fd08-419a-9c04-dcb88f6a3355/"
     ]
+  },
+  {
+    "provider": "ashby",
+    "slug": "aurora-operations-inc",
+    "evidence": [
+      "https://jobs.ashbyhq.com/aurora-operations-inc",
+      "https://jobs.ashbyhq.com/aurora-operations-inc/25367fcb-6455-4147-8b22-8fccff470c86"
+    ],
+    "company": "Aurora Innovation"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "branchmetrics",
+    "evidence": [
+      "https://job-boards.greenhouse.io/branchmetrics",
+      "https://branch.io/careers/apply/?gh_jid=8031218"
+    ],
+    "company": "Branch"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "zinnov",
+    "evidence": [
+      "https://boards.greenhouse.io/zinnov",
+      "https://job-boards.greenhouse.io/zinnov/jobs/4470555009"
+    ],
+    "company": "Zinnov Management Consulting"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "nttdatausa",
+    "evidence": [
+      "https://job-boards.greenhouse.io/nttdatausa",
+      "https://job-boards.greenhouse.io/nttdatausa/jobs/8857428002"
+    ],
+    "company": "NTT DATA, Europe & LATAM, Branch in USA, Inc."
+  },
+  {
+    "provider": "workday",
+    "slug": "nttlimited",
+    "evidence": [
+      "https://nttlimited.wd3.myworkdayjobs.com/ntt_careers",
+      "https://nttlimited.wd3.myworkdayjobs.com/ntt_careers/job/North-Carolina-United-States-of-America/Senior-Team-Lead--Field-Network-Cabling-Installation_R-153750-1"
+    ],
+    "company": "NTT DATA",
+    "shard": "wd3",
+    "site": "ntt_careers",
+    "include_global": true,
+    "india_wide": true
+  },
+  {
+    "provider": "workday",
+    "slug": "zoom",
+    "evidence": [
+      "https://zoom.wd5.myworkdayjobs.com/zoom",
+      "https://zoom.wd5.myworkdayjobs.com/zoom/job/Remote--US/Staff-Product-Security-Engineer_R19878-1"
+    ],
+    "company": "Zoom",
+    "shard": "wd5",
+    "site": "zoom",
+    "include_global": true
+  },
+  {
+    "provider": "oracle",
+    "slug": "iawmqy",
+    "evidence": [
+      "https://iawmqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1",
+      "https://iawmqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/303228"
+    ],
+    "company": "Dell Technologies",
+    "region": "ocs",
+    "site": "CX_1"
+  },
+  {
+    "provider": "oracle",
+    "slug": "ehzq",
+    "evidence": [
+      "https://ehzq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_4",
+      "https://ehzq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_4/job/116181"
+    ],
+    "company": "Grant Thornton US",
+    "region": "us2",
+    "site": "CX_4"
+  },
+  {
+    "provider": "workday",
+    "slug": "cohesity",
+    "evidence": [
+      "https://cohesity.wd5.myworkdayjobs.com/cohesity_careers",
+      "https://cohesity.wd5.myworkdayjobs.com/cohesity_careers/job/Germany---Remote/Commercial-Sales-District-Manager_R04915"
+    ],
+    "company": "Cohesity",
+    "shard": "wd5",
+    "site": "cohesity_careers",
+    "include_global": true,
+    "india_wide": true
+  },
+  {
+    "provider": "workday",
+    "slug": "bloomberg",
+    "evidence": [
+      "https://bloomberg.wd1.myworkdayjobs.com/Bloombergindustrygroup_External_Career_Site",
+      "https://bloomberg.wd1.myworkdayjobs.com/Bloombergindustrygroup_External_Career_Site/job/Arlington-VA---1801-S-Bell-INDG/Solutions-Consultant--Senior_146211"
+    ],
+    "company": "Bloomberg Industry Group",
+    "shard": "wd1",
+    "site": "Bloombergindustrygroup_External_Career_Site",
+    "include_global": true
+  },
+  {
+    "provider": "workday",
+    "slug": "tibco",
+    "evidence": [
+      "https://tibco.wd5.myworkdayjobs.com/Cloud_Software_Group",
+      "https://tibco.wd5.myworkdayjobs.com/Cloud_Software_Group/job/Ft-Lauderdale-FL/Principal-Demand-Generation-Manager_R105179"
+    ],
+    "company": "Cloud Software Group",
+    "shard": "wd5",
+    "site": "Cloud_Software_Group",
+    "include_global": true,
+    "india_wide": true
+  },
+  {
+    "provider": "workday",
+    "slug": "campaignmonitor",
+    "evidence": [
+      "https://campaignmonitor.wd5.myworkdayjobs.com/marigold",
+      "https://campaignmonitor.wd5.myworkdayjobs.com/marigold/job/Remote-United-States/Performance-Marketing-Manager_R2497"
+    ],
+    "company": "Marigold",
+    "shard": "wd5",
+    "site": "marigold",
+    "include_global": true
+  },
+  {
+    "provider": "keka",
+    "slug": "buddy4study",
+    "evidence": [
+      "https://buddy4study.keka.com/careers",
+      "https://buddy4study.keka.com/careers/jobdetails/101036"
+    ],
+    "company": "Buddy4Study"
+  },
+  {
+    "provider": "keka",
+    "slug": "cars24",
+    "evidence": [
+      "https://cars24.keka.com/careers",
+      "https://cars24.keka.com/careers/jobdetails/6658"
+    ],
+    "company": "Cars24"
+  },
+  {
+    "provider": "keka",
+    "slug": "curebay",
+    "evidence": [
+      "https://curebay.keka.com/careers",
+      "https://curebay.keka.com/careers/jobdetails/150564"
+    ],
+    "company": "CureBay"
+  },
+  {
+    "provider": "keka",
+    "slug": "furlenco",
+    "evidence": [
+      "https://furlenco.keka.com/careers",
+      "https://furlenco.keka.com/careers/jobdetails/100962"
+    ],
+    "company": "Furlenco"
+  },
+  {
+    "provider": "keka",
+    "slug": "entropik",
+    "evidence": [
+      "https://entropik.keka.com/careers",
+      "https://entropik.keka.com/careers/jobdetails/145290"
+    ],
+    "company": "Entropik Tech"
+  },
+  {
+    "provider": "keka",
+    "slug": "fynd",
+    "evidence": [
+      "https://fynd.keka.com/careers",
+      "https://fynd.keka.com/careers/jobdetails/149913"
+    ],
+    "company": "Fynd"
+  },
+  {
+    "provider": "keka",
+    "slug": "hr",
+    "evidence": [
+      "https://hr.keka.com/careers",
+      "https://hr.keka.com/careers/jobdetails/150254"
+    ],
+    "company": "Keka"
+  },
+  {
+    "provider": "workday",
+    "slug": "fina",
+    "evidence": [
+      "https://fina.wd103.myworkdayjobs.com/DeloitteRecrute",
+      "https://fina.wd103.myworkdayjobs.com/DeloitteRecrute/job/Strasbourg/Auditeur-Manager---Rgion-EST---Strasbourg-ou-Nancy--F-H-_R-9850"
+    ],
+    "company": "Deloitte France",
+    "shard": "wd103",
+    "site": "DeloitteRecrute",
+    "include_global": true
+  },
+  {
+    "provider": "keka",
+    "slug": "lambdatest",
+    "evidence": [
+      "https://lambdatest.keka.com/careers",
+      "https://lambdatest.keka.com/careers/jobdetails/150003"
+    ],
+    "company": "LambdaTest"
+  },
+  {
+    "provider": "keka",
+    "slug": "snitch",
+    "evidence": [
+      "https://snitch.keka.com/careers",
+      "https://snitch.keka.com/careers/jobdetails/100904"
+    ],
+    "company": "Snitch"
+  },
+  {
+    "provider": "keka",
+    "slug": "nreach",
+    "evidence": [
+      "https://nreach.keka.com/careers",
+      "https://nreach.keka.com/careers/jobdetails/150514"
+    ],
+    "company": "Xoxoday"
+  },
+  {
+    "provider": "keka",
+    "slug": "thewholetruthfoods",
+    "evidence": [
+      "https://thewholetruthfoods.keka.com/careers",
+      "https://thewholetruthfoods.keka.com/careers/jobdetails/100519"
+    ],
+    "company": "The Whole Truth"
+  },
+  {
+    "provider": "keka",
+    "slug": "spyneai",
+    "evidence": [
+      "https://spyneai.keka.com/careers",
+      "https://spyneai.keka.com/careers/jobdetails/168551"
+    ],
+    "company": "Spyne"
+  },
+  {
+    "provider": "keka",
+    "slug": "bacancy",
+    "evidence": [
+      "https://bacancy.keka.com/careers",
+      "https://bacancy.keka.com/careers/jobdetails/172525"
+    ],
+    "company": "Bacancy Technology"
+  },
+  {
+    "provider": "keka",
+    "slug": "truemeds",
+    "evidence": [
+      "https://truemeds.keka.com/careers",
+      "https://truemeds.keka.com/careers/jobdetails/92408"
+    ],
+    "company": "Truemeds"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "azilen",
+    "evidence": [
+      "https://azilen.zohorecruit.in/jobs/Careers",
+      "https://azilen.zohorecruit.in/jobs/Careers/29263000014000325/SSE-AI-ML?source=CareerSite"
+    ],
+    "company": "Azilen Technologies"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "agnikul",
+    "evidence": [
+      "https://agnikul.zohorecruit.in/jobs/Careers",
+      "https://agnikul.zohorecruit.in/jobs/Careers/211848000001354156/Assembly-Integration-Engineer?source=CareerSite"
+    ],
+    "company": "Agnikul Cosmos"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "bajajfinserv",
+    "evidence": [
+      "https://bajajfinserv.zohorecruit.in/jobs/Careers",
+      "https://bajajfinserv.zohorecruit.in/jobs/Careers/54256000001838032/Opportunity-for-Data-Analytics-SQL-Power-BI?source=CareerSite"
+    ],
+    "company": "Bajaj Finance"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "esparkinfo",
+    "evidence": [
+      "https://esparkinfo.zohorecruit.in/jobs/Careers",
+      "https://esparkinfo.zohorecruit.in/jobs/Careers/10040000016483260/AI-ML-Engineer-Q-4-2026?source=CareerSite"
+    ],
+    "company": "eSparkBiz"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "ekincare",
+    "evidence": [
+      "https://ekincare.zohorecruit.in/jobs/Careers",
+      "https://ekincare.zohorecruit.in/jobs/Careers/168961000004077143/Senior-Manager-Corporate-Sales?source=CareerSite"
+    ],
+    "company": "Ekincare"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "geeksforgeeks",
+    "evidence": [
+      "https://geeksforgeeks.zohorecruit.in/jobs/Careers",
+      "https://geeksforgeeks.zohorecruit.in/jobs/Careers/61093000010849002/SDE-1?source=CareerSite"
+    ],
+    "company": "GeeksforGeeks"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "itcportal",
+    "evidence": [
+      "https://itcportal.zohorecruit.in/jobs/Careers",
+      "https://itcportal.zohorecruit.in/jobs/Careers/48611000077018773/Asst-Manager-HR?source=CareerSite"
+    ],
+    "company": "ITC"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "go-yubi",
+    "evidence": [
+      "https://go-yubi.zohorecruit.in/jobs/careers",
+      "https://go-yubi.zohorecruit.in/jobs/careers/66789000022514073/Team-Leader-Client-Acquisition-YubiLoans?source=CareerSite"
+    ],
+    "company": "Yubi"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "skyroot",
+    "evidence": [
+      "https://skyroot.zohorecruit.in/jobs/Careers",
+      "https://skyroot.zohorecruit.in/jobs/Careers/64470000003549304/Tool-Design-Engineer?source=CareerSite"
+    ],
+    "company": "Skyroot Aerospace"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "softura",
+    "evidence": [
+      "https://softura.zohorecruit.in/jobs/Careers",
+      "https://softura.zohorecruit.in/jobs/Careers/217787000001694016/Technical-Scrum-Master?source=CareerSite"
+    ],
+    "company": "Softura"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "vedantu",
+    "evidence": [
+      "https://vedantu.zohorecruit.in/jobs/Careers",
+      "https://vedantu.zohorecruit.in/jobs/Careers/95146000010238115/Team-Lead?source=CareerSite"
+    ],
+    "company": "Vedantu"
+  },
+  {
+    "company": "Softchoice",
+    "url": "https://careers.softchoice.com/search/",
+    "provider": "static",
+    "slug": "softchoice",
+    "evidence": [
+      "https://careers.softchoice.com/search/",
+      "https://careers.softchoice.com/job/Commercial-Development-Account-Executive-NY/608655417/"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Itransition",
+    "slug": "itransition",
+    "url": "https://www.itransition.com/careers/vacancies",
+    "evidence": [
+      "https://www.itransition.com/careers/vacancies",
+      "https://www.itransition.com/careers/dynamics-365-senior-crm-ce-functional-consultant"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Zycus",
+    "slug": "zycus-india",
+    "url": "https://www.zycus.com/company/careers/india-careers",
+    "evidence": [
+      "https://www.zycus.com/company/careers/india-careers",
+      "https://zycus.talismatic.com/jobs/JIL2WUSVJ"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Zycus",
+    "slug": "zycus-europe",
+    "url": "https://www.zycus.com/company/careers/europe-careers",
+    "evidence": [
+      "https://www.zycus.com/company/careers/europe-careers",
+      "https://zycus.talismatic.com/jobs/J2SIVQEMR"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Zycus",
+    "slug": "zycus-apac",
+    "url": "https://www.zycus.com/company/careers/apac-careers",
+    "evidence": [
+      "https://www.zycus.com/company/careers/apac-careers",
+      "https://zycus.talismatic.com/jobs/JLMXSBTSK"
+    ]
+  },
+  {
+    "company": "Talview",
+    "slug": "talview",
+    "provider": "static",
+    "url": "https://careers.talview.com/",
+    "evidence": [
+      "https://careers.talview.com/",
+      "https://careers.talview.com/?role=staff-backend-engineer"
+    ]
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "kredx",
+    "evidence": [
+      "https://careers.smartrecruiters.com/kredx",
+      "https://jobs.smartrecruiters.com/Kredx/744000138569579-banking-financial-institution-alliances-manager-sr-manager-"
+    ],
+    "company": "KredX"
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "cometchat",
+    "evidence": [
+      "https://cometchat.zohorecruit.in/jobs/Careers",
+      "https://cometchat.zohorecruit.in/jobs/Careers/222390000000824010/Product-Manager?source=CareerSite"
+    ],
+    "company": "CometChat"
   }
 ]

@@ -130,7 +130,7 @@ def from_employer(source):
     family, _, token = (source or "").lower().partition(":")
     return bool((family in ("greenhouse", "lever", "ashby", "oracle", "workday", "goldman",
                             "smartrecruiters", "workable", "recruitee", "breezy", "bamboohr",
-                            "keka", "zoho", "darwinbox")
+                            "keka", "zoho", "zoho-in", "darwinbox")
                  and token) or family in ("amazon", "apple", "amd", "atlassian"))
 
 
@@ -153,6 +153,10 @@ def employer_url_id(url):
         m = re.fullmatch(r"/jobs/Careers/([0-9]+)/[^/]+", path)
         if m and re.fullmatch(r"[a-z0-9-]+\.zohorecruit\.com", host):
             scope, ident = f"zoho:{host.split('.')[0]}", m[1]
+    elif host.endswith(".zohorecruit.in"):
+        m = re.fullmatch(r"/jobs/[Cc]areers/([0-9]+)/[^/]+", path)
+        if m and re.fullmatch(r"[a-z0-9-]+\.zohorecruit\.in", host):
+            scope, ident = f"zoho-in:{host.split('.')[0]}", m[1]
     elif host.endswith(".breezy.hr"):
         m = re.fullmatch(r"/p/([a-fA-F0-9]+)(?:-[^/]+)?", path)
         if m and re.fullmatch(r"[a-z0-9-]+\.breezy\.hr", host):

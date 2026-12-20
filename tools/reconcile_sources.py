@@ -28,6 +28,12 @@ REVIEWED_LINKS = {
     ("NTT DATA", "https://www.nttdata.com"): "workday:nttglobaldatacenters",
     ("WNS Global Services", "https://www.wns.com"): "smartrecruiters:WNSGlobalServices144",
     ("Starling Bank", "https://www.starlingbank.com/careers"): "workable:starling-bank",
+    ("ELEKS – Global Services & Solutions", "https://www.eleks.com"): "lever:eleks",
+    ("Itransition Group", "https://www.itransition.com"): "static:itransition",
+    ("Optiv Security Inc.", "https://www.optiv.com"): "workday:optiv",
+    ("Zensar Technologies", "https://www.zensar.com"): "oracle:fa-etvl-saasfaprod1",
+    ("Sutherland Global Service", "https://www.sutherlandglobal.com"): "smartrecruiters:Sutherland",
+    ("Sutherland Global Services", "https://www.sutherlandglobal.com"): "smartrecruiters:Sutherland",
 }
 
 
@@ -92,8 +98,8 @@ def reconcile(rows, observations, targets, directory=(), decisions=None):
                         for page in pages for k in page["boards"] if k != "workable:j"})
         keys = by_label.get(label(name), [])
         reviewed = REVIEWED_LINKS.get((name, urls[0].rstrip("/")))
-        if not keys and reviewed in active:
-            keys = [active[reviewed]]
+        if reviewed in active and all(board["id"] != reviewed for board in keys):
+            keys = [*keys, active[reviewed]]
         state, note = reason(pages, found, row["review_flags"])
         if keys:
             state = "Connected"

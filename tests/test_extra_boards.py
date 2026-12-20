@@ -86,6 +86,36 @@ def test_breezy_and_bamboohr_return_validated_public_links(monkeypatch):
         boards.bamboohr("example", "Example")
 
 
+def test_reviewed_smartrecruiters_global_fallback_requires_genuine_empty_india(monkeypatch):
+    from jobfinder.discover import extra_registry
+    board = extra_registry._board(dict(provider="smartrecruiters", slug="Example", company="Example",
+                                       evidence="https://example.org/jobs", include_global=True))
+    opening = dict(id="124", name="Developer", company={"identifier": "Example"},
+                   postingUrl="https://jobs.smartrecruiters.com/Example/124-developer",
+                   location={"city": "London", "country": "gb"})
+    local = dict(content=[], totalFound=0)
+    calls = []
+
+    def fetch(url, deadline):
+        calls.append(url)
+        if "country=in" in url:
+            return local
+        return dict(content=[opening], totalFound=1)
+
+    monkeypatch.setattr(boards, "_json", fetch)
+    monkeypatch.setattr(boards, "_smart_prior", lambda *_: {})
+    monkeypatch.setattr(boards.time, "sleep", lambda _: None)
+    assert boards.smartrecruiters("Example", "Example") == []
+    assert len(calls) == 1
+    [job] = board.fetch()
+    assert job.url == opening["postingUrl"] and "London" in job.location
+    assert len(calls) == 3 and "country=" not in calls[-1]
+    local["totalFound"] = 1
+    with pytest.raises(boards.BoardError):
+        board.fetch()
+    assert len(calls) == 4
+
+
 def test_smartrecruiters_detail_budget_and_untrusted_refs(monkeypatch):
     listing = {"id": "123", "name": "Engineer", "company": {"identifier": "Example"},
                "releasedDate": "2026-12-15T10:30:00Z",

@@ -44,6 +44,10 @@ class Board:
             return static_jobs.jobs(self.url, self.company, self.slug)
         if self.provider == "zoho":
             return india_boards.zoho(self.slug, self.company)
+        if self.provider == "zoho-in":
+            return india_boards.zoho_in(self.slug, self.company)
+        if self.provider == "smartrecruiters" and self.include_global:
+            return extra_boards.smartrecruiters(self.slug, self.company, global_fallback=True)
         source = ats_boards if self.provider in board_registry.PLATFORMS else extra_boards
         return source.adapter(self.provider)(self.slug, self.company)
 
@@ -105,7 +109,8 @@ def _board(raw):
             return None
         return Board(provider, slug, company, url=url)
     if provider in (*board_registry.PLATFORMS, *extra_boards.PLATFORMS, *india_boards.PLATFORMS):
-        return Board(provider, slug, company)
+        return Board(provider, slug, company,
+                     include_global=provider == "smartrecruiters" and raw.get("include_global") is True)
     return None
 
 

@@ -93,6 +93,46 @@ def test_workday_india_filters_regular_and_partial_results(monkeypatch, partial)
     assert [row.location for row in rows] == ["Mumbai", "Remote, India"]
 
 
+def test_zoho_india_links_are_distinct_from_other_tenants_and_regions():
+    from tools.review_company_sources import board
+    from jobfinder import market
+    link = "https://example.zohorecruit.in/jobs/Careers/14523/Engineer?source=CareerSite"
+    assert "zoho-in" in market._OFFICIAL and board(link) == "zoho-in:example"
+    identity = base.employer_identity("zoho-in:example", "", "14523")
+    assert identity and identity == base.employer_identity("", link)
+    assert identity == base.employer_identity("", link.replace("Careers", "careers"))
+    for other in (link.replace(".in/", ".com/"), link.replace("example.", "other."),
+                  link.replace(".in/", ".in.invalid/"), link.replace("14523", "123")):
+        assert identity != base.employer_identity("", other)
+
+
+def test_zycus_requires_employer_job_card_and_correct_tenant():
+    page = "https://www.zycus.com/company/careers/india-careers"
+    link = "https://zycus.talismatic.com/jobs/J12345678"
+    html = (f'<li class="jobbox-item"><h3><a href="{link}">AI Engineer</a></h3>'
+            '<ul><li class="jobbox-location"><span>Location:</span> Bangalore</li></ul></li>')
+    [job] = static_jobs.extract(html, page, "Zycus", "zycus-india")
+    assert (job.title, job.url, job.location) == ("AI Engineer", link, "Bangalore")
+    for bad in (html.replace("zycus.", "other."), html.replace("jobbox-item", "article"),
+                html.replace("J12345678", "apply")):
+        assert not static_jobs.extract(bad, page, "Zycus", "zycus-india")
+    assert not static_jobs.extract(html, page, "Unrelated", "zycus-india")
+
+
+def test_itransition_scopes_cities_to_the_correct_vacancy():
+    page = "https://www.itransition.com/careers/vacancies"
+    html = ('<a class="vacancy-link" href="/careers/developer"><h5 class="vacancy-link-title">'
+            'Java Developer</h5><span class="vacancy-tag-city">Warsaw</span>'
+            '<span class="vacancy-tag-city">London</span></a>'
+            '<a href="/careers/training">Training</a>'
+            '<a class="vacancy-link" href="/careers/engineer">'
+            '<h5 class="vacancy-link-title">Data Engineer</h5></a>')
+    first, second = static_jobs.extract(html, page, "Itransition", "itransition")
+    assert first.title == "Java Developer" and first.location == "Warsaw; London"
+    assert second.title == "Data Engineer" and not second.location
+    assert not static_jobs.extract(html, page, "Other", "itransition")
+
+
 def test_only_reviewed_block_links_are_upgraded():
     def payload(url):
         return {"jobs": [{"id": 1, "absolute_url": "http://block.xyz/careers/jobs/123?gh_jid=123"},

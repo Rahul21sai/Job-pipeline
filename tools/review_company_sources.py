@@ -84,7 +84,8 @@ def board(url):
             return "workday:" + ":".join((*wd.groups(),slug)) if _TOKEN.fullmatch(slug) else ""
         if not provider:
             for suffix, name in ((".recruitee.com","recruitee"),(".keka.com","keka"),
-                                 (".zohorecruit.com","zoho"),(".freshteam.com","freshteam"),
+                                 (".zohorecruit.com","zoho"),(".zohorecruit.in","zoho-in"),
+                                 (".freshteam.com","freshteam"),
                                  (".bamboohr.com","bamboohr"),(".breezy.hr","breezy"),
                                  (".jobs.personio.de","personio-de"),(".jobs.personio.com","personio-com"),
                                  (".darwinbox.in","darwinbox"),(".teamtailor.com","teamtailor"),

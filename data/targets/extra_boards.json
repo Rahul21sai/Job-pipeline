@@ -793,6 +793,7 @@
   {
     "provider": "smartrecruiters",
     "slug": "Deloitte6",
+    "include_global": true,
     "company": "Deloitte",
     "evidence": "https://www.deloitte.com/global/en/careers/job-search.html"
   },
@@ -811,6 +812,7 @@
   {
     "provider": "smartrecruiters",
     "slug": "Netcompany1",
+    "include_global": true,
     "company": "Netcompany",
     "evidence": "https://netcompany.com/job/2018-171-Oslo/"
   },
@@ -823,6 +825,7 @@
   {
     "provider": "smartrecruiters",
     "slug": "Wavestone1",
+    "include_global": true,
     "company": "Wavestone",
     "evidence": "https://www.wavestone.com/en/careers/our-offers/"
   },

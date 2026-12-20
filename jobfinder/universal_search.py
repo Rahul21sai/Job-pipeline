@@ -169,6 +169,9 @@ def _board_urls():
                            f"/hcmUI/CandidateExperience/en/sites/{b.site}/jobs")
         elif b.provider in ("static", "darwinbox"):
             urls[b.key] = b.url
+        elif b.provider == "zoho-in":
+            from .discover import india_boards
+            urls[b.key] = f"https://{india_boards._host(b.slug, b.provider)}{india_boards._path(b.slug, b.provider)}"
     return urls
 
 

@@ -222,6 +222,66 @@ def test_board_only_inherits_missing_location_from_same_current_page(tmp_path, m
         assert jobs._index()[1][0][0]["location"] == "Mumbai"
 
 
+def test_identical_board_and_page_keep_both_owners_once_without_relabeling(tmp_path, monkeypatch):
+    from contextlib import closing
+    from jobfinder import store
+
+    db = tmp_path / "local.db"
+    monkeypatch.setattr(config, "DB_PATH", db)
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    stamp = datetime.now(timezone.utc).isoformat()
+    url = "https://www.rapidops.com/careers/software-engineer"
+    registry = {
+        "RapidOps": {"targets": ["static:rapidops"], "review_flags": "shared_link"},
+        "Rapidops Solutions": {"targets": [], "review_flags": "shared_link"},
+    }
+    receipt = dict(company="RapidOps", title="Software Engineer", location="Ahmedabad",
+                   posted_at="2026-12-14", checked_at=stamp, employer_labels=["Rapidops Solutions"])
+    monkeypatch.setattr(jobs, "_review", lambda _: registry)
+    monkeypatch.setattr(jobs, "current_receipts", lambda _: {url: (receipt, None)})
+    with closing(store.connect(db)) as conn:
+        for key, source, link in (("a", "static:rapidops", url + "/"), ("b", "static:rapidops", url),
+                                  ("c", "page:verified", url)):
+            conn.execute("""INSERT INTO market_catalog
+                (fingerprint, source, company, title, location, posted_at, url, first_seen, last_seen)
+                VALUES (?,?,'RapidOps','Software Engineer','Ahmedabad','2026-12-14',?,?,?)""",
+                         (key, source, link, stamp, stamp))
+        conn.commit()
+        _, cards, counts = jobs._index()
+        assert counts == {"RapidOps": 1, "Rapidops Solutions": 1}
+        assert len(cards) == 1 and cards[0][1] == set(registry)
+        assert cards[0][0]["source"] == "page:verified" and cards[0][0]["company"] == "RapidOps"
+        for field, value in (("title", "Other role"), ("company", "Different employer"),
+                             ("location", "Mumbai"), ("posted_at", "2026-12-15"), ("posted_at", "")):
+            conn.execute(f"UPDATE market_catalog SET {field}=? WHERE source='static:rapidops'", (value,))
+            conn.commit()
+            assert jobs._index()[2] == {"Rapidops Solutions": 1}
+            conn.execute(f"UPDATE market_catalog SET {field}=? WHERE source='static:rapidops'", (receipt[field],))
+
+
+@pytest.mark.parametrize("source,region,location", [
+    ("workday:browserstack", "BrowserStack India", "India Remote"),
+    ("greenhouse:hackerrank", "HackerRank India", "Hybrid in Bangalore, India"),
+    ("smartrecruiters:Nagarro1", "Nagarro India", "Remote, India"),
+    ("workday:postman", "Postman India", "Hyderabad, India"),
+    ("greenhouse:stripe", "Stripe India", "Bengaluru"),
+    ("ashby:checkout.com", "Checkout UK", "London"),
+])
+def test_region_requires_native_source_reviewed_labels_and_explicit_geography(source, region, location):
+    parent, _, url, _ = jobs._REGIONAL[source]
+    registry = {parent: {"targets": [source]}, region: {"url": url, "targets": []}}
+    job = dict(source=source, company=parent, location=location)
+    assert jobs._regional_owner(job, registry) == region
+    for place in ("Remote Globally", "", None, "London, Ontario", "Indiana", "Remote except India",
+                  "US / Canada", "2 Locations", "London" if region.endswith("India") else "India"):
+        assert not jobs._regional_owner(dict(job, location=place), registry)
+    assert not jobs._regional_owner(dict(job, source="earlyapply"), registry)
+    assert not jobs._regional_owner(dict(job, company=parent + " Services"), registry)
+    assert not jobs._regional_owner(job, {parent: registry[parent]})
+    assert not jobs._regional_owner(job, {**registry, parent: {"targets": []}})
+    assert not jobs._regional_owner(job, {**registry, region: {"url": url + ".invalid"}})
+
+
 def test_receipt_deadline_origin_and_recycled_roles(tmp_path):
     from jobfinder.discover.page_feed import current_receipts
     now = datetime.now(timezone.utc)

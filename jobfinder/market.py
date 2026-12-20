@@ -52,6 +52,7 @@ _OFFICIAL = frozenset(
         "keka",
         "darwinbox",
         "zoho",
+        "zoho-in",
         "static",
         "workday",
         "oracle",

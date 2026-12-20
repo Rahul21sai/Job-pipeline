@@ -26,12 +26,14 @@ _NAMED_DETAIL = re.compile(r"/(?:jobs?|openings?|positions?|roles?)/([a-z0-9]+(?
                            r"-(?:[a-f0-9]{6,64}|[0-9]{3,})/?$", re.I)
 _UUID = r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}"
 _EMPLOYERS = {
+    "www.itransition.com": "Itransition", "www.zycus.com": "Zycus",
     "bolt.eu": "Bolt", "www.framer.com": "Framer", "www.nowfloats.com": "NowFloats",
     "computools.com": "Computools", "indatalabs.com": "InData Labs",
     "www.splashtop.com": "Splashtop", "www.teamwork.com": "Teamwork",
     "www.teamviewer.com": "TeamViewer",
 }
 _TEAMVIEWER = r"/jobs/[0-9]{6,9}-[a-z0-9-]{2,240}"
+_ZYCUS_JOB = r"/jobs/[A-Z0-9]{7,12}"
 _SAP_JOB = re.compile(r"/job/[^/?#]{1,350}/([0-9]{4,})/?$")
 _SAP_PLACE = re.compile(r"job-([0-9]+)-(?:desktop|tablet|mobile)-section-(city|location)-value")
 _TITLE_LINK = {
@@ -280,6 +282,21 @@ class _Listings(HTMLParser):
             self.listing = (len(self.stack), attrs, {})
         if self.listing:
             _, container, fields = self.listing
+            if self.host == "www.itransition.com" and container.get("href") == fields.get("url"):
+                if tag == "h5" and "vacancy-link-title" in classes:
+                    self.capture = (len(self.stack), "title", [], fields)
+                if tag == "span" and "vacancy-tag-city" in classes:
+                    self.capture = (len(self.stack), "_city", [], fields)
+                return
+            if self.host == "www.zycus.com" and "jobbox-item" in (container.get("class") or "").split():
+                href = attrs.get("href") or ""
+                if (tag == "a" and len(self.stack) > 1 and self.stack[-2] == "h3"
+                        and re.fullmatch(r"https://zycus\.talismatic\.com" + _ZYCUS_JOB, href)):
+                    fields["url"] = href
+                    self.capture = (len(self.stack), "title", [], fields)
+                if tag == "li" and "jobbox-location" in classes:
+                    self.capture = (len(self.stack), "_place", [], fields)
+                return
             if self.host == "indatalabs.com":
                 if tag == "h3" and "open-positions__card-title" in classes:
                     self.capture = (len(self.stack), "title", [], fields)
@@ -310,6 +327,13 @@ class _Listings(HTMLParser):
                         self._add(fields)
                     self.capture = (len(self.stack), "title", [], fields)
                 return
+        if (self.host == "www.itransition.com" and tag == "a" and "vacancy-link" in classes
+                and re.fullmatch(r"/careers/[a-z0-9-]+", attrs.get("href") or "")):
+            self.listing = (len(self.stack), attrs, {"url": attrs["href"], "jobLocation": []})
+            return
+        if self.host == "www.zycus.com" and tag == "li" and "jobbox-item" in classes:
+            self.listing = (len(self.stack), attrs, {})
+            return
         if self.microdata is None and _schema((attrs.get("itemtype") or "").split()):
             self.microdata = (len(self.stack), {})
         if self.microdata:
@@ -385,6 +409,10 @@ class _Listings(HTMLParser):
                     if self.host == "www.nowfloats.com":
                         for item in _nowfloats(blob):
                             self._add(item)
+                elif key == "_city":
+                    record["jobLocation"].append(_text(" ".join(chunks)))
+                elif key == "_place":
+                    record["jobLocation"] = re.sub(r"^Location\s*:\s*", "", _text(" ".join(chunks)), flags=re.I)
                 elif key == "anchor" and record["_card"]:
                     if _card_fields(self.host, record, chunks):
                         if self.host in {"careers-hyland.icims.com", "www.teamwork.com"} and self.listing:
@@ -410,6 +438,8 @@ class _Listings(HTMLParser):
                 self._add(self.microdata[1])
                 self.microdata = None
             if self.listing and self.listing[0] == depth:
+                if self.host in {"www.itransition.com", "www.zycus.com"} and self.listing[2].get("title"):
+                    self._add(self.listing[2])
                 self.listing = None
             if closing == tag:
                 break
@@ -459,6 +489,9 @@ def _detail(page, href, company, anchor):
                for k, _ in parse_qsl(parts.query)):
             return ""
         if host != crawl_pages._host(page):
+            if (host == "zycus.talismatic.com" and crawl_pages._host(page) == "www.zycus.com"
+                    and _key(company) == "zycus" and re.fullmatch(_ZYCUS_JOB, parts.path)):
+                return url
             if (host == "careers.teamviewer.com" and crawl_pages._host(page) == "www.teamviewer.com"
                     and _key(company) == "teamviewer" and re.fullmatch(_TEAMVIEWER, parts.path)):
                 return url
@@ -528,6 +561,9 @@ def extract(html, url, company, slug) -> list[JobPosting]:
         return []
     if not isinstance(html, str) or len(html.encode("utf-8")) > crawl_pages._MAX_HTML:
         raise ListingError("Invalid or oversized employer page.")
+    if host == "careers.talview.com":
+        from . import career_cards
+        return career_cards.extract(html, url, company, slug)
     if host not in _CARD:
         lower = html.lower()
         if not any(key in lower for key in ("ld+json", "jobposting", "data-job", "job-title",

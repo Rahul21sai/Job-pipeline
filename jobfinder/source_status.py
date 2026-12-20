@@ -78,6 +78,7 @@ def _boards():
         add(key, key.title(), len(set(tokens).union(registry.get(key, ()))) + extra[key])
     add("workday", "Workday", len(workday.SEEDS) + extra["workday"])
     labels = {"smartrecruiters": "SmartRecruiters", "zoho": "Zoho Recruit",
+              "zoho-in": "Zoho Recruit India",
               "bamboohr": "BambooHR", "static": "Employer career pages"}
     for key, count in sorted(extra.items()):
         if key not in (*board_registry.PLATFORMS, "workday") and count:
