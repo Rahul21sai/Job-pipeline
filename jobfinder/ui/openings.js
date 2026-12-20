@@ -55,7 +55,18 @@
     apply.hidden = !saved || !!current;
     apply.href = '/openings?' + saved;
   }
-  let request, retryTimer;
+  let request, retryTimer, refreshTimer, refreshAt = 0;
+  const refreshDelay = 120000;
+  function refreshIfDue() {
+    if (document.hidden || !refreshAt || Date.now() < refreshAt) return;
+    // Leave a keyboard user's focused result in place until they move on.
+    if (find('#results').contains(document.activeElement)) {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refreshIfDue, 30000);
+      return;
+    }
+    load(null, 0, true);
+  }
   const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   function entry(job) {
     const li=make('li'), body=make('div'), actions=make('div','','actions');
@@ -78,13 +89,16 @@
     history.pushState(null,'','/openings?' + filters);
     load();
   }
-  async function load(initial = null, attempt = 0) {
+  async function load(initial = null, attempt = 0, background = false) {
+    clearTimeout(refreshTimer);
+    refreshAt = 0;
     clearTimeout(retryTimer);
     retryTimer = null;
     request?.abort();
     const controller=request=new AbortController();
     const scope = filters.get('scope') || 'all';
-    find('#query').value = filters.get('q') || '';
+    // Refresh the applied search without overwriting an unsubmitted draft.
+    if (!background) find('#query').value = filters.get('q') || '';
     find('#india').checked = filters.get('india') === 'true';
     find('#early').checked = filters.get('early') === 'true';
     find('#posted').value = filters.get('posted_days') || '0';
@@ -112,7 +126,7 @@
     // change cancels the old retry as well as the old network request.
     const retryLater = delay => {
       retryTimer = setTimeout(() => {
-        if (controller === request && !document.hidden) load(null, attempt + 1);
+        if (controller === request && !document.hidden) load(null, attempt + 1, true);
       }, delay);
     };
     const timer = setTimeout(() => {
@@ -163,6 +177,11 @@
       if (data.refreshing) {
         find('#total').textContent += ' · Saved results. Refreshing automatically…';
         retryLater(10000);
+      } else if (data.sample) {
+        retryLater(10000);
+      } else {
+        refreshAt = Date.now() + refreshDelay;
+        refreshTimer = setTimeout(refreshIfDue, refreshDelay);
       }
       if (data.sample) {
         find('#reach').textContent = 'Showing a sample of recent listings while the full catalog loads.';
@@ -224,8 +243,11 @@
   find('#posted').onchange=e=>{filters.set('posted_days',e.target.value);change(0);};
   find('#retry').onclick=()=>load();
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && retryTimer !== null) load();
+    if (document.hidden) return;
+    if (retryTimer !== null) load(null, 0, true);
+    else refreshIfDue();
   });
+  window.addEventListener('pageshow', refreshIfDue);
   window.addEventListener('popstate',()=>location.reload());
   let initial;
   try {

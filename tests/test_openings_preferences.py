@@ -67,6 +67,22 @@ def test_openings_preferences(chromium, tmp_path, mode):
             'no page offsets or tracking parameters');
         }
       }
+      if (mode === 'link') {
+        const before = calls.length, original = Date.now();
+        field.value = 'unfinished draft';
+        Date.now = () => original + 121000;
+        let hidden = true;
+        Object.defineProperty(document, 'hidden', {get: () => hidden});
+        document.dispatchEvent(new Event('visibilitychange'));
+        check(calls.length === before, 'background tab stayed idle');
+        hidden = false;
+        document.dispatchEvent(new Event('visibilitychange'));
+        await wait();
+        check(calls.length === before + 1 && calls.at(-1) === calls[before - 1], 'stale tab refreshed applied filters');
+        check(field.value === 'unfinished draft', 'automatic refresh preserved draft');
+        document.dispatchEvent(new Event('visibilitychange'));
+        check(calls.length === before + 1, 'no redundant request');
+      }
       check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'mobile layout');
       find('#reset').click();
       await wait();
