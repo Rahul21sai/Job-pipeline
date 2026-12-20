@@ -158,6 +158,22 @@ def _static_detail_names(reviewed):
             and static_jobs._EMPLOYERS.get(urlsplit(board.url).hostname) == board.company}
 
 
+def _supplementary_sources(base, reviewed):
+    """Keep direct pages for capped regional boards and independently verified additions."""
+    from . import extra_registry
+    regional = {board.company for board in extra_registry.load()
+                if board.provider == "smartrecruiters" and board.include_global
+                and not reviewed.get(board.company, {}).get("review_flags")
+                and board.key in (reviewed.get(board.company, {}).get("targets") or ())}
+    extra = source_watch._read(base / "improved-sites.json")
+    pages = set()
+    if isinstance(extra, dict):
+        pages = {(name, url) for name, urls in extra.items()
+                 if name in reviewed and not reviewed[name].get("review_flags") and isinstance(urls, list)
+                 for url in urls if isinstance(url, str)}
+    return regional, pages
+
+
 def _inventory(base):
     with (base.parent / "company-search-coverage.csv").open(encoding="utf-8-sig", newline="") as f:
         register = {r["company"]: r for r in csv.DictReader(f)}
@@ -175,7 +191,8 @@ def _inventory(base):
                     connected.discard(record["company"])
                     reviewed.pop(record["company"], None)
     fallback = _fallback_names(reviewed)
-    skip = connected - fallback - _static_detail_names(reviewed)
+    regional, additions = _supplementary_sources(base, reviewed)
+    skip = connected - fallback - _static_detail_names(reviewed) - regional
     companies = {k: row for k, row in register.items() if k not in connected and row["coverage"] in _CSV_STATES}
     owners = defaultdict(set)
     portals = defaultdict(set)
@@ -188,7 +205,7 @@ def _inventory(base):
     approved = defaultdict(set)
     for seed, labels in source_watch.inventory().items():
         for name, kind, flags in labels:
-            if name not in skip:
+            if name not in skip or (kind != "portal" and not flags and (name, seed) in additions):
                 (portals if kind == "portal" else owners)[seed].add(name)
                 if kind != "portal" and not flags and not source_watch._manual(seed):
                     key = _safe_url(seed, seed)

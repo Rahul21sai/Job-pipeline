@@ -115,6 +115,23 @@ def test_fallback_requires_every_reviewed_target_to_be_recent_and_negative(monke
     assert not pages._fallback_names(records)
 
 
+def test_partial_boards_preserve_independent_employer_pages(tmp_path, monkeypatch):
+    from jobfinder.discover import extra_registry
+    boards = [
+        extra_registry.Board("smartrecruiters", "global", "Example", include_global=True),
+        extra_registry.Board("smartrecruiters", "second", "Second"),
+        extra_registry.Board("smartrecruiters", "third", "Third", include_global=True),
+    ]
+    monkeypatch.setattr(extra_registry, "load", lambda: boards)
+    reviewed = {board.company: {"targets": [board.key]} for board in boards}
+    reviewed["Third"]["review_flags"] = "shared_link"
+    pages.source_watch._write(tmp_path / "improved-sites.json", {
+        "Second": [SOURCE], "Third": [SOURCE], "Other": [SOURCE]})
+    assert pages._supplementary_sources(tmp_path, reviewed) == ({"Example"}, {("Second", SOURCE)})
+    reviewed["Example"]["targets"] = ["smartrecruiters:wrong"]
+    assert not pages._supplementary_sources(tmp_path, reviewed)[0]
+
+
 def test_non_schema_needs_matching_title_and_application_control():
     html = f'<h1>{TITLE}</h1><p>{BODY}</p>'
     assert not pages._job(lead(), html + "<p>Apply now</p>", STAMP)
