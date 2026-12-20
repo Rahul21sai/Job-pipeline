@@ -82,6 +82,52 @@ def test_dns_retry_is_bounded_and_access_denials_stay_closed():
     assert source_watch._cooldown(old("Unexpected HTTP status 403."))
 
 
+@pytest.mark.parametrize("error", [TimeoutError(), crawl._WorkerExit(63)])
+@pytest.mark.parametrize("checkpoint", [False, True])
+def test_css_deadline_publishes_only_current_work_and_retries(tmp_path, monkeypatch, error, checkpoint):
+    monkeypatch.setattr(crawl.config, "ROOT", tmp_path)
+    monkeypatch.setattr(crawl.config, "DB_PATH", tmp_path / "data/jobfinder.db")
+    monkeypatch.setattr(crawl.config, "hosted", lambda: False)
+    monkeypatch.setattr(source_watch, "root", lambda: tmp_path)
+    (tmp_path / "crawl-enabled").touch()
+    row = _row()
+    rows = [row, dict(row, url="https://example.org/jobs")]
+    monkeypatch.setattr(crawl, "prepare", lambda: rows)
+
+    def slow(mode, stop):
+        assert mode == "css"
+        item = dict(title="Software Engineer", href="/jobs/112233")
+        output = dict(row, items=[item], state="extracted")
+        if not checkpoint:
+            output["checked_at"] = "2000-01-01"
+        crawl._write_lines(tmp_path / "crawl-css.jsonl", [output])
+        raise error
+
+    monkeypatch.setattr(crawl, "_worker", slow)
+    crawl.refresh()
+    status = source_watch._read(tmp_path / "crawl-status.json")
+    assert status["error"] == "TimeoutError" and status["retry_after"] > crawl.time.time()
+    if checkpoint:
+        assert status["state"] == "partial" and status["css_incomplete"] == 1
+        assert status["css"] == status["leads"] == 1
+    else:
+        assert status["state"] == "failed"
+        assert not (tmp_path / "rendered-leads.jsonl").exists()
+
+
+def test_budget_expiry_preserves_current_cached_rows(tmp_path, monkeypatch):
+    import asyncio
+    row = _row()
+    rows = [dict(row, url="https://example.org/jobs"), row]
+    crawl._write_lines(tmp_path / "crawl-input.jsonl", rows)
+    cached = dict(row, state="extracted", items=[])
+    crawl._write_lines(tmp_path / "crawl-css.jsonl", [cached])
+    monkeypatch.setattr(worker, "_load", lambda *a: "<main/>")
+    with pytest.raises(TimeoutError):
+        asyncio.run(worker.run(tmp_path, None, deadline=0))
+    assert list(crawl._lines(tmp_path / "crawl-css.jsonl")) == [cached]
+
+
 def test_actual_css_extraction_handles_comments_and_button():
     pytest.importorskip("crawl4ai")
     result = worker.extract(worker.strategy(), "https://example.org",

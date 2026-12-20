@@ -6,6 +6,7 @@ from datetime import datetime
 import gzip
 from hashlib import sha256
 from html import escape
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -51,8 +52,8 @@ def extract(strategy, url, html):
         place = ""
         # Resolve generic apply labels only against a single adjacent job card.
         if not title or _ACTION.search(title) or len(title) > 100:
-            for parent in [element, *list(element.iterancestors())[:2]]:
-                children = list(parent.iterdescendants())[:90]
+            for parent in [element, *islice(element.iterancestors(), 2)]:
+                children = list(islice(parent.iterdescendants(), 90))
                 if len(children) >= 90:
                     break
                 heads = [n for n in children if n.tag in ("h2","h3","h4","h5") or _TITLE.search(n.get("class") or "")]
@@ -79,7 +80,7 @@ def _load(base, row):
     return html.decode("utf8")
 
 
-async def run(base, strategy, browser=None):
+async def run(base, strategy, browser=None, *, deadline=None):
     mode = "browser" if browser else "css"
     rows = [json.loads(line) for line in (base / "crawl-input.jsonl").read_text(encoding="utf8").splitlines()]
     out = base / ("crawl-" + mode + ".jsonl")
@@ -102,6 +103,11 @@ async def run(base, strategy, browser=None):
         for row in rows:
             if row["state"] != "Read" or (browser and not row.get("render")):
                 continue
+            # Stop between pages, while the parent can still merge completed
+            # rows. Always restore validated checkpoints before taking a break.
+            if (deadline is not None and time.monotonic() >= deadline
+                    and (row["company"], row["url"], row["checked_at"]) not in previous):
+                raise TimeoutError("Crawl4AI extraction budget exhausted")
             result = dict(company=row["company"], url=row["url"], checked_at=row["checked_at"], items=[])
             try:
                 raw = _load(base, row)
@@ -146,7 +152,8 @@ async def main():
         async with Browser() as browser:
             await run(base, css, browser)
     elif sys.argv[1:] == ["css"]:
-        await run(base, css)
+        deadline = os.environ.get("ROLETRAIL_CSS_DEADLINE")
+        await run(base, css, deadline=float(deadline) if deadline else None)
     else:
         raise ValueError("Select css or browser")
 

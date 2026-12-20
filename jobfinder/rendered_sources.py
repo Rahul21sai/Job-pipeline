@@ -140,6 +140,8 @@ def _worker(mode, stop=None):
     env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", LITELLM_LOCAL_MODEL_COST_MAP="True")
     script = Path(__file__).with_name("crawl_worker.py")
     deadline = time.monotonic() + (1350 if mode == "browser" else 600)
+    if mode == "css":
+        env["ROLETRAIL_CSS_DEADLINE"] = str(deadline - 45)
     with subprocess.Popen([str(runtime()), "-I", "-X", "utf8", str(script), mode], cwd=config.ROOT,
                           env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as worker:
@@ -283,8 +285,30 @@ def refresh(stop=None):
     try:
         rows = prepare()
         stage = "css"
-        if (stop and stop.is_set()) or not _worker("css", stop):
-            raise InterruptedError()
+        try:
+            if (stop and stop.is_set()) or not _worker("css", stop):
+                raise InterruptedError()
+        except (TimeoutError, _WorkerExit) as exc:
+            if (_diagnostic(stage, exc).get("error") != "TimeoutError"
+                    or (stop and stop.is_set())):
+                raise
+            # A slow local extraction must not hide the completed portion or
+            # start another browser pass. The next attempt reuses checkpoints.
+            try:
+                # Keep the prior browser schedule and any still-valid leads.
+                # No browser budget was spent during this incomplete pass.
+                prior = {(r["company"], r["url"]): r for r in _lines(base / "crawl-results.jsonl")
+                         if r.get("company") and r.get("url")}
+                for row in rows:
+                    previous = prior.get((row["company"], row["url"]), {})
+                    if previous.get("last_render"):
+                        row["last_render"] = previous["last_render"]
+                    if previous.get("render") and row.get("file"):
+                        row["render"] = True
+                return merge(rows, base, browser=True, diagnostics=dict(
+                    started_at=started, retry_after=time.time() + 900, **_diagnostic(stage, exc)))
+            except RuntimeError:
+                raise exc
         stage = "select"
         candidates = merge(rows, base, browser=False, publish=False)
         _select(rows, candidates, _lines(base / "crawl-results.jsonl"))
@@ -311,7 +335,7 @@ def refresh(stop=None):
             # Only offline CSS failures get an early retry. Successful rows
             # are checkpointed by capture timestamp. Never repeat a blocked
             # browser request to recover a local worker exit.
-            if stage == "css" and report["error"] in {"WorkerExit", "PermissionError", "OSError"}:
+            if stage == "css" and report["error"] in {"WorkerExit", "PermissionError", "OSError", "TimeoutError"}:
                 report.update(retry_after=time.time() + 900)
             _log.warning("Optional careers crawl failed at %s (%s)", stage, report["error"])
         watch._write(status, report)
