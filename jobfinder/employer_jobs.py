@@ -141,6 +141,9 @@ def _index():
                     matches = matches | _owners(receipt, registry, now)
                 counts.update(matches)
                 job = dict(row)
+                # A native board wins deduplication even when its card omitted the city.
+                if same and not job["location"] and receipt.get("location"):
+                    job["location"] = receipt["location"]
                 if same and receipt.get("rendered") is True:
                     job["via_crawl4ai"] = True
                 postings.append((job, matches))

@@ -140,6 +140,20 @@ def _annual_floor(comp):
     return (min(floors), units.pop()) if len(units) == 1 else (None, "")
 
 
+def _greenhouse_link(token, job):
+    """Resolve known HTTP-only feed fields to verified HTTPS job destinations."""
+    listing = job.get("absolute_url") or ""
+    if token == "block" and listing.startswith("http://block.xyz/careers/jobs/"):
+        return "https:" + listing[5:]
+    ident = str(job.get("id") or "")
+    if re.fullmatch(r"[1-9][0-9]*", ident):
+        if token == "circleci" and listing == f"http://www.circleci.com/careers/jobs/{ident}/?gh_jid={ident}":
+            return f"https://circleci.com/careers/jobs/{ident}/?gh_jid={ident}"
+        if token == "squarespace" and listing == f"http://www.squarespace.com/about/careers?gh_jid={ident}":
+            return f"https://job-boards.greenhouse.io/embed/job_app?for=squarespace&token={ident}"
+    return listing
+
+
 def greenhouse(token: str, company: str | None = None,
                with_content: bool = False, *, get_json=None) -> list[JobPosting]:
     """Postings from a Greenhouse board.
@@ -159,17 +173,13 @@ def greenhouse(token: str, company: str | None = None,
     for job in _jobs(payload, "Greenhouse", "jobs"):
         location = (job.get("location") or {}).get("name", "")
         description, incomplete = _description(job.get("content"))
-        listing = job.get("absolute_url") or ""
-        # Block still publishes HTTP links for its HTTPS careers site.
-        if token == "block" and listing.startswith("http://block.xyz/careers/jobs/"):
-            listing = "https:" + listing[5:]
         out.append(JobPosting(
             source=f"greenhouse:{token}",
             board_posting_id=str(job.get("id") or ""),
             company=company,
             title=job.get("title", ""),
             location=location,
-            url=listing,
+            url=_greenhouse_link(token, job),
             description=description, description_is_summary=incomplete,
             posted_at=_iso_day(job.get("updated_at")),
             first_published=_iso_day(job.get("first_published")),

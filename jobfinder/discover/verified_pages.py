@@ -19,12 +19,12 @@ import re
 import time
 from urllib.parse import urlsplit
 
-from tools.review_company_sources import Review, _safe_url
+from tools.review_company_sources import Review, _safe_url, related
 from .. import config, source_watch
 from ..page_index import clean, _cell, _safe_link
 from . import crawl_pages, listing_leads
 from .base import canonical_job_url, html_to_text
-from .page_feed import deadline as posting_deadline
+from .page_feed import current_receipts, deadline as posting_deadline
 
 # Only manually reconciled shared company labels. These names describe the
 # actual employer, not an inferred office, subsidiary, or country location.
@@ -148,6 +148,16 @@ def _rendered_rows(path, approved, blocked):
                    source_restricted=blocked.get(urlsplit(source).hostname, 0) > now)
 
 
+def _static_detail_names(reviewed):
+    # These employer indexes can lag a closed detail page. Keep the independent
+    # detail checker active so a later read can clear a Gone or Restricted result.
+    from . import extra_registry, static_jobs
+    return {board.company for board in extra_registry.load()
+            if board.provider == "static" and not reviewed.get(board.company, {}).get("review_flags")
+            and board.key in (reviewed.get(board.company, {}).get("targets") or ())
+            and static_jobs._EMPLOYERS.get(urlsplit(board.url).hostname) == board.company}
+
+
 def _inventory(base):
     with (base.parent / "company-search-coverage.csv").open(encoding="utf-8-sig", newline="") as f:
         register = {r["company"]: r for r in csv.DictReader(f)}
@@ -165,7 +175,7 @@ def _inventory(base):
                     connected.discard(record["company"])
                     reviewed.pop(record["company"], None)
     fallback = _fallback_names(reviewed)
-    skip = connected - fallback
+    skip = connected - fallback - _static_detail_names(reviewed)
     companies = {k: row for k, row in register.items() if k not in connected and row["coverage"] in _CSV_STATES}
     owners = defaultdict(set)
     portals = defaultdict(set)
@@ -418,6 +428,21 @@ def _same_employer(expected, actual):
         right[len(left) + 1:])))
 
 
+def _teamviewer_posting(lead, job):
+    """Match the legal entity only on TeamViewer's own numbered job pages."""
+    if (lead["company"] != "TeamViewer" or
+            lead["source_url"] != "https://www.teamviewer.com/apac/global/company/careers/"):
+        return False
+    match = re.fullmatch(r"https://careers\.teamviewer\.com/jobs/([0-9]+)-[A-Za-z0-9-]+", lead["url"])
+    org, ident = job.get("hiringOrganization"), job.get("identifier")
+    name = "TeamViewer Germany GmbH"
+    return bool(match and isinstance(org, dict) and isinstance(ident, dict)
+                and org.get("@type") == "Organization" and org.get("name") == name
+                and org.get("sameAs") == "https://careers.teamviewer.com"
+                and ident.get("@type") == "PropertyValue" and ident.get("name") == name
+                and ident.get("value") == match[1])
+
+
 class _Detail(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -620,7 +645,7 @@ def _job(lead, html, stamp):
                     or _words(company).split()[0] in _words(actual).split()):
                 return None
             row["company"] = clean(actual)
-        elif not _same_employer(company, actual):
+        elif not _same_employer(company, actual) and not _teamviewer_posting(lead, job):
             if not (company == "Slack" and _words(actual) == "100 salesforce inc" and
                     "slack" in _words(title).split() and urlsplit(lead["url"]).path.startswith("/Slack/")):
                 return None
@@ -682,6 +707,56 @@ def _write_csv(path, rows):
     source_watch._replace(temp, path)
 
 
+def _timeout_receipts(base, leads, cache, now):
+    """A listing-page timeout supplies no new evidence about an individual job.
+
+    Reuse only the unchanged, unexpired detail receipt for a still-approved
+    source. Never renew its observation time or override a current verdict.
+    """
+    if not (base / "live.jsonl").is_file() or not (base / "verified-jobs.jsonl").is_file():
+        return {}
+    owners = source_watch.inventory()
+    timeouts = {"TimeoutError", "ConnectTimeout", "ReadTimeout", "PoolTimeout"}
+    failed = defaultdict(set)
+    successful = set()
+    for row in _rows(base / "live.jsonl"):
+        seed = row.get("seed")
+        if seed not in owners or not _current(row.get("checked_at"), now):
+            continue
+        trail = row.get("trail", [])
+        for step in trail:
+            url = step.get("url", "")
+            if step.get("state") not in timeouts:
+                successful.add(url)
+                continue
+            # A whole-seed failure can also hide previously followed career pages.
+            if len(trail) == 1 and url.rstrip("/") == seed.rstrip("/"):
+                failed[None].add(seed)
+            failed[url].add(seed)
+    if not failed:
+        return {}
+    seen = {canonical_job_url(url) for url in leads}
+    retained = {}
+    for key, (job, _) in current_receipts(base).items():
+        source = job["source_url"]
+        detail = cache.get(job["url"], {})
+        if (key in seen or source in successful or source_watch._manual(source)
+                or detail.get("state") != "Read" or detail.get("checked_at") != job["checked_at"]):
+            continue
+        labels = job.get("employer_labels")
+        if not isinstance(labels, list) or not all(isinstance(name, str) for name in labels):
+            continue
+        for seed in failed.get(source, set()) | failed.get(None, set()):
+            if not related(source, seed):
+                continue
+            approved = {name for name, kind, flags in owners[seed] if kind != "portal" and not flags}
+            portal = any(kind == "portal" and not flags for _, kind, flags in owners[seed])
+            if (labels and set(labels) <= approved) or (not labels and portal):
+                retained[key] = job
+                break
+    return retained
+
+
 def _publish(base, inventory, cache, stop=None):
     companies, indexed, leads, cooldown = inventory
     counts = defaultdict(Counter)
@@ -717,7 +792,8 @@ def _publish(base, inventory, cache, stop=None):
             restricted = reason == "Restricted"
             if reason == "Read":
                 reason = "Unconfirmed details"
-                version = 5  # Recheck cached detail metadata and deadlines without another request.
+                # Recheck the legal entity on cached TeamViewer details without another request.
+                version = 6 if lead["company"] == "TeamViewer" else 5
                 fingerprint = [version, stamp, lead["company"], lead["title"], lead["source_url"],
                                lead.get("location", ""), lead.get("portal", False)]
                 prior = old.get(url, {})
@@ -777,11 +853,13 @@ def _publish(base, inventory, cache, stop=None):
                          detail=detail or "No direct posting captured. This does not establish zero openings."))
     if _stopped(stop):
         return None
+    retained = _timeout_receipts(base, leads, cache, now)
+    jobs.update(retained)
     _write_cache(verdicts, results)
     _write_cache(base / "verified-jobs.jsonl", jobs.values())
     _write_csv(base.parent / "page-verification.csv", rows)
     _write_csv(base.parent / "portal-verification.csv", portal_rows)
-    return dict(companies=len(rows), leads=len(leads), verified=len(jobs),
+    return dict(companies=len(rows), leads=len(leads), verified=len(jobs), retained=len(retained),
                 rendered_leads=sum(bool(lead.get("rendered")) for lead in leads.values()),
                 rendered_verified=sum(bool(job.get("rendered")) for job in jobs.values()),
                 employers=len({j["company"] for j in jobs.values()}), states=dict(Counter(r["state"] for r in rows)))

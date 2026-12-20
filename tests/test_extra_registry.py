@@ -103,6 +103,30 @@ def test_only_reviewed_block_links_are_upgraded():
     assert ats_boards.greenhouse("other", "Other", get_json=payload)[0].url.startswith("http://")
 
 
+@pytest.mark.parametrize("board,original,expected", [
+    ("circleci", "http://www.circleci.com/careers/jobs/123/?gh_jid=123",
+     "https://circleci.com/careers/jobs/123/?gh_jid=123"),
+    ("squarespace", "http://www.squarespace.com/about/careers?gh_jid=123",
+     "https://job-boards.greenhouse.io/embed/job_app?for=squarespace&token=123"),
+])
+def test_greenhouse_upgrade_requires_exact_host_tenant_and_id(board, original, expected):
+    job = {"id": 123, "absolute_url": original}
+    assert ats_boards._greenhouse_link(board, job) == expected
+    assert ats_boards._greenhouse_link("other", job) == original
+    assert ats_boards._greenhouse_link(board, dict(job, id=12)) == original
+    for url in (original.replace(".com/", ".com.invalid/"), original + "&next=other", expected):
+        assert ats_boards._greenhouse_link(board, dict(job, absolute_url=url)) == url
+
+
+def test_employer_index_respects_latest_individual_detail_result(tmp_path):
+    from types import SimpleNamespace
+    cards = [SimpleNamespace(url=f"https://example.org/jobs/{n}") for n in range(4)]
+    checks = [(0, "Read"), (0, "Gone"), (1, "Gone"), (1, "Read"), (2, "Restricted")]
+    (tmp_path / "detail-log.jsonl").write_text("\n".join(
+        json.dumps({"url": cards[i].url, "state": state}) for i, state in checks))
+    assert static_jobs._check_details(cards, tmp_path) == [cards[1], cards[3]]
+
+
 def test_hackerearth_detail_links_are_scoped_to_the_reviewed_host():
     html = ('<a href="/apply/jobs/details/AaYbkktepJ?&">Application Engineer</a>'
             '<a href="/apply/jobs/">Other roles</a>'

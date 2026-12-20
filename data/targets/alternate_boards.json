@@ -551,5 +551,197 @@
     "company": "HackerEarth",
     "url": "https://hackerearth.applytojob.com/apply/jobs/",
     "evidence": "https://hackerearth.applytojob.com/apply/jobs/"
+  },
+  {
+    "provider": "oracle",
+    "slug": "iabgcp",
+    "site": "CX_1",
+    "region": "ocs",
+    "company": "Havells",
+    "evidence": [
+      "https://iabgcp.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1003760"
+    ]
+  },
+  {
+    "provider": "ashby",
+    "slug": "eb485598-6bf3-40a5-8560-d70150131305",
+    "company": "Skyscanner",
+    "evidence": [
+      "https://jobs.ashbyhq.com/eb485598-6bf3-40a5-8560-d70150131305/d688eb39-2a54-4933-98a3-29075b227f84/"
+    ]
+  },
+  {
+    "provider": "workday",
+    "slug": "ukgrantt",
+    "shard": "wd3",
+    "site": "CareersGrantThornton",
+    "company": "Grant Thornton UK",
+    "evidence": [
+      "https://ukgrantt.wd3.myworkdayjobs.com/CareersGrantThornton/job/Remote/XMLNAME---Tax-Software-Support-Specialist_R1037592"
+    ],
+    "include_global": true
+  },
+  {
+    "provider": "workday",
+    "slug": "grantthorntonaus",
+    "shard": "wd105",
+    "site": "GTA",
+    "company": "Grant Thornton Australia",
+    "evidence": [
+      "https://grantthorntonaus.wd105.myworkdayjobs.com/en-US/gta/job/Brisbane-Queensland/Associate--Audit_JR100941"
+    ],
+    "include_global": true
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "encora10",
+    "company": "Coforge",
+    "evidence": [
+      "https://job-boards.greenhouse.io/encora10",
+      "https://job-boards.greenhouse.io/encora10/jobs/5186289007"
+    ]
+  },
+  {
+    "provider": "workday",
+    "slug": "priceline",
+    "shard": "wd1",
+    "site": "Priceline",
+    "company": "Priceline",
+    "evidence": [
+      "https://priceline.wd1.myworkdayjobs.com/Priceline/job/Mumbai/SOX-Lead--Risk-and-Controls_R5949"
+    ],
+    "include_global": true,
+    "india_wide": true
+  },
+  {
+    "provider": "recruitee",
+    "slug": "grantthorntonaustria",
+    "company": "Grant Thornton Austria",
+    "evidence": [
+      "https://grantthorntonaustria.recruitee.com/"
+    ]
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "pitchbookdata",
+    "company": "PitchBook",
+    "evidence": [
+      "https://job-boards.greenhouse.io/pitchbookdata",
+      "https://job-boards.greenhouse.io/pitchbookdata/jobs/4727798006"
+    ]
+  },
+  {
+    "provider": "workday",
+    "slug": "phreesia",
+    "shard": "wd1",
+    "site": "Phreesia",
+    "company": "Phreesia",
+    "evidence": [
+      "https://phreesia.wd1.myworkdayjobs.com/Phreesia/job/Remote-United-States/Staff-Principal-Engineer_R4891"
+    ],
+    "include_global": true
+  },
+  {
+    "provider": "workday",
+    "slug": "onetp",
+    "shard": "wd1",
+    "site": "Teleperformance",
+    "company": "Teleperformance",
+    "evidence": [
+      "https://onetp.wd1.myworkdayjobs.com/en-US/Teleperformance/job/Customer-Service-Representative-Onsite--Waterloo-_REQ-2026-14826"
+    ],
+    "include_global": true
+  },
+  {
+    "provider": "workday",
+    "slug": "tencent",
+    "shard": "wd1",
+    "site": "Tencent_Careers",
+    "company": "Tencent",
+    "evidence": [
+      "https://tencent.wd1.myworkdayjobs.com/Tencent_Careers/job/Principal-Game-Designer_R107422",
+      "https://tencent.wd1.myworkdayjobs.com/en-US/Tencent_Careers/job/ARPG-Gameplay-_R107609-2"
+    ],
+    "include_global": true
+  },
+  {
+    "company": "Framer",
+    "slug": "framer",
+    "provider": "static",
+    "url": "https://www.framer.com/careers/",
+    "evidence": [
+      "https://www.framer.com/careers/",
+      "https://www.framer.com/careers/senior-backend-engineer"
+    ]
+  },
+  {
+    "company": "NowFloats",
+    "slug": "nowfloats",
+    "provider": "static",
+    "url": "https://www.nowfloats.com/careers",
+    "evidence": [
+      "https://www.nowfloats.com/careers",
+      "https://www.nowfloats.com/careers?job=job_1f57e128e8"
+    ]
+  },
+  {
+    "company": "Splashtop",
+    "slug": "splashtop",
+    "provider": "static",
+    "url": "https://www.splashtop.com/job-openings",
+    "evidence": [
+      "https://www.splashtop.com/job-openings",
+      "https://www.splashtop.com/job-openings/partner-manager-latam"
+    ]
+  },
+  {
+    "company": "Teamwork",
+    "slug": "teamwork",
+    "provider": "static",
+    "url": "https://www.teamwork.com/careers/",
+    "evidence": [
+      "https://www.teamwork.com/careers/",
+      "https://www.teamwork.com/careers/81.770/"
+    ]
+  },
+  {
+    "company": "Computools",
+    "slug": "computools",
+    "provider": "static",
+    "url": "https://computools.com/careers/",
+    "evidence": [
+      "https://computools.com/careers/",
+      "https://computools.com/career/forward-deployed-engineer-fde/"
+    ]
+  },
+  {
+    "company": "InData Labs",
+    "slug": "indatalabs",
+    "provider": "static",
+    "url": "https://indatalabs.com/careers",
+    "evidence": [
+      "https://indatalabs.com/careers",
+      "https://indatalabs.com/careers/data-architect"
+    ]
+  },
+  {
+    "company": "TeamViewer",
+    "slug": "teamviewer",
+    "provider": "static",
+    "url": "https://www.teamviewer.com/apac/global/company/careers/",
+    "evidence": [
+      "https://www.teamviewer.com/apac/global/company/careers/",
+      "https://careers.teamviewer.com/jobs/8774913-account-executive-enterprise-dach"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Bolt",
+    "slug": "bolt",
+    "url": "https://bolt.eu/en/careers/positions/",
+    "evidence": [
+      "https://bolt.eu/en/careers/positions/",
+      "https://bolt.eu/en/careers/positions/2e9d5bb0-fd08-419a-9c04-dcb88f6a3355/"
+    ]
   }
 ]

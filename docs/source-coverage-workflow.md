@@ -18,3 +18,17 @@ Run the dashboard, collector and monitor through `tools/local_session.py`. Sourc
 Use `python -m jobfinder.coverage --target provider:tenant` for a targeted refresh of an approved board. Run `python -m tools.reconcile_sources` after registry changes. Run `python -m jobfinder.source_watch --missing` when adding approved pages and `python -m jobfinder.source_watch --verify` to recheck details while the watcher is idle. The hourly worker also runs these stages. A queued import is retried when the workbench is free.
 
 Keep company-level CSVs, raw captures, local credentials, third-party input lists and database files under the local private workspace. No application submission or outbound notification is part of a coverage check.
+
+### Checking the dashboard after a refresh
+
+Compare each queued URL with the complete Fresh openings index, including the employer boards. One vacancy may appear under a native board even when a verified page also supplied it. Compare canonical URLs first. An alternative URL is equivalent only when the platform, employer tenant and posting ID agree. Do not count the startup preview or add counts from overlapping filters.
+
+If a registered employer or portal page times out, a previously verified detail can remain visible until its original deadline or 24-hour cutoff. The verification report records the number retained. A changed detail result, an expired deadline or an unapproved source prevents reuse. A successful empty listing page supplies no evidence for retention.
+
+### Optional Firecrawl review
+
+Keep the reviewed plan at `private/firecrawl-review/eligibility.jsonl`, one record per employer. An eligible row needs `company`, its approved `seed`, the public career page `url`, and `eligible` set to true. Lower numeric `priority` values run first. Keep held rows in the file with their reasons. The tool rechecks eligibility against the local inventory and cooldowns.
+
+Run `python -m tools.firecrawl_review` to inspect local captures. This path requires no key. For a separately authorized paid review, store `FIRECRAWL_API_KEY=` followed by the key in the ignored file `private/firecrawl.env`. Run `python -m tools.firecrawl_review --firecrawl --limit 10` for up to ten page requests. The run checks available credits, observes publisher access policies and records requested URLs before sending them. An interrupted request stays marked to avoid duplicate charges. Compare the private JSONL results with the provider dashboard before manually retrying a failed request.
+
+The hourly collector never spends Firecrawl credits. Both review modes produce candidate links. Confirm employer identity, individual vacancy links and the adapter response before adding a board to the hourly registry.

@@ -1164,7 +1164,8 @@
     "company": "Booz Allen Hamilton",
     "evidence": "https://www.boozallen.com/",
     "shard": "wd1",
-    "site": "BAH_Jobs"
+    "site": "BAH_Jobs",
+    "include_global": true
   },
   {
     "provider": "workday",
@@ -1172,7 +1173,9 @@
     "company": "BrowserStack",
     "evidence": "https://www.browserstack.com/careers",
     "shard": "wd3",
-    "site": "External"
+    "site": "External",
+    "india_wide": true,
+    "include_global": true
   },
   {
     "provider": "workday",
@@ -1205,7 +1208,8 @@
     "company": "Darktrace",
     "evidence": "https://www.darktrace.com/careers",
     "shard": "wd3",
-    "site": "DarktaceExternal"
+    "site": "DarktaceExternal",
+    "include_global": true
   },
   {
     "provider": "workday",
@@ -1221,7 +1225,8 @@
     "company": "Digital Turbine",
     "evidence": "https://www.digitalturbine.com/careers",
     "shard": "wd501",
-    "site": "Digital_Turbine_External_Careers"
+    "site": "Digital_Turbine_External_Careers",
+    "include_global": true
   },
   {
     "provider": "workday",
@@ -1248,7 +1253,8 @@
     "company": "Logicalis",
     "evidence": "https://www.logicalis.com/careers",
     "shard": "wd3",
-    "site": "LogicalisCareers"
+    "site": "LogicalisCareers",
+    "include_global": true
   },
   {
     "provider": "workday",
@@ -1328,7 +1334,9 @@
     "company": "Workday",
     "evidence": "https://www.workday.com/en-us/company/careers/overview.html",
     "shard": "wd5",
-    "site": "Workday"
+    "site": "Workday",
+    "india_wide": true,
+    "include_global": true
   },
   {
     "provider": "zoho",

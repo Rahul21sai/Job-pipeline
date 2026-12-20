@@ -34,6 +34,7 @@ import json
 import re
 import time
 from datetime import date, timedelta
+from threading import BoundedSemaphore
 from urllib.parse import unquote, urlsplit
 
 from .. import config
@@ -53,6 +54,8 @@ SHARDS = ("wd1", "wd2", "wd3", "wd5", "wd10", "wd12", "wd101", "wd103",
 MISS_STATUSES = (406, 422)
 
 PAGE_LIMIT = 20
+# City and global searches share one service across the tenant list.
+_CONNECTIONS = BoundedSemaphore(4)
 #: Hard stop on pagination. A level-aware monitor sorted by recency does not
 #: need the tail of a 1,500-requisition board, and an unbounded loop against a
 #: third party is the wrong default.
@@ -97,13 +100,14 @@ def _post(url: str, body: str) -> str:
     """POST a CXS query. Raises TenantMiss on 406/422, BoardError otherwise."""
     import requests
 
-    response = requests.post(
-        url, data=body.encode("utf-8"),
-        timeout=config.DISCOVER_TIMEOUT,
-        headers={"User-Agent": config.USER_AGENT,
-                 "Content-Type": "application/json",
-                 "Accept": "application/json"},
-    )
+    with _CONNECTIONS:
+        response = requests.post(
+            url, data=body.encode("utf-8"),
+            timeout=config.DISCOVER_TIMEOUT,
+            headers={"User-Agent": config.USER_AGENT,
+                     "Content-Type": "application/json",
+                     "Accept": "application/json"},
+        )
     if response.status_code in MISS_STATUSES:
         raise TenantMiss(response.status_code)
     if response.status_code >= 400:
@@ -284,32 +288,44 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
                            "offset": offset, "searchText": search})
         try:
             raw = _post(url, body)
+            chunk = []
+            try:
+                payload = json.loads(raw)
+            except (TypeError, ValueError) as exc:
+                raise BoardError(f"{url} did not return JSON") from exc
+
+            page = payload.get("jobPostings") if isinstance(payload, dict) else None
+            if not isinstance(page, list) or any(not isinstance(job, dict) for job in page):
+                raise BoardError(
+                    f"{url} answered 200 without a jobPostings list. Reading that as "
+                    f"an empty board would shrink coverage silently, so it is an "
+                    f"error: the key present and empty is the real 'no jobs'."
+                )
+
+            for job in page:
+                # Philips includes requisition-only placeholders in its offsets.
+                # They count toward pagination but have no public listing to save.
+                if set(job) == {"bulletFields"}:
+                    continue
+                try:
+                    chunk.append(_posting(job, tenant, shard, site, company, today))
+                except (ValueError, TypeError, OverflowError) as error:
+                    raise BoardError("Malformed Workday listing") from error
         except TenantMiss as exc:
             # A guessed tenant can miss. An unavailable configured board is a
             # coverage failure, even if an earlier page supplied usable jobs.
             if configured_board:
                 raise SearchError(exc, collected) from exc
             return collected
+        except (OSError, BoardError) as exc:
+            # Request errors inherit OSError. Propagate first-page failures to
+            # the usual retry handler, but keep earlier complete pages on a
+            # later failure and report incomplete coverage.
+            if configured_board and collected:
+                raise SearchError(exc, collected) from exc
+            raise
 
-        try:
-            payload = json.loads(raw)
-        except (TypeError, ValueError) as exc:
-            raise BoardError(f"{url} did not return JSON") from exc
-
-        page = payload.get("jobPostings") if isinstance(payload, dict) else None
-        if not isinstance(page, list) or any(not isinstance(job, dict) for job in page):
-            raise BoardError(
-                f"{url} answered 200 without a jobPostings list. Reading that as "
-                f"an empty board would shrink coverage silently, so it is an "
-                f"error: the key present and empty is the real 'no jobs'."
-            )
-
-        for job in page:
-            # Philips includes requisition-only placeholders in its offsets.
-            # They count toward pagination but have no public listing to save.
-            if set(job) == {"bulletFields"}:
-                continue
-            collected.append(_posting(job, tenant, shard, site, company, today))
+        collected.extend(chunk)
         seen += len(page)
 
         # `total` is only trustworthy on the FIRST page. Measured live against

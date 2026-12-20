@@ -195,3 +195,89 @@ def test_missing_dependency_and_hosted_fail_before_dns(monkeypatch):
     monkeypatch.setattr(config, "hosted", lambda: True)
     with pytest.raises(source.ListingError, match="local"):
         source.jobs(*ARGS)
+
+
+@pytest.mark.parametrize("host,company,markup,url", [
+    ("www.framer.com", "Framer",
+     '<a data-framer-name="Role" href="./data-engineer"><p>Data Engineer</p>'
+     '<p>Engineering</p><p>Remote</p></a>',
+     "https://www.framer.com/careers/data-engineer"),
+    ("www.splashtop.com", "Splashtop",
+     '<a aria-label="Data Engineer — Learn More" href="/job-openings/data-engineer">Learn More</a>',
+     "https://www.splashtop.com/job-openings/data-engineer"),
+    ("computools.com", "Computools",
+     '<a class="btn-link" aria-label="Data Engineer" href="https://computools.com/career/data-engineer/"></a>',
+     "https://computools.com/career/data-engineer/"),
+])
+def test_only_employer_specific_card_formats_match(host, company, markup, url):
+    page = f"https://{host}/careers/"
+    role, = source.extract(markup * 2, page, company, "sample")
+    assert (role.title, role.url) == ("Data Engineer", url)
+    assert source.extract(markup, page, "Other employer", "sample") == []
+    assert source.extract(markup, *ARGS) == []
+    changed = markup.replace('name="Role"', 'name="Other"').replace("aria-label", "unknown")
+    assert source.extract(changed, page, company, "sample") == []
+
+
+def test_indata_and_teamwork_pair_titles_only_inside_their_own_cards():
+    html = """
+    <li class="open-positions__item"><h3 class="open-positions__card-title">Data Engineer</h3>
+    <p class="open-positions__card-meta">Remote · Full-time</p>
+    <a class="open-positions__details-link" href="https://indatalabs.com/careers/data">See Details</a></li>
+    <li class="open-positions__item"><a class="open-positions__details-link"
+    href="https://indatalabs.com/careers/unrelated">See Details</a></li>"""
+    role, = source.extract(html, "https://indatalabs.com/careers", "InData Labs", "indata")
+    assert (role.title, role.location, role.employment_type) == ("Data Engineer", "Remote", "Full-time")
+    html = """
+    <tr class="opportunities-table-row"><td><a class="tw-link" href="/careers/81.770/">
+    Data Engineer</a></td><td class="opportunities-table-row__location">London</td>
+    <td><a class="tw-link" href="/careers/81.770/">Apply Now</a></td></tr>
+    <a class="tw-link" href="/careers/11.111/">Another role</a>"""
+    role, = source.extract(html, "https://www.teamwork.com/careers/", "Teamwork", "teamwork")
+    assert (role.title, role.location) == ("Data Engineer", "London")
+
+
+def test_nowfloats_requires_a_published_role_url_and_a_matching_card():
+    page = "https://www.nowfloats.com/careers"
+    item = dict(name="Data Engineer (Engineering, Pune, India)", url=page + "?job=job_1111111111")
+    catalog = {"@type": "ItemList", "name": "Open roles at NowFloats", "itemListElement": [
+        {"@type": "ListItem", **item},
+        {"@type": "ListItem", **dict(item, url=page + "?job=job_2222222222")},
+    ]}
+    html = script({"@graph": [{"@type": "CollectionPage", "mainEntity": catalog}]})
+    assert source.extract(html, page, "NowFloats", "nowfloats") == []
+    html += '<li id="role-job_1111111111">Data Engineer</li>'
+    row, = source.extract(html, page, "NowFloats", "nowfloats")
+    assert (row.title, row.location, row.url) == ("Data Engineer", "Pune, India", item["url"])
+
+
+def _next(payload):
+    chunks = json.dumps(payload)
+    return "".join("<script>self.__next_f.push(" + json.dumps([1, chunk]) + ")</script>"
+                   for chunk in (chunks[:20], chunks[20:]))
+
+
+def test_bolt_required_identifier_and_public_application_path_agree():
+    ident = "665e8721-b408-4fb4-9606-7f1252dbbff8"
+    link = "/en/careers/positions/" + ident + "/"
+    item = dict(id=ident, header=dict(roleTitle="Software Engineer", locations=[
+        dict(city="Tallinn", country="Estonia")]), body=dict(
+        applyLinkProps=dict(href=link), jobPostedDate="$D2026-01-02T00:00:00Z"))
+    html = _next({"parsedJobs": [item, dict(item, id="mismatch"),
+                                 dict(item, body={"applyLinkProps": {"href": link + "?tab=apply"}})]})
+    role, = source.extract(html, "https://bolt.eu/en/careers/positions/", "Bolt", "bolt")
+    assert (role.url, role.location, role.posted_at) == ("https://bolt.eu" + link, "Tallinn, Estonia", "2026-01-02")
+
+
+def test_teamviewer_only_accepts_its_own_job_host_and_well_formed_metadata():
+    url = "https://careers.teamviewer.com/jobs/1234567-software-engineer"
+    item = dict(title="Software Engineer", url=url, regions=[{"locations": ["Porto", "Lisbon"]}])
+    html = _next({"jobs": [item, dict(item, url=url.replace(".com", ".com.other.org")),
+                           dict(item, regions=None), dict(item, url=url + "?token=test")]})
+    page = "https://www.teamviewer.com/careers/"
+    role, = source.extract(html, page, "TeamViewer", "teamviewer")
+    assert (role.url, role.location) == (url, "Porto; Lisbon")
+    assert source.extract(html, page, "Other", "teamviewer") == []
+    assert source.extract(script(job(url=url)), PAGE, "TeamViewer", "teamviewer") == []
+    assert source.extract('<script>self.__next_f.push(invalid)</script>', page, "TeamViewer",
+                          "teamviewer") == []

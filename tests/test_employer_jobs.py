@@ -196,6 +196,32 @@ def test_feed_requires_recent_public_evidence(monkeypatch, tmp_path):
     assert read_verified() == []
 
 
+def test_board_only_inherits_missing_location_from_same_current_page(tmp_path, monkeypatch):
+    from contextlib import closing
+    from jobfinder import store
+
+    db = tmp_path / "local.db"
+    monkeypatch.setattr(config, "DB_PATH", db)
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    now = datetime.now(timezone.utc)
+    url = "https://example.org/jobs/123"
+    receipt = dict(company="Example", title="AI Engineer", location="Hyderabad")
+    monkeypatch.setattr(jobs, "current_receipts", lambda _: {url: (receipt, now + timedelta(hours=1))})
+    with closing(store.connect(db)) as conn:
+        conn.execute("""INSERT INTO market_catalog
+            (fingerprint, source, company, title, location, url, first_seen, last_seen)
+            VALUES ('abc','static:example','Example','AI Engineer','',?,?,?)""",
+                     (url, now.isoformat(), now.isoformat()))
+        conn.commit()
+        assert jobs._index()[1][0][0]["location"] == "Hyderabad"
+        receipt["title"] = "Data Engineer"
+        assert jobs._index()[1][0][0]["location"] == ""
+        receipt["title"] = "AI Engineer"
+        conn.execute("UPDATE market_catalog SET location='Mumbai'")
+        conn.commit()
+        assert jobs._index()[1][0][0]["location"] == "Mumbai"
+
+
 def test_receipt_deadline_origin_and_recycled_roles(tmp_path):
     from jobfinder.discover.page_feed import current_receipts
     now = datetime.now(timezone.utc)

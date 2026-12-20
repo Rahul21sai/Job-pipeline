@@ -47,6 +47,31 @@ def test_reject_expired_competing_or_ambiguous_details(changes):
     assert not pages._job(lead(), schema(**changes), STAMP)
 
 
+def test_teamviewer_legal_name_requires_official_source_host_and_matching_identifier():
+    url = "https://careers.teamviewer.com/jobs/8774913-software-engineer"
+    source = "https://www.teamviewer.com/apac/global/company/careers/"
+    name = "TeamViewer Germany GmbH"
+    org = {"@type": "Organization", "name": name, "sameAs": "https://careers.teamviewer.com"}
+    ident = {"@type": "PropertyValue", "name": name, "value": "8774913"}
+    item = lead(company="TeamViewer", source_url=source, url=url)
+
+    def detail(**changes):
+        return schema(**{"url": None, "hiringOrganization": org, "identifier": ident, **changes})
+
+    row = pages._job(item, detail(), STAMP)
+    assert row["company"] == "TeamViewer" and row["evidence"] == "JobPosting"
+    assert not pages._same_employer("TeamViewer", name)
+    for changes in [dict(source_url=SOURCE), dict(company="Example"),
+                    dict(url=url.replace(".com/", ".com.example.com/")),
+                    dict(url=url.replace("8774913", "8774914"))]:
+        assert not pages._job({**item, **changes}, detail(), STAMP)
+    for changes in [dict(identifier=None), dict(identifier={**ident, "name": "Other"}),
+                    dict(hiringOrganization={**org, "sameAs": SOURCE}),
+                    dict(hiringOrganization={**org, "name": name + " Partners"}),
+                    dict(title="Different role"), dict(validThrough="2020-01-01")]:
+        assert not pages._job(item, detail(**changes), STAMP)
+
+
 def test_exact_deadlines_and_ambiguous_ats_details():
     now = datetime.now(timezone.utc)
     end = (now + timedelta(hours=2)).isoformat()
@@ -194,6 +219,41 @@ def test_publish_reports_empty_without_pretending_zero_openings(tmp_path, monkey
     inv[2].clear()
     pages._publish(base, inv, cache)
     assert (base / "verified-jobs.jsonl").read_text("utf8") == ""
+
+
+def test_static_rechecks_require_a_reviewed_source_and_matching_company(monkeypatch):
+    from jobfinder.discover import extra_registry
+    board = extra_registry.Board("static", "bolt", "Bolt", url="https://bolt.eu/en/careers/positions/")
+    monkeypatch.setattr(extra_registry, "load", lambda: [board])
+    assert pages._static_detail_names({"Bolt": {"targets": ["static:bolt"]}}) == {"Bolt"}
+    assert not pages._static_detail_names({"Bolt": {"targets": ["static:other"]}})
+    assert not pages._static_detail_names({"Bolt": {"targets": ["static:bolt"], "review_flags": "shared"}})
+
+
+def test_timeout_preserves_only_unexpired_unchanged_detail_with_approved_owner(tmp_path, monkeypatch):
+    record = dict(url=URL, source_url=SOURCE, company="Example", title=TITLE, evidence="JobPosting",
+                  checked_at=STAMP, employer_labels=["Example"])
+    cache = {URL: dict(state="Read", checked_at=STAMP)}
+    approved = {SOURCE: [("Example", "careers_link", "")]}
+    monkeypatch.setattr(pages.source_watch, "inventory", lambda: approved)
+    path = tmp_path / "verified-jobs.jsonl"
+    path.write_text(json.dumps(record))
+
+    def carry(state="ConnectTimeout", leads=()):
+        trail = [dict(url=SOURCE, state=state)]
+        (tmp_path / "live.jsonl").write_text(json.dumps(dict(seed=SOURCE, checked_at=STAMP, trail=trail)))
+        return pages._timeout_receipts(tmp_path, leads, cache, time.time())
+
+    assert list(carry().values()) == [record]
+    assert not carry("Read") and not carry("HTTP 403") and not carry(leads=[URL])
+    cache[URL]["state"] = "Gone"
+    assert not carry()
+    cache[URL]["state"] = "Read"
+    approved[SOURCE] = [("Other", "careers_link", "")]
+    assert not carry()
+    approved[SOURCE] = [("Example", "careers_link", "")]
+    path.write_text(json.dumps(dict(record, valid_through="2001-01-01")))
+    assert not carry()
 
 
 def test_robots_and_cancellation_survive_resume(tmp_path, monkeypatch):

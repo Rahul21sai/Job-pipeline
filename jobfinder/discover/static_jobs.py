@@ -25,6 +25,13 @@ _DETAIL = re.compile(r"/(?:jobs?|jobopenings|openings?|positions?|vacanc(?:y|ies
 _NAMED_DETAIL = re.compile(r"/(?:jobs?|openings?|positions?|roles?)/([a-z0-9]+(?:-[a-z0-9]+)+)"
                            r"-(?:[a-f0-9]{6,64}|[0-9]{3,})/?$", re.I)
 _UUID = r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}"
+_EMPLOYERS = {
+    "bolt.eu": "Bolt", "www.framer.com": "Framer", "www.nowfloats.com": "NowFloats",
+    "computools.com": "Computools", "indatalabs.com": "InData Labs",
+    "www.splashtop.com": "Splashtop", "www.teamwork.com": "Teamwork",
+    "www.teamviewer.com": "TeamViewer",
+}
+_TEAMVIEWER = r"/jobs/[0-9]{6,9}-[a-z0-9-]{2,240}"
 _SAP_JOB = re.compile(r"/job/[^/?#]{1,350}/([0-9]{4,})/?$")
 _SAP_PLACE = re.compile(r"job-([0-9]+)-(?:desktop|tablet|mobile)-section-(city|location)-value")
 _TITLE_LINK = {
@@ -46,6 +53,11 @@ _TITLE_LINK = {
 }
 _CARD = {
     **_TITLE_LINK,
+    "www.framer.com": r"\./[a-z0-9]+(?:-[a-z0-9]+)+",
+    "www.splashtop.com": r"/job-openings/[a-z0-9-]+",
+    "computools.com": r"https://computools\.com/career/[a-z0-9-]+/",
+    "www.teamwork.com": r"/careers/[a-f0-9]{2}\.[a-f0-9]{3}/",
+    "indatalabs.com": r"https://indatalabs\.com/careers/[a-z0-9-]+",
     "retool.com": r"/careers/(?:[a-z0-9]+(?:-[a-z0-9]+)*-{2,3}){2}[a-z0-9]+(?:-[a-z0-9]+)*",
     "neatlogs.com": r"/careers/[a-z0-9]+(?:-[a-z0-9]+)+",
     "temporal.io": "/careers/" + _UUID,
@@ -113,6 +125,17 @@ def _card_fields(host, record, words):
     words = [word for word in map(_text, words) if word and word != "·"]
     if host in _TITLE_LINK and len(words) == 1:
         title, location = words[0], record["jobLocation"] or ""
+    elif host == "www.framer.com" and len(words) == 3 and record["_role"]:
+        title, _, location = words
+    elif host == "www.splashtop.com" and words == ["Learn More"] and record["_label"].endswith(" — Learn More"):
+        title, location = record["_label"].removesuffix(" — Learn More"), ""
+    elif host == "computools.com" and not words and "btn-link" in record["_classes"]:
+        title, location = record["_label"], ""
+    elif host == "www.teamwork.com" and len(words) == 1 and "tw-link" in record["_classes"]:
+        title, location = words[0], ""
+    elif host == "indatalabs.com" and words == ["See Details"] and "open-positions__details-link" in record["_classes"]:
+        title = record["title"]
+        location, _, record["employmentType"] = _text(record["jobLocation"]).partition(" · ")
     elif host == "careers.drcsystems.com" and record["_label"].startswith("Apply for "):
         title, location = record["_label"].removeprefix("Apply for "), ""
     elif host == "careers-hyland.icims.com" and len(words) == 2 and words[0] == "Job Title":
@@ -150,6 +173,66 @@ def _card_fields(host, record, words):
     return True
 
 
+def _nowfloats(blob):
+    """The employer publishes a ListItem URL and a matching expandable role card."""
+    if not isinstance(blob, dict) or not isinstance(blob.get("@graph"), list):
+        return
+    for page in blob["@graph"]:
+        if not isinstance(page, dict) or page.get("@type") != "CollectionPage":
+            continue
+        roles = page.get("mainEntity")
+        if (not isinstance(roles, dict) or roles.get("@type") != "ItemList"
+                or roles.get("name") != "Open roles at NowFloats"
+                or not isinstance(roles.get("itemListElement"), list)):
+            continue
+        for role in roles["itemListElement"]:
+            if not isinstance(role, dict) or role.get("@type") != "ListItem":
+                continue
+            url = _text(role.get("url"))
+            job = re.fullmatch(r"https://www\.nowfloats\.com/careers\?job=(job_[a-f0-9]{10})", url)
+            fields = re.fullmatch(r"(.{3,200}) \(([^(),]+), ([^()]{2,480})\)", _text(role.get("name")))
+            if job and fields:
+                yield {"url": url, "title": fields[1], "jobLocation": fields[3], "_role_id": job[1]}
+
+
+def _published_jobs(host, payload):
+    """Decode only the employer's published job array. Do not evaluate the page scripts."""
+    key = "parsedJobs" if host == "bolt.eu" else "jobs"
+    match = re.search(r'"' + key + r'":\s*(?=\[)', payload)
+    if not match:
+        return
+    try:
+        jobs, _ = json.JSONDecoder().raw_decode(payload, match.end())
+    except (ValueError, RecursionError):
+        return
+    for job in jobs:
+        if not isinstance(job, dict):
+            continue
+        if host == "bolt.eu":
+            header, body = job.get("header"), job.get("body")
+            if not isinstance(header, dict) or not isinstance(body, dict):
+                continue
+            link = body.get("applyLinkProps")
+            path = _text(link.get("href")) if isinstance(link, dict) else ""
+            ident = re.fullmatch("/en/careers/positions/(" + _UUID + ")/", path)
+            if not ident or ident[1] != job.get("id") or not isinstance(header.get("locations"), list):
+                continue
+            places = [", ".join(filter(None, (_text(x.get("city")), _text(x.get("country")))))
+                      for x in header["locations"] if isinstance(x, dict)]
+            yield {"title": header.get("roleTitle"), "url": path, "jobLocation": places,
+                   "description": body.get("description"),
+                   "datePosted": _text(body.get("jobPostedDate")).removeprefix("$D")}
+        elif host == "www.teamviewer.com":
+            url = _text(job.get("url"))
+            if (not re.fullmatch(r"https://careers\.teamviewer\.com" + _TEAMVIEWER, url)
+                    or not isinstance(job.get("regions"), list)):
+                continue
+            places = [place for region in job["regions"]
+                      if isinstance(region, dict) and isinstance(region.get("locations"), list)
+                      for place in region["locations"] if isinstance(place, str)]
+            yield {"title": job.get("title"), "url": url, "jobLocation": places}
+
+
 class _Listings(HTMLParser):
     """Recognize schema.org and explicitly marked title links, never free-text matches."""
 
@@ -158,6 +241,8 @@ class _Listings(HTMLParser):
         self.host = host
         self.stack = []
         self.rows = []
+        self.next_data = []
+        self.role_ids = set()
         self.microdata = None
         self.listing = None
         self.capture = None
@@ -180,13 +265,28 @@ class _Listings(HTMLParser):
         if tag == "script":
             if (attrs.get("type") or "").split(";")[0].strip().lower() == "application/ld+json":
                 self.capture = (len(self.stack), "ld", [], {})
+            elif self.host in {"bolt.eu", "www.teamviewer.com"}:
+                self.capture = (len(self.stack), "next", [], {})
             return
         classes = (attrs.get("class") or "").lower().split()
+        if self.host == "www.nowfloats.com" and tag == "li" and re.fullmatch(
+                r"role-job_[a-f0-9]{10}", attrs.get("id") or ""):
+            self.role_ids.add(attrs["id"].removeprefix("role-"))
+        if ((self.host == "indatalabs.com" and tag == "li" and "open-positions__item" in classes)
+                or (self.host == "www.teamwork.com" and tag == "tr" and "opportunities-table-row" in classes)):
+            self.listing = (len(self.stack), attrs, {})
         if ((tag == "li" and ("job-tile" in classes or "data-job-row" in attrs or "icims_jobcarditem" in classes))
                 or (tag == "tr" and "data-row" in classes)):
             self.listing = (len(self.stack), attrs, {})
         if self.listing:
             _, container, fields = self.listing
+            if self.host == "indatalabs.com":
+                if tag == "h3" and "open-positions__card-title" in classes:
+                    self.capture = (len(self.stack), "title", [], fields)
+                if tag == "p" and "open-positions__card-meta" in classes:
+                    self.capture = (len(self.stack), "jobLocation", [], fields)
+            if self.host == "www.teamwork.com" and tag == "td" and "opportunities-table-row__location" in classes:
+                self.capture = (len(self.stack), "jobLocation", [], fields)
             if "joblocation" in classes and fields.get("_posting") and tag == "span":
                 self.capture = (len(self.stack), "jobLocation", [], fields)
                 return
@@ -233,6 +333,11 @@ class _Listings(HTMLParser):
                     and len(self.stack) > 1 and self.stack[-2] in ("h2", "h3", "h4")):
                 named = re.search(r"/(?:careers?|jobs?|openings?|roles?)/([a-z0-9]+(?:-[a-z0-9]+)+)/?$", path, re.I)
             card = self.host in _CARD and re.fullmatch(_CARD[self.host], path, re.I)
+            if card and self.host in {"indatalabs.com", "www.teamwork.com"}:
+                if not self.listing or self.listing[2].get("url"):
+                    return
+                if self.host == "indatalabs.com" and not self.listing[2].get("title"):
+                    return
             if explicit or named or card:
                 location = self.listing[1].get("data-location") if self.listing else ""
                 self.capture = (len(self.stack), "anchor", [], {
@@ -240,12 +345,15 @@ class _Listings(HTMLParser):
                     "jobLocation": attrs.get("data-job-location") or attrs.get("data-portal-location") or location,
                     "_anchor": True,
                     "_label": attrs.get("aria-label") or "",
+                    "_classes": classes, "_role": attrs.get("data-framer-name") == "Role",
                     "_title_slug": named[1].lower() if named and not explicit else "",
                     "_card": bool(card), "_metadata": attrs.get("tabindex") == "-1",
                 })
+                if card and self.host in {"indatalabs.com", "www.teamwork.com"}:
+                    self.capture[3].update(self.listing[2])
 
     def handle_data(self, data):
-        if self.capture and (self.capture[1] == "ld" or
+        if self.capture and (self.capture[1] in {"ld", "next"} or
                              not {"script", "style", "svg", "template", "noscript"}.intersection(self.stack)):
             self.capture[2].append(data)
 
@@ -258,16 +366,28 @@ class _Listings(HTMLParser):
             if self.capture and self.capture[0] == depth:
                 _, key, chunks, record = self.capture
                 self.capture = None
-                if key == "ld":
+                if key == "next":
+                    script = "".join(chunks).strip()
+                    if script.startswith("self.__next_f.push(") and script.endswith(")"):
+                        try:
+                            data = json.loads(script[len("self.__next_f.push("):-1])
+                        except (ValueError, RecursionError):
+                            data = None
+                        if isinstance(data, list) and len(data) == 2 and data[0] == 1 and isinstance(data[1], str):
+                            self.next_data.append(data[1])
+                elif key == "ld":
                     try:
                         blob = json.loads("".join(chunks))
                     except (ValueError, RecursionError):
                         blob = None
                     for item in _linked(blob):
                         self._add(item)
+                    if self.host == "www.nowfloats.com":
+                        for item in _nowfloats(blob):
+                            self._add(item)
                 elif key == "anchor" and record["_card"]:
                     if _card_fields(self.host, record, chunks):
-                        if self.host == "careers-hyland.icims.com" and self.listing:
+                        if self.host in {"careers-hyland.icims.com", "www.teamwork.com"} and self.listing:
                             self.listing = (*self.listing[:2], record)
                         self._add(record)
                 elif key == "anchor":
@@ -339,6 +459,9 @@ def _detail(page, href, company, anchor):
                for k, _ in parse_qsl(parts.query)):
             return ""
         if host != crawl_pages._host(page):
+            if (host == "careers.teamviewer.com" and crawl_pages._host(page) == "www.teamviewer.com"
+                    and _key(company) == "teamviewer" and re.fullmatch(_TEAMVIEWER, parts.path)):
+                return url
             return url if _external(host, parts.path, company) else ""
         if anchor:
             if not _DETAIL.search(parts.path):
@@ -401,6 +524,8 @@ def _posting(row, page, company, slug):
 def extract(html, url, company, slug) -> list[JobPosting]:
     """Parse only supplied HTML. An empty list means no verified listing signal."""
     host = crawl_pages._host(url)
+    if host in _EMPLOYERS and _key(company) != _key(_EMPLOYERS[host]):
+        return []
     if not isinstance(html, str) or len(html.encode("utf-8")) > crawl_pages._MAX_HTML:
         raise ListingError("Invalid or oversized employer page.")
     if host not in _CARD:
@@ -413,8 +538,13 @@ def extract(html, url, company, slug) -> list[JobPosting]:
     parser = _Listings(host)
     parser.feed(html)
     parser.close()
+    if parser.next_data:
+        for item in _published_jobs(host, "".join(parser.next_data)):
+            parser._add(item)
     results = {}
     for row in parser.rows:
+        if "_role_id" in row and (not isinstance(row["_role_id"], str) or row["_role_id"] not in parser.role_ids):
+            continue
         try:
             item = _posting(row, url, company, slug)
         except (ValueError, OSError, OverflowError, UnicodeError):
@@ -429,6 +559,14 @@ def extract(html, url, company, slug) -> list[JobPosting]:
     return list(results.values())
 
 
+def _check_details(rows, base):
+    # Employer indexes can still list roles whose detail pages have disappeared.
+    # The latest check wins, including a later successful read of the same URL.
+    from .verified_pages import _cache
+    latest = _cache(base)
+    return [row for row in rows if latest.get(row.url, {}).get("state") not in ("Gone", "Restricted")]
+
+
 def jobs(url, company, slug) -> list[JobPosting]:
     """Fetch the single registered page through the robots-aware, DNS-pinned transport."""
     if config.hosted():
@@ -441,4 +579,6 @@ def jobs(url, company, slug) -> list[JobPosting]:
     rows = extract(html, url, company, slug)
     if not rows:
         raise ListingError("No verified listings found. The page or listing format needs review.")
+    if crawl_pages._host(url) in _EMPLOYERS:
+        rows = _check_details(rows, config.ROOT / "private/company-review")
     return rows

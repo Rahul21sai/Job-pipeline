@@ -22,6 +22,21 @@ PAYLOAD = {
 }
 
 
+@pytest.mark.parametrize("response", [None, "invalid", "{}", '{"jobPostings":[{"bulletFields":1,"title":"Bad"}]}'])
+def test_configured_board_preserves_first_page_on_later_failure(monkeypatch, response):
+    def post(url, body):
+        if json.loads(body)["offset"]:
+            if response is not None:
+                return response
+            raise TimeoutError()
+        return json.dumps(dict(PAYLOAD, total=25))
+    monkeypatch.setattr(workday, "_post", post)
+    monkeypatch.setattr(workday, "PAGE_DELAY", 0)
+    with pytest.raises(workday.SearchError) as error:
+        workday.jobs("example", "wd3", "Careers", "Example", configured_board=True)
+    assert [p.title for p in error.value.postings] == ["Software Engineer", "Senior Software Engineer"]
+
+
 def test_tenant_sites_reads_sitemap_lines(monkeypatch):
     monkeypatch.setattr(workday, "fetch", lambda url, **kw: ROBOTS)
     assert workday.tenant_sites("salesforce", "wd12") == [
