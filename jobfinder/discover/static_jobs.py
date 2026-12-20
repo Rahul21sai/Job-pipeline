@@ -31,6 +31,7 @@ _EMPLOYERS = {
     "jobs.slalom.com": "Slalom Consulting",
     "usijobs.deloitte.com": "Deloitte",
     "apply.deloitte.com": "Deloitte",
+    "careers.jio.com": "Jio",
     "www.itransition.com": "Itransition", "www.zycus.com": "Zycus",
     "bolt.eu": "Bolt", "www.framer.com": "Framer", "www.nowfloats.com": "NowFloats",
     "computools.com": "Computools", "indatalabs.com": "InData Labs",
@@ -569,6 +570,9 @@ def extract(html, url, company, slug) -> list[JobPosting]:
     if host == "careers.talview.com":
         from . import career_cards
         return career_cards.extract(html, url, company, slug)
+    if host == "careers.jio.com":
+        from . import jio
+        return jio.extract(html, url, company, slug)
     if host in observed_cards.EMPLOYERS:
         return observed_cards.extract(html, url, company, slug)
     if host in regional_cards.EMPLOYERS:

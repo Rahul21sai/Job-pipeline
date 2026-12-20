@@ -17,6 +17,10 @@ from tools.review_company_sources import sources, supplied
 REVIEWED_LINKS = {
     # Exact supplied names and domains only. The current name stays on the card.
     ("CSS Corp", "https://www.csscorp.com"): "static:movate",
+    ("CredAvenue", "https://www.go-yubi.com/careers"): "zoho-in:go-yubi",
+    ("ConvertKit", "https://convertkit.com"): "ashby:kit",
+    ("Quizizz", "https://quizizz.com"): "lever:Wayground",
+    ("Sendinblue", "https://www.sendinblue.com"): "lever:brevo",
     ("EY (Ernst & Young)", "https://www.ey.com"): "static:ey-in",
     ("L&T Technology Services (LTTS)", "https://www.ltts.com"): "static:ltts",
     ("Mindtree (LTIMindtree)", "https://www.ltimindtree.com"): "static:ltm-in",

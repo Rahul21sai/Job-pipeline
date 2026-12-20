@@ -15,6 +15,23 @@ NET = "https://himalayas.app/companies/description-ciklum/jobs/senior-net-engine
 ILINK = "https://www.ilink-digital.com/careers/jobs/technical-architect"
 
 
+@pytest.mark.parametrize("label,domain,source", [
+    ("CSS Corp", "https://www.csscorp.com", "static:movate"),
+    ("CredAvenue", "https://www.go-yubi.com/careers", "zoho-in:go-yubi"),
+    ("Quizizz", "https://quizizz.com", "lever:Wayground"),
+    ("Sendinblue", "https://www.sendinblue.com", "lever:brevo"),
+    ("ConvertKit", "https://convertkit.com", "ashby:kit"),
+])
+def test_renamed_boards_require_the_reviewed_seed_and_active_tenant(label, domain, source):
+    from tools.reconcile_sources import reconcile
+
+    row = dict(company=label, lead_url=domain, alternate_urls="", review_flags="", source_categories="careers_link")
+    target = dict(company="Current employer", id=source, state="jobs", jobs=1, india=0, checked_at="")
+    assert next(reconcile([row], [], [target]))["targets"] == [source]
+    assert not next(reconcile([dict(row, lead_url=domain + "/other")], [], [target]))["targets"]
+    assert not next(reconcile([row], [], [dict(target, state="unsupported")]))["targets"]
+
+
 def test_regional_board_needs_an_explicit_home_country():
     registry = {"Altimetrik": {"targets": ["static:altimetrik"]},
                 "Altimetrik India": {"url": "https://www.altimetrik.com"}}

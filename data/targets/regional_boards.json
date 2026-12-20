@@ -290,5 +290,100 @@
       "https://www.movate.com/css-corp-rebrands-to-movate-as-signal-its-transformation-2/",
       "https://www.movate.com/careers/job-listing-explore-career-openings-at-movate/"
     ]
+  },
+  {
+    "company": "Kit",
+    "slug": "kit",
+    "provider": "ashby",
+    "evidence": [
+      "https://kit.com/resources/blog/convertkit-is-now-kit",
+      "https://kit.com/careers",
+      "https://jobs.ashbyhq.com/kit"
+    ]
+  },
+  {
+    "company": "Wayground",
+    "slug": "Wayground",
+    "provider": "lever",
+    "evidence": [
+      "https://help.wayground.com/support/solutions/articles/158000403867-quizizz-is-now-wayground-what-s-changing-and-what-s-not",
+      "https://jobs.lever.co/Wayground"
+    ]
+  },
+  {
+    "company": "Brevo",
+    "slug": "brevo",
+    "provider": "lever",
+    "evidence": [
+      "https://academy.brevo.com/contact",
+      "https://jobs.lever.co/brevo"
+    ]
+  },
+  {
+    "company": "SAP",
+    "slug": "SAPITBusinessSysteme",
+    "provider": "smartrecruiters",
+    "evidence": [
+      "https://jobs.smartrecruiters.com/SAPITBusinessSysteme/744000165676359",
+      "https://jobs.sap.com/en/jobs/744000163272234/application-engineering-specialist/",
+      "https://jobs.smartrecruiters.com/SAPITBusinessSysteme/744000163272234-application-engineering-specialist"
+    ]
+  },
+  {
+    "company": "Canva",
+    "slug": "canva",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://www.canva.com/careers",
+      "https://careers.smartrecruiters.com/Canva",
+      "https://jobs.smartrecruiters.com/Canva/6000000001662835-strategic-account-executive-france-french-speaking-",
+      "https://jobs.smartrecruiters.com/Canva/6000000001662814-strategic-account-executive-southern-europe-italian-and-or-spanish-speaking-"
+    ]
+  },
+  {
+    "company": "Lastminute.com",
+    "slug": "lastminutecom",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://lastminute.com",
+      "https://corporate.lastminute.com/careers/faqs/",
+      "https://jobs.smartrecruiters.com/lastminutecom/744000164618925-crm-application-engineer",
+      "https://jobs.smartrecruiters.com/lastminutecom/744000164565769-media-sales-manager-it-"
+    ]
+  },
+  {
+    "company": "Alten Group",
+    "slug": "ALTEN",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://www.alten.com",
+      "https://jobs.smartrecruiters.com/ALTEN/744000168041379-ingenieur-ia-h-f-",
+      "https://jobs.smartrecruiters.com/ALTEN/744000167932458-architecte-data-h-f-"
+    ]
+  },
+  {
+    "company": "Software Mind S.A.",
+    "slug": "SoftwareMind",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://www.softwaremind.pl",
+      "https://softwaremind.com/contact/",
+      "https://jobs.smartrecruiters.com/SoftwareMind/744000167927292--vks-data-engineer-mid-senior-",
+      "https://jobs.smartrecruiters.com/SoftwareMind/744000167903071--gre-senior-full-stack-engineer-net-c-vue-js-aws-"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "jio",
+    "company": "Jio",
+    "url": "https://careers.jio.com/frmfuncwisejob.aspx?func=09Bqkj0vwzk=&desc=tBOU2f2ubJIKJJaEorlljoC0jBhJb9cLpWXiiP5HyBU=&flag=/wASbQn4xyQ=",
+    "evidence": [
+      "https://careers.jio.com/frmJobCategories.aspx",
+      "https://careers.jio.com/frmfuncwisejob.aspx?func=09Bqkj0vwzk=&desc=tBOU2f2ubJIKJJaEorlljoC0jBhJb9cLpWXiiP5HyBU=&flag=/wASbQn4xyQ="
+    ]
   }
 ]

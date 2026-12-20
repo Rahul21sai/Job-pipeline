@@ -18,6 +18,8 @@ Compare the zero-count rows from the last full snapshot with the supplied career
 * Register a reviewed alternate in `data/targets/regional_boards.json` with its employer, source identifier and evidence URLs. Verify the board through the hourly adapter and inspect individual job links. A listing page can be limited to a region, category or first page.
 * The static adapters read public job tables, cards, hosted boards and employer RSS feeds. They use an employer-specific layout, title and direct posting URL. An older publication date stays visible. Location filters use evidence from the posting, even on an India search page.
 * Shared Workday tenants can represent different employers. The reviewed Booking Holdings site has a separate key from Priceline in collection, manual imports and detail lookup. Unreviewed sites on this tenant stay out.
+* Jio publishes an engineering category with a first page of dated listings. Preserve the employer's encoded link values and require separate requisition IDs. Never use the advertised category total as a posting count.
+* A SmartRecruiters result can be partial. Each check verifies up to 12 new details, carries verified current IDs forward and retries remaining details on later sweeps. Global fallback is limited to explicitly enabled boards with a successful empty India response.
 * Run a targeted collection when the scheduled board scan is idle. Refresh the register with `python -m tools.reconcile_sources`. Confirm that each new source has a receipt in Source health. Compare the full set of canonical posting URLs for each employer against the paginated Fresh openings API. Count distinct jobs separately from alternate employer labels.
 
 ## Operating the local pilot
