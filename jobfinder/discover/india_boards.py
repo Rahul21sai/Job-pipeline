@@ -1,7 +1,8 @@
 """Reviewed India employer pages with structured public vacancy data.
 
 Zoho Recruit embeds a JSON list on the public careers page. No login, browser
-state or candidate APIs are used. Listings without a public flag stay out.
+state or candidate APIs are used. Indium's older format requires an additional
+public detail page check in place of the normal publication flag.
 """
 from __future__ import annotations
 
@@ -55,7 +56,7 @@ def _text(value):
     return value.strip() if isinstance(value, str) else ""
 
 
-def extract(html, slug, company, *, provider="zoho"):
+def _listing_rows(html, slug, provider):
     """Require the canonical tenant and a typed public listing array, even when empty."""
     host = _host(slug, provider)
     site = _path(slug, provider)
@@ -73,6 +74,13 @@ def extract(html, slug, company, *, provider="zoho"):
     if not isinstance(rows, list):
         raise BoardError("Expected a Zoho Recruit vacancy list.")
 
+    return rows
+
+
+def extract(html, slug, company, *, provider="zoho"):
+    host = _host(slug, provider)
+    site = _path(slug, provider)
+    rows = _listing_rows(html, slug, provider)
     postings = {}
     incomplete = False
     for row in rows:
@@ -113,7 +121,16 @@ def _jobs(slug, company, provider):
     url = f"https://{_host(slug, provider)}{_path(slug, provider)}"
     page = crawl_pages.Page(slug, company, url, "", "", "")
     address = crawl_pages._resolve(crawl_pages._host(url))
-    return extract(asyncio.run(crawl_pages._fetch(page, address)), slug, company, provider=provider)
+    html = asyncio.run(crawl_pages._fetch(page, address))
+    if (provider, slug) == ("zoho", "indiumsoft"):
+        from .zoho import indium
+
+        def detail(target):
+            job = crawl_pages.Page(slug, company, target, "", "", "")
+            return asyncio.run(crawl_pages._fetch(job, address))
+
+        return indium(_listing_rows(html, slug, provider), company, detail)
+    return extract(html, slug, company, provider=provider)
 
 
 def zoho(slug, company):

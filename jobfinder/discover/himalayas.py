@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import json
+import re
+import threading
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from ..market import public_link
 from .base import JobPosting, fetch, html_to_text
@@ -13,6 +16,22 @@ SEARCH_URL = "https://himalayas.app/jobs/api/search"
 QUERIES = ("software engineer", "backend developer", "AI engineer")
 MAX_PAGES = 2
 REQUEST_DELAY = 1.0
+_request_lock = threading.Lock()
+_next_request = 0.0
+
+
+def _read(params: str):
+    """Share the same host budget across board workers and the general search."""
+    global _next_request
+    with _request_lock:
+        delay = _next_request - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        _next_request = time.monotonic() + REQUEST_DELAY
+    data = json.loads(fetch(f"{SEARCH_URL}?{params}", allow_redirects=False))
+    if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
+        raise ValueError("Himalayas returned no jobs array")
+    return data
 
 
 class SearchError(RuntimeError):
@@ -63,7 +82,11 @@ def _location(job: dict) -> str:
             name = "India"
         if name and name not in names:
             names.append(name)
-    return "Remote - " + "; ".join(names) if "India" in names else ""
+    if "India" not in names:
+        return ""
+    if len(names) > 8:
+        return f"Remote - India and {len(names) - 1} other locations"
+    return "Remote - " + "; ".join(names)
 
 
 def _posting(job: dict, now: float) -> JobPosting | None:
@@ -84,22 +107,46 @@ def _posting(job: dict, now: float) -> JobPosting | None:
     )
 
 
+def company_jobs(slug: str, company: str) -> list[JobPosting]:
+    """Check one reviewed employer, retaining the feed's attribution and expiry."""
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or not company.strip():
+        raise ValueError("Invalid Himalayas company")
+    results = {}
+    for page in range(1, MAX_PAGES + 1):
+        params = urlencode({"company": slug, "country": "IN", "ai_training": "hide",
+                            "sort": "recent", "page": page})
+        try:
+            data = _read(params)
+            jobs = data["jobs"]
+            for item in jobs:
+                if (not isinstance(item, dict) or item.get("companySlug") != slug
+                        or item.get("companyName") != company):
+                    raise ValueError("Himalayas returned another employer")
+                job = _posting(item, time.time())
+                if not job:
+                    continue
+                guid = job.board_posting_id
+                if (not re.fullmatch(rf"https://himalayas\.app/companies/{re.escape(slug)}/jobs/[a-zA-Z0-9_-]+", guid)
+                        or urlsplit(job.url)._replace(query="", fragment="").geturl() != guid):
+                    raise ValueError("Unexpected Himalayas posting URL")
+                results[guid] = replace(job, source=f"himalayas:{slug}")
+            total = data.get("totalCount")
+            if not jobs or (type(total) is int and page * 20 >= total) or (total is None and len(jobs) < 20):
+                return list(results.values())
+        except Exception as exc:
+            raise SearchError(exc, list(results.values())) from exc
+    raise SearchError(ValueError("Himalayas company page limit reached"), list(results.values()))
+
+
 def search() -> list[JobPosting]:
     """Search India, including eligible worldwide roles, without an API key."""
     results: dict[str, JobPosting] = {}
-    first = True
     for query in QUERIES:
         for page in range(1, MAX_PAGES + 1):
-            if not first:
-                time.sleep(REQUEST_DELAY)
-            first = False
             params = urlencode({"q": query, "country": "IN", "ai_training": "hide",
                                 "sort": "recent", "page": page})
             try:
-                payload = json.loads(fetch(f"{SEARCH_URL}?{params}", allow_redirects=False))
-                jobs = payload.get("jobs") if isinstance(payload, dict) else None
-                if not isinstance(jobs, list):
-                    raise ValueError("Himalayas returned no jobs array")
+                jobs = _read(params)["jobs"]
             except Exception as exc:  # Keep matches already read, including on HTTP 429.
                 raise SearchError(exc, list(results.values())) from exc
             if not jobs:

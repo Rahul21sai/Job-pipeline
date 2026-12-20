@@ -1302,7 +1302,8 @@ const workbenchParams = new URLSearchParams(location.search);
 $('#jQ').value = workbenchParams.get('q') || '';
 
 const num = v => Number(v || 0).toLocaleString();
-const sourceCredit = source => source === 'himalayas'
+const isHimalayas = source => String(source || '').split(':', 1)[0] === 'himalayas';
+const sourceCredit = source => isHimalayas(source)
   ? '<a href="https://himalayas.app/" target="_blank" rel="noopener">Himalayas</a>'
   : esc(source);
 
@@ -1820,7 +1821,7 @@ function reqRow(r, showWhy){
       <div class="co">${esc(r.company)}</div>
       <div class="ti">${esc(r.title)}</div>
       <div class="lo">${esc(r.location) || 'Location not given'}
-        ${r.source === 'himalayas' ? ' · ' + sourceCredit(r.source) : ''}</div>
+        ${isHimalayas(r.source) ? ' · ' + sourceCredit(r.source) : ''}</div>
       ${chips}
     </div>
     <div class="side">

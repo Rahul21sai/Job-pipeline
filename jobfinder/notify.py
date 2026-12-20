@@ -172,7 +172,7 @@ def _eligible_block(index: int, row) -> str:
     url = _text(row, "url")
     if url:
         lines.append(f"   {url}")
-    if _text(row, "source") == "himalayas":
+    if _text(row, "source").partition(":")[0] == "himalayas":
         lines.append(f"   Himalayas {market.HIMALAYAS_URL}")
     return "\n".join(lines)
 
@@ -182,7 +182,7 @@ def _eyeball_line(row) -> str:
     location = _text(row, "location")
     if location:
         parts.append(location)
-    if _text(row, "source") == "himalayas":
+    if _text(row, "source").partition(":")[0] == "himalayas":
         parts.append(f"Himalayas {market.HIMALAYAS_URL}")
     return "- " + " - ".join(parts)
 

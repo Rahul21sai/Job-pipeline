@@ -18,7 +18,15 @@ REVIEWED_LINKS = {
     # Exact supplied names and domains only. The current name stays on the card.
     ("CSS Corp", "https://www.csscorp.com"): "static:movate",
     ("CredAvenue", "https://www.go-yubi.com/careers"): "zoho-in:go-yubi",
+    ("EarlySalary", "https://fibe.in/careers"): (
+        "static:fibe-software-engineer", "static:fibe-qa-lead-automation-and-manual-testing",
+    ),
     ("ConvertKit", "https://convertkit.com"): "ashby:kit",
+    ("Herjavec Group", "https://www.herjavecgroup.com"): "lever:cyderes",
+    ("LogMeIn", "https://www.logmein.com"): "workday:goto",
+    ("Zeta Suite", "https://careers.zeta.tech"): "lever:zeta",
+    ("HCL Technologies", "https://www.hcltech.com"): "himalayas:hcltech",
+    ("Reliance Jio", "https://careers.jio.com"): "static:jio",
     ("Quizizz", "https://quizizz.com"): "lever:Wayground",
     ("Sendinblue", "https://www.sendinblue.com"): "lever:brevo",
     ("EY (Ernst & Young)", "https://www.ey.com"): "static:ey-in",
@@ -106,9 +114,10 @@ def reconcile(rows, observations, targets, directory=(), decisions=None):
         found = sorted({":".join(k.replace("greenhouse-eu:", "greenhouse:").split(":")[:2])
                         for page in pages for k in page["boards"] if k != "workable:j"})
         keys = by_label.get(label(name), [])
-        reviewed = REVIEWED_LINKS.get((name, urls[0].rstrip("/")))
-        if reviewed in active and all(board["id"] != reviewed for board in keys):
-            keys = [*keys, active[reviewed]]
+        reviewed = REVIEWED_LINKS.get((name, urls[0].rstrip("/")), ())
+        for key in (reviewed,) if isinstance(reviewed, str) else reviewed:
+            if key in active and all(board["id"] != key for board in keys):
+                keys = [*keys, active[key]]
         state, note = reason(pages, found, row["review_flags"])
         if keys:
             state = "Connected"

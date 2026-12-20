@@ -14,7 +14,8 @@ from threading import Lock, Thread
 import time
 
 from . import config, market
-from .discover.base import canonical_job_url
+from .discover import extra_registry
+from .discover.base import JobPosting, canonical_job_url
 from .discover.page_feed import current_receipts
 
 _lock = Lock()
@@ -162,6 +163,20 @@ def _posting_key(raw):
     return url if url.startswith("https://") and market.public_link(url) else ""
 
 
+def _himalayas_owner_key(row, url, tenants):
+    """A general search and a tenant check can save the same GUID in either order."""
+    guid = url.partition("?")[0].partition("#")[0]
+    match = re.fullmatch(r"https://himalayas\.app/companies/([a-z0-9-]+)/jobs/[a-zA-Z0-9_-]+", guid)
+    if not match:
+        return ""
+    key = "himalayas:" + match[1]
+    if row["source"] not in ("himalayas", key) or tenants.get(key) != row["company"]:
+        return ""
+    posted = JobPosting(source="himalayas", company=row["company"], title=row["title"],
+                        board_posting_id=guid)
+    return key if posted.fingerprint == row["fingerprint"] else ""
+
+
 def _index():
     db = config.DB_PATH
     base = config.ROOT / "private/company-review"
@@ -172,6 +187,9 @@ def _index():
             by_board[key.casefold()].add(name)
         if not row.get("review_flags"):
             names[_label(name)].add(name)
+    tenants = {}
+    if any(key.startswith("himalayas:") for key in by_board):
+        tenants = {b.key: b.company for b in extra_registry.load() if b.provider == "himalayas"}
     # Do not join on partial brand names or unreviewed aliases.
     verified = current_receipts(base)
     now = time.time()
@@ -209,7 +227,9 @@ def _index():
                 same = _same_posting(row, receipt)
                 if source == "page:verified" and not same:
                     continue
-                matches = by_board.get(source.casefold()) or names.get(_label(row["company"])) or set()
+                owner_key = (_himalayas_owner_key(row, url, tenants) if provider == "himalayas"
+                             else source.casefold())
+                matches = by_board.get(owner_key) or names.get(_label(row["company"])) or set()
                 region = _regional_owner(row, registry)
                 if region:
                     matches = matches | {region}

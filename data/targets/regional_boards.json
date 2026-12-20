@@ -385,5 +385,359 @@
       "https://careers.jio.com/frmJobCategories.aspx",
       "https://careers.jio.com/frmfuncwisejob.aspx?func=09Bqkj0vwzk=&desc=tBOU2f2ubJIKJJaEorlljoC0jBhJb9cLpWXiiP5HyBU=&flag=/wASbQn4xyQ="
     ]
+  },
+  {
+    "company": "Wix",
+    "slug": "Wix2",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://www.wix.com",
+      "https://jobs.smartrecruiters.com/Wix2/744000156782609",
+      "https://jobs.smartrecruiters.com/Wix2/744000168042329-product-manager-wow",
+      "https://jobs.smartrecruiters.com/Wix2/744000167666149-senior-full-stack-engineer-data-services"
+    ]
+  },
+  {
+    "company": "Sigma Software",
+    "slug": "SigmaSoftware2",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://www.sigma.software",
+      "https://jobs.smartrecruiters.com/SigmaSoftware2/744000154982025-full-stack-engineer-python-react-",
+      "https://jobs.smartrecruiters.com/SigmaSoftware2/744000167956893-middle-data-engineer",
+      "https://jobs.smartrecruiters.com/SigmaSoftware2/744000167234529-forward-deployed-engineer-data-ai-"
+    ]
+  },
+  {
+    "company": "Inetum",
+    "slug": "Inetum2",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://www.inetum.com",
+      "https://jobs.smartrecruiters.com/Inetum2/744000167631539",
+      "https://jobs.smartrecruiters.com/Inetum2/744000167954019-engenheiro-cloud-gcp-oci-pleno",
+      "https://jobs.smartrecruiters.com/Inetum2/744000167911429-scrum-master-h-f"
+    ]
+  },
+  {
+    "company": "ServiceNow",
+    "slug": "ServiceNow",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://careers.servicenow.com",
+      "https://jobs.smartrecruiters.com/ServiceNow/744000159295769-software-engineer",
+      "https://jobs.smartrecruiters.com/ServiceNow/744000166210849-enterprise-sales-associate"
+    ]
+  },
+  {
+    "company": "Cyderes",
+    "slug": "cyderes",
+    "provider": "lever",
+    "evidence": [
+      "https://www.cyderes.com/company/about",
+      "https://jobs.lever.co/cyderes/606c58a1-5827-490f-b782-5dc3e38e017a",
+      "https://jobs.lever.co/cyderes/07735dee-7154-4b29-81c2-a4617ff07d0d",
+      "https://jobs.lever.co/cyderes/627693e3-8ae8-40b7-8616-f8c00bb0182d"
+    ]
+  },
+  {
+    "company": "GoTo",
+    "slug": "goto",
+    "provider": "workday",
+    "evidence": [
+      "https://www.goto.com/blog/announcing-goto",
+      "https://goto.wd5.myworkdayjobs.com/en-US/GoToCareers/job/VP-of-Product--LogMeIn-Resolve_R26-2168",
+      "https://goto.wd5.myworkdayjobs.com/GoToCareers/job/6110---Field-Quebec/En-tant-que-scientifique-de-donnes-snior---Senior-Data-Scientist_R26-2384",
+      "https://goto.wd5.myworkdayjobs.com/GoToCareers/job/Guatemala-City-GU-GT/Billing-and-Retention-Specialist_R26-2395"
+    ],
+    "shard": "wd5",
+    "site": "GoToCareers",
+    "include_global": true,
+    "india_wide": true
+  },
+  {
+    "company": "Leena.ai",
+    "slug": "leena-ai",
+    "provider": "workable",
+    "evidence": [
+      "https://leena.ai/careers",
+      "https://apply.workable.com/leena-ai/",
+      "https://apply.workable.com/j/5C7CA928D2",
+      "https://apply.workable.com/j/6DB727B53E"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Gateway Group",
+    "slug": "gateway-group",
+    "url": "https://www.thegatewaycorp.com/careers",
+    "evidence": [
+      "https://www.thegatewaycorp.com/careers",
+      "https://www.thegatewaycorp.com/jobs/1816"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Ness Digital Engineering",
+    "slug": "ness-digital",
+    "url": "https://jobs.jobvite.com/ness/jobs/",
+    "evidence": [
+      "https://jobs.jobvite.com/ness/jobs/",
+      "https://jobs.jobvite.com/ness/job/oZJUAfwW"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Evoke Technologies",
+    "slug": "evoke-technologies",
+    "url": "https://careers.evoketechnologies.com/search/",
+    "evidence": [
+      "https://careers.evoketechnologies.com/search/",
+      "https://careers.evoketechnologies.com/job/Hyderabad-Associate-Architect/62487644/"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Aegis Soft Tech",
+    "slug": "aegis-snowflake",
+    "url": "https://www.aegissofttech.com/careers/snowflake-jobs",
+    "evidence": [
+      "https://www.aegissofttech.com/careers/snowflake-jobs",
+      "https://www.aegissofttech.com/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Aegis Soft Tech",
+    "slug": "aegis-apache-spark",
+    "url": "https://www.aegissofttech.com/careers/apache-spark-jobs",
+    "evidence": [
+      "https://www.aegissofttech.com/careers/apache-spark-jobs",
+      "https://www.aegissofttech.com/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Aegis Soft Tech",
+    "slug": "aegis-dotnet",
+    "url": "https://www.aegissofttech.com/careers/dotnet-jobs",
+    "evidence": [
+      "https://www.aegissofttech.com/careers/dotnet-jobs",
+      "https://www.aegissofttech.com/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Aegis Soft Tech",
+    "slug": "aegis-big-data",
+    "url": "https://www.aegissofttech.com/careers/big-data-jobs",
+    "evidence": [
+      "https://www.aegissofttech.com/careers/big-data-jobs",
+      "https://www.aegissofttech.com/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Aegis Soft Tech",
+    "slug": "aegis-dynamics-365",
+    "url": "https://www.aegissofttech.com/careers/dynamics-365-jobs",
+    "evidence": [
+      "https://www.aegissofttech.com/careers/dynamics-365-jobs",
+      "https://www.aegissofttech.com/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Aegis Soft Tech",
+    "slug": "aegis-seo",
+    "url": "https://www.aegissofttech.com/careers/seo-jobs",
+    "evidence": [
+      "https://www.aegissofttech.com/careers/seo-jobs",
+      "https://www.aegissofttech.com/careers"
+    ]
+  },
+  {
+    "company": "LogiNext",
+    "slug": "loginext",
+    "url": "https://loginext.hire.trakstar.com/",
+    "provider": "static",
+    "evidence": [
+      "https://www.loginextsolutions.com/careers",
+      "https://loginext.hire.trakstar.com/",
+      "https://loginext.hire.trakstar.com/jobs/fk0jrmm/",
+      "https://loginext.hire.trakstar.com/jobs/fk028jb/"
+    ]
+  },
+  {
+    "company": "Ninjacart",
+    "slug": "ninjacart",
+    "url": "https://ninjacart.freshteam.com/jobs",
+    "provider": "static",
+    "evidence": [
+      "https://ninjacart.com/careers/",
+      "https://ninjacart.freshteam.com/jobs",
+      "https://ninjacart.freshteam.com/jobs/Doy_p4CnkDuE/record-to-report-bangalore",
+      "https://ninjacart.freshteam.com/jobs/1d8yS9-LquXv/sales-hrbp"
+    ]
+  },
+  {
+    "company": "BookMyShow",
+    "slug": "bookmyshow",
+    "url": "https://bookmyshow.hire.trakstar.com/",
+    "provider": "static",
+    "evidence": [
+      "https://bookmyshow.hire.trakstar.com/",
+      "https://bookmyshow.hire.trakstar.com/jobs/fk0z4hp/",
+      "https://bookmyshow.hire.trakstar.com/jobs/fk0za98/"
+    ]
+  },
+  {
+    "company": "Whatfix",
+    "slug": "whatfix",
+    "url": "https://whatfix101.hire.trakstar.com/",
+    "provider": "static",
+    "evidence": [
+      "https://whatfix101.hire.trakstar.com/",
+      "https://whatfix101.hire.trakstar.com/jobs/fk0zcnq/",
+      "https://whatfix101.hire.trakstar.com/jobs/fk0zfub/"
+    ]
+  },
+  {
+    "company": "MoEngage",
+    "slug": "moengage",
+    "url": "https://moengage.hire.trakstar.com/",
+    "provider": "static",
+    "evidence": [
+      "https://moengage.hire.trakstar.com/",
+      "https://moengage.hire.trakstar.com/jobs/fk0ss6a/",
+      "https://moengage.hire.trakstar.com/jobs/fk0zrdr/"
+    ]
+  },
+  {
+    "company": "Exotel",
+    "slug": "exotel",
+    "url": "https://exotel.hire.trakstar.com/",
+    "provider": "static",
+    "evidence": [
+      "https://exotel.hire.trakstar.com/",
+      "https://exotel.hire.trakstar.com/jobs/fk0za9i/",
+      "https://exotel.hire.trakstar.com/jobs/fk0zcvh/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "fibe-software-engineer",
+    "company": "Fibe",
+    "url": "https://www.fibe.in/careers/software-engineer/",
+    "evidence": [
+      "https://www.fibe.in/careers/software-engineer/",
+      "https://www.fibe.in/careers/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "fibe-qa-lead-automation-and-manual-testing",
+    "company": "Fibe",
+    "url": "https://www.fibe.in/careers/qa-lead-automation-and-manual-testing/",
+    "evidence": [
+      "https://www.fibe.in/careers/qa-lead-automation-and-manual-testing/",
+      "https://www.fibe.in/careers/"
+    ]
+  },
+  {
+    "company": "Indium Software",
+    "slug": "indiumsoft",
+    "provider": "zoho",
+    "evidence": [
+      "https://www.indium.tech/",
+      "https://indiumsoft.zohorecruit.com/jobs/Careers",
+      "https://indiumsoft.zohorecruit.com/jobs/Careers/668572000065924040/Senior-Test-Engineer?source=CareerSite"
+    ]
+  },
+  {
+    "company": "Pepper Content",
+    "slug": "peppercontent",
+    "url": "https://peppercontent-talent.freshteam.com/jobs",
+    "provider": "static",
+    "evidence": [
+      "https://peppercontent-talent.freshteam.com/jobs",
+      "https://peppercontent-talent.freshteam.com/jobs/7Y3ZjXzWjuE8/sales-enablement-lead",
+      "https://peppercontent-talent.freshteam.com/jobs/NVAsTLKk5p6X/cs-pm-bfsi"
+    ]
+  },
+  {
+    "company": "HCLTech",
+    "provider": "himalayas",
+    "slug": "hcltech",
+    "evidence": [
+      "https://www.hcltech.com",
+      "https://himalayas.app/companies/hcltech",
+      "https://himalayas.app/companies/hcltech/jobs/sme-citrix-virtual-desktops-essentials-in"
+    ]
+  },
+  {
+    "company": "Pythian",
+    "provider": "himalayas",
+    "slug": "pythian",
+    "evidence": [
+      "https://www.pythian.com",
+      "https://himalayas.app/companies/pythian",
+      "https://himalayas.app/companies/pythian/jobs/oracle-database-consultant-8664151473"
+    ]
+  },
+  {
+    "company": "Zeta Suite",
+    "provider": "himalayas",
+    "slug": "zeta-suite",
+    "evidence": [
+      "https://careers.zeta.tech",
+      "https://himalayas.app/companies/zeta-suite",
+      "https://himalayas.app/companies/zeta-suite/jobs/intern"
+    ]
+  },
+  {
+    "company": "Indeed",
+    "provider": "himalayas",
+    "slug": "indeed-jobs",
+    "evidence": [
+      "https://www.indeed.jobs",
+      "https://himalayas.app/companies/indeed-jobs",
+      "https://himalayas.app/companies/indeed-jobs/jobs/software-engineer-ii"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "zones",
+    "company": "Zones",
+    "url": "https://jobs.jobvite.com/zones/jobs",
+    "evidence": [
+      "https://jobs.jobvite.com/zones/jobs",
+      "https://jobs.jobvite.com/zones/job/o8bvAfw8",
+      "https://jobs.jobvite.com/zones/job/oWhfAfwM"
+    ]
+  },
+  {
+    "company": "Cognizant",
+    "provider": "himalayas",
+    "slug": "cognizant",
+    "evidence": [
+      "https://www.cognizant.com",
+      "https://himalayas.app/companies/cognizant",
+      "https://himalayas.app/companies/cognizant/jobs/workday-hcm-compensation-advanced-compensation-talent-principal-consultant"
+    ]
+  },
+  {
+    "company": "Onedirect",
+    "provider": "himalayas",
+    "slug": "onedirect",
+    "evidence": [
+      "https://onedirect.in",
+      "https://himalayas.app/companies/onedirect",
+      "https://himalayas.app/companies/onedirect/jobs/software-development-engineer-sde-3-8456173934"
+    ]
   }
 ]

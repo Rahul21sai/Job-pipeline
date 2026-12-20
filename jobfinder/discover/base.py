@@ -75,8 +75,10 @@ class JobPosting:
     def fingerprint(self) -> str:
         if self.source == "jobsinblr" and re.fullmatch(r"[0-9]+", self.board_posting_id or ""):
             return "jobsinblr:" + self.board_posting_id
-        if self.source in {"himalayas", "remotive", "remoteok", "weworkremotely"} and self.board_posting_id:
-            return self.source + ":" + hashlib.sha256(self.board_posting_id.encode()).hexdigest()[:32]
+        # A tenant query and the general Himalayas search can yield the same GUID.
+        feed = "himalayas" if self.source.startswith("himalayas:") else self.source
+        if feed in {"himalayas", "remotive", "remoteok", "weworkremotely"} and self.board_posting_id:
+            return feed + ":" + hashlib.sha256(self.board_posting_id.encode()).hexdigest()[:32]
         identity = employer_identity(self.source, self.url,
                                      self.board_posting_id or self.req_id)
         if not identity and self.source in {"clanx", "earlyapply"} and self.board_posting_id:

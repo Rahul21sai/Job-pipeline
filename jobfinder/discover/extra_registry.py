@@ -35,6 +35,9 @@ class Board:
         return f"{self.provider}:{self.slug}"
 
     def fetch(self):
+        if self.provider == "himalayas":
+            from . import himalayas
+            return himalayas.company_jobs(self.slug, self.company)
         if self.provider == "workday":
             return workday.jobs(self.slug, self.shard, self.site, self.company, configured_board=True)
         if self.provider == "darwinbox":
@@ -44,7 +47,9 @@ class Board:
             return oracle_hcm.jobs(f"{self.slug}.fa.{self.region}.oraclecloud.com", self.site,
                                    self.company, limit=100)
         if self.provider == "static":
-            from . import hosted_careers, static_jobs
+            from . import alternate_hosted, hosted_careers, static_jobs
+            if self.slug in alternate_hosted.TARGETS:
+                return alternate_hosted.jobs(self.url, self.company, self.slug)
             if self.slug in hosted_careers.TARGETS:
                 return hosted_careers.jobs(self.url, self.company, self.slug)
             return static_jobs.jobs(self.url, self.company, self.slug)
@@ -73,6 +78,10 @@ def _board(raw):
     spaced = provider == "ashby" and len(slug) <= 100 and re.fullmatch(
         r"[A-Za-z0-9][A-Za-z0-9_.-]*(?: [A-Za-z0-9][A-Za-z0-9_.-]*)+", slug)
     if not company or not (spaced or re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}", slug)):
+        return None
+    if provider == "himalayas":
+        if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+            return Board(provider, slug, company)
         return None
     if provider == "darwinbox":
         from . import darwinbox
@@ -185,6 +194,8 @@ def load(config_module=config):
     selected = []
     for entry in raw:
         board = _board(entry)
+        if board and board.provider == "himalayas" and not getattr(config_module, "HIMALAYAS_ENABLED", False):
+            continue
         if board and board.key.casefold() not in used:
             used.add(board.key.casefold())
             selected.append(board)

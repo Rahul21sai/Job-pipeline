@@ -37,6 +37,8 @@ def listing(guid, **changes):
 def test_keyless_country_search_uses_short_pages_and_preserves_source(monkeypatch):
     calls = []
     waits = []
+    monkeypatch.setattr(himalayas, "_next_request", 0.0)
+    monkeypatch.setattr(himalayas.time, "monotonic", lambda: 100.0)
     first = listing("india")
     pages = [
         [first],

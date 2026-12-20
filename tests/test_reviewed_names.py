@@ -21,6 +21,13 @@ ILINK = "https://www.ilink-digital.com/careers/jobs/technical-architect"
     ("Quizizz", "https://quizizz.com", "lever:Wayground"),
     ("Sendinblue", "https://www.sendinblue.com", "lever:brevo"),
     ("ConvertKit", "https://convertkit.com", "ashby:kit"),
+    ("Herjavec Group", "https://www.herjavecgroup.com", "lever:cyderes"),
+    ("LogMeIn", "https://www.logmein.com", "workday:goto"),
+    ("Zeta Suite", "https://careers.zeta.tech", "lever:zeta"),
+    ("HCL Technologies", "https://www.hcltech.com", "himalayas:hcltech"),
+    ("Reliance Jio", "https://careers.jio.com", "static:jio"),
+    ("EarlySalary", "https://fibe.in/careers", "static:fibe-software-engineer"),
+    ("EarlySalary", "https://fibe.in/careers", "static:fibe-qa-lead-automation-and-manual-testing"),
 ])
 def test_renamed_boards_require_the_reviewed_seed_and_active_tenant(label, domain, source):
     from tools.reconcile_sources import reconcile
