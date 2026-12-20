@@ -583,9 +583,24 @@ def _page_loop(stop):
         stop.wait(POLL_SECONDS)
 
 
+def _improvement_loop(stop):
+    """Keep optional source review off the board and page scheduling paths."""
+    while not stop.is_set():
+        try:
+            if (not config.hosted() and config.DB_PATH == config.ROOT / "data" / "jobfinder.db"
+                    and (config.ROOT / "private/company-review/improve-enabled").is_file()):
+                from . import source_improvement
+                source_improvement.tick(stop)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Source review deferred (%s)", type(exc).__name__)
+        stop.wait(60)
+
+
 def _loop(stop):
     pages = Thread(target=_page_loop, args=(stop,), name="roletrail-page-scheduler", daemon=True)
     pages.start()
+    improve = Thread(target=_improvement_loop, args=(stop,), name="roletrail-source-review", daemon=True)
+    improve.start()
     try:
         while not stop.is_set():
             try:
@@ -596,6 +611,7 @@ def _loop(stop):
     finally:
         stop.set()
         pages.join(timeout=1)
+        improve.join(timeout=1)
 
 
 def start_worker():

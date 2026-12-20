@@ -1,7 +1,7 @@
 """Only explicitly reviewed employer sources join the local discovery inventory.
 
 A company homepage, scraped link or inferred token is not itself approval to
-poll. Only maintained registries under data/targets are accepted here.
+poll. Local additions must also pass the source reviewer's tenant checks.
 """
 from __future__ import annotations
 
@@ -114,6 +114,40 @@ def _board(raw):
     return None
 
 
+def reviewed_board(entry):
+    """Permit only exact employer names on supported, non-blocked public boards."""
+    board = _board(entry)
+    if not board or board.provider not in {
+            "greenhouse", "lever", "ashby", "workable", "smartrecruiters", "breezy",
+            "bamboohr", "keka", "zoho", "zoho-in"}:
+        return None
+    def normalized(name):
+        return re.sub(r"[- ._]", "", name.casefold())
+    if (len(normalized(board.slug)) < 4 or normalized(board.slug) != normalized(board.company)
+            or board_registry.board_info(board.provider, board.slug)[1]):
+        return None
+    return board
+
+
+def _add_local(raw):
+    folder = config.ROOT / "private" / "company-review"
+    path = folder / "improved-boards.json"
+    if not path.is_file():
+        return
+    try:
+        local = json.loads(path.read_text(encoding="utf8"))
+        decisions = folder / "decisions.json"
+        denied = json.loads(decisions.read_text(encoding="utf8")) if decisions.exists() else {}
+        if isinstance(local, list) and isinstance(denied, dict):
+            excluded = {k.casefold() for k in denied}
+            for entry in local:
+                board = reviewed_board(entry)
+                if board and board.key.casefold() not in excluded:
+                    raw.append(entry)
+    except (ValueError, OSError):
+        return
+
+
 def load(config_module=config):
     """Return new boards only. Preserve case for calls while comparing keys case-insensitively."""
     data = getattr(config_module, "DATA_DIR", None)
@@ -132,6 +166,8 @@ def load(config_module=config):
                 raw.extend(extra)
         except (ValueError, OSError):
             pass
+    if config_module is config and config.DB_PATH == config.ROOT / "data" / "jobfinder.db":
+        _add_local(raw)
     registry = board_registry.load()
     used = {f"workday:{tenant}".casefold() for tenant, *_ in workday.SEEDS}
     for kind in board_registry.PLATFORMS:

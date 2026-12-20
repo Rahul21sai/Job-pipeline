@@ -92,7 +92,7 @@ def additional_sites():
     groups = [(kind, manifest.get(kind, {})) for kind in ("careers_link", "startup")
               if isinstance(manifest, dict)]
     for filename in ("alternate-sites.json", "additional-sites.json", "startup-sites.json",
-                     "recovered-sites.json", "crawl-sites.json"):
+                     "recovered-sites.json", "crawl-sites.json", "improved-sites.json"):
         groups.append(("startup" if filename == "startup-sites.json" else "careers_link",
                        _read(root() / filename)))
     seen = set()

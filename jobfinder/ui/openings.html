@@ -8,6 +8,9 @@
 #finder .bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:16px 0}
 #finder .bar input{accent-color:var(--rt-accent)}
 #finder .bar select{background:var(--rt-surface);color:inherit;font:inherit;padding:7px;border:1px solid var(--rt-border);border-radius:6px}
+#finder #selected,#finder #saved-filters{overflow-wrap:anywhere}
+#finder #saved-filters{margin:-6px 0 16px}
+#finder #apply-saved{margin-left:6px}
 #finder .choices{display:flex;flex-direction:column;gap:5px}
 #finder .choices a{padding:8px;border-radius:6px;display:flex;justify-content:space-between;gap:10px;color:var(--rt-secondary)}
 #finder .choices a[aria-current=page]{color:var(--rt-accent);background:var(--rt-soft)}
@@ -38,7 +41,11 @@
 <option value="7">Posted in the last 7 days</option>
 <option value="20">Posted in the last 20 days</option>
 </select>
-<a id="reset" href="/openings" hidden>Clear filters</a><span id="selected"></span></div>
+<span id="selected" hidden></span>
+<button type="button" id="save-filters" hidden title="Start Fresh openings with these filters in this browser">Save filters</button>
+<button type="button" id="reset" hidden>Clear filters</button></div>
+<p id="saved-filters" hidden><span id="save-message" role="status"></span>
+<a id="apply-saved" hidden>Use saved filters</a></p>
 <div class="search-layout">
 <aside><nav class="choices" aria-label="Opening sources"></nav>
 <p id="reach"></p><a href="/resources?group=companies">Browse the company list ↗</a></aside>
@@ -50,7 +57,7 @@
 <a id="reload" href="/openings">Reload page</a></p>
 <noscript>These are the saved results for this page. Turn on JavaScript to filter or change pages.</noscript>
 <ol id="results"></ol>
-<div class="empty" hidden><h3>No matching openings in this view</h3><a href="/openings">See all recent listings</a></div>
+<div class="empty" hidden><h3>No matching openings in this view</h3><a href="/openings?scope=all">See all recent listings</a></div>
 <nav class="pager" hidden><button id="previous">Previous</button><button id="next">Next</button></nav>
 </section></div></main>
 <script>/* SCRIPT */</script>

@@ -308,7 +308,8 @@ def test_receipt_deadline_origin_and_recycled_roles(tmp_path):
 
 
 @pytest.mark.parametrize("finished", [True, False])
-def test_hourly_page_watch_promotes_only_complete_runs(monkeypatch, finished):
+def test_hourly_page_watch_promotes_only_complete_runs(monkeypatch, tmp_path, finished):
+    monkeypatch.setattr(source_watch, "root", lambda: tmp_path)
     actions = []
 
     async def scan(stop):

@@ -32,3 +32,57 @@ Keep the reviewed plan at `private/firecrawl-review/eligibility.jsonl`, one reco
 Run `python -m tools.firecrawl_review` to inspect local captures. This path requires no key. For a separately authorized paid review, store `FIRECRAWL_API_KEY=` followed by the key in the ignored file `private/firecrawl.env`. Run `python -m tools.firecrawl_review --firecrawl --limit 10` for up to ten page requests. The run checks available credits, observes publisher access policies and records requested URLs before sending them. An interrupted request stays marked to avoid duplicate charges. Compare the private JSONL results with the provider dashboard before manually retrying a failed request.
 
 The hourly collector never spends Firecrawl credits. Both review modes produce candidate links. Confirm employer identity, individual vacancy links and the adapter response before adding a board to the hourly registry.
+
+## Recurring coverage checks
+
+[Fresh openings](http://127.0.0.1:8765/openings?scope=companies) shows job cards linked to the supplied company records. [Source Health](http://127.0.0.1:8765/coverage) shows the last measured coverage, recent gains, losses and leading reasons for gaps. Each label counts once even if several boards serve it. A single posting may match more than one supplied label, for example a company and its India record. Unique job totals count it once.
+
+For a morning review, start with [India and early-career titles](http://127.0.0.1:8765/openings?scope=companies&india=true&early=true). Set the role, location or posting window and click **Save filters**. An unfiltered visit to Fresh openings restores those filters in that browser. A shared URL overrides them. Clear filters to forget the saved search. The title heuristic can miss relevant roles. A recent sighting means a collector saw the listing within 24 hours. Check the employer's date, details and eligibility before applying.
+
+### What runs
+
+```mermaid
+flowchart TD
+  S[Hourly local schedule] --> B[Employer boards and job feeds]
+  S --> W[Public pages and access policies]
+  W --> C[Approved captures and optional Crawl4AI extraction]
+  C --> V[Verify individual job details]
+  B --> M[Ingest and deduplicate]
+  V --> M
+  M --> D[Fresh openings and company filters]
+  D --> H[Compare coverage after completed scans]
+  H --> U[Source Health and private company report]
+  H --> Q[Prioritize gaps and regressions]
+  C --> Q
+  W --> Q
+  Q --> E{Independent source check}
+  E -->|Exact tenant and active posting IDs| B
+  E -->|Same employer with direct job links| W
+  E -->|Empty or temporary error| R[Retry when due]
+  R --> Q
+  E -->|Restricted or ambiguous| A[Hold for review]
+```
+
+1. The collector runs its board and page schedules independently. Page verification can queue an import while a board scan holds the writer lock. The pending import reuses its verified snapshot.
+2. Every minute a separate local thread looks for a newly completed scan with at least one successful source. It records the latest settled snapshot once per scan ID. Several completions between polls are measured together. The private report uses the same visibility and expiry checks as the dashboard. It retains up to 336 summary points. A loss can come from an expiry, a delisting, a failed check or a changed feed.
+3. At most once per hour the reviewer inspects fresh public receipts, including Crawl4AI results tied to the same capture. It rotates additional HTML inspection in groups of 96. Only links with one unambiguous owner enter the queue. Previously registered boards, manual destinations and restricted, stale or ambiguous evidence are excluded.
+4. A single worker claims up to 16 candidates per hour with a 15-minute lease. It rotates among employers, preferring direct evidence and coverage gaps when attempt times tie. Empty checks can return after a day. Temporary failures back off and move to review after four attempts. Restricted sources remain held. No paid scraping service, login, applications or notifications are invoked by this reviewer.
+5. A public board must have an exact normalized employer name and tenant, an allowed adapter, no block decision, and live postings whose IDs and URLs agree. A new same-employer career page must pass address and robots checks and return a titled job link. Redirects are held for review. Each accepted source enters the next applicable scheduled scan. Only successfully ingested, visible job postings affect coverage.
+
+### Local operations
+
+The existing collector, enabled board schedule and `private/company-review/enabled` are required. The local opt-in file is `private/company-review/improve-enabled`. Removing that file pauses new discovery and measurements. Existing registered sources remain scheduled. The optional Crawl4AI runtime uses its own `crawl-enabled` marker. Hosted and alternate database sessions cannot start the reviewer.
+
+Use `python -m jobfinder.source_improvement` from the local environment to run one due check. It shares the worker lock and the hourly limit. A running worker, disabled schedule or missing opt-in causes no requests. No web server request launches this review.
+
+| Local file under `private/` | What to inspect |
+| --- | --- |
+| `coverage-outcomes/latest.csv` | One row per company with job counts, change, gap, recent checks and links |
+| `coverage-outcomes/latest.json` and `trend.json` | Most recent summary and rolling history |
+| `company-review/improvement-status.json` | Measured scan ID, most recent review, candidate count, results and next eligible time |
+| `company-review/source-candidates.json` | Per-link evidence, decision, attempts and retry time |
+| `company-review/improved-sites.json` and `improved-boards.json` | Local additions after verification |
+| `company-review/verification-report.json` | Verified, queued or imported page details |
+| `company-review/crawl-status.json` | Extraction or browser progress and failures |
+
+If totals change, compare the company report to the previous scan, then check the board or page receipt. A page with no direct job links and an employer reporting zero jobs are different outcomes. A held source needs independent evidence of ownership or permitted public access. The workflow keeps ambiguous matches out of the dashboard and never guarantees an opening at every employer.

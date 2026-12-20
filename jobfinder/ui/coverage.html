@@ -30,6 +30,23 @@
   <div id="notice" hidden><p id="problem" role="alert"></p><button type="button" id="retry">Reload status</button></div>
   <div id="report" hidden>
     <p id="ingestion" hidden></p>
+    <section id="coverage-outcomes" aria-labelledby="outcome-label" hidden>
+      <div class="heading">
+        <h2 id="outcome-label">Coverage at last scan</h2>
+        <time id="outcome-date"></time>
+      </div>
+      <p><strong id="outcome-total"></strong> company records had recent openings.
+        <span id="outcome-change" hidden></span>
+      </p>
+      <div id="outcome-reasons" hidden>
+        <strong>Top gaps</strong>
+        <ul id="outcome-gaps"></ul>
+      </div>
+      <div class="actions">
+        <a href="/openings?scope=companies">Fresh openings</a>
+        <a href="/openings?scope=companies&amp;india=true">India openings</a>
+      </div>
+    </section>
     <section id="company-matches" aria-labelledby="matches-label" hidden>
       <div class="heading">
         <h2 id="matches-label">Company matches · last 24 hours</h2>

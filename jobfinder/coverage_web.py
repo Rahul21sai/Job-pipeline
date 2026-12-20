@@ -1,7 +1,9 @@
 """Private V1 source health, manual refresh and resource directory."""
 
 import csv
+from datetime import datetime
 import json
+import re
 import sqlite3
 import threading
 
@@ -131,6 +133,32 @@ def _company_matches():
     return {"all": breakdown(registry), "careers": breakdown(careers)}
 
 
+def _outcomes():
+    """Publish only the last completed comparison, never its private report or run ID."""
+    from . import coverage_outcomes
+
+    data = coverage_outcomes.latest()
+    fields = ("companies", "matched", "recovered", "regressed")
+    if not isinstance(data, dict) or any(type(data.get(k)) is not int or data[k] < 0 for k in fields):
+        return None
+    try:
+        checked = datetime.fromisoformat(data.get("checked_at"))
+    except (TypeError, ValueError):
+        return None
+    if (not checked.tzinfo or not data["companies"] or data["matched"] > data["companies"]
+            or data["recovered"] > data["matched"]
+            or data["regressed"] > data["companies"] - data["matched"]):
+        return None
+    gaps = data.get("gap_reasons")
+    candidates = [(reason, count) for reason, count in (gaps.items() if isinstance(gaps, dict) else ())
+                  if isinstance(reason, str) and re.fullmatch(r"[a-zA-Z ]{1,80}", reason)
+                  and type(count) is int and 0 < count <= data["companies"] - data["matched"]]
+    top = sorted(candidates, key=lambda pair: (-pair[1], pair[0]))[:3]
+    return {**{k: data[k] for k in fields}, "checked_at": checked.isoformat(),
+            "compared": type(data.get("previous_matched")) is int,
+            "top_gaps": [{"reason": reason, "count": count} for reason, count in top]}
+
+
 @router.get("/coverage", response_class=HTMLResponse)
 def health():
     return coverage_ui.page()
@@ -147,6 +175,7 @@ def status(request: Request):
             report["workers"] = {}
     report["page_checks"] = search_status_data()
     report["company_matches"] = _company_matches()
+    report["outcomes"] = _outcomes()
     baseline = coverage._path().with_name("coverage-baseline.json")
     if baseline.is_file() and config.DB_PATH == config.ROOT / "data/jobfinder.db":
         try:

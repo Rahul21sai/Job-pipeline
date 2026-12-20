@@ -30,6 +30,12 @@ header, .heading, .caption, #notice {justify-content:space-between;flex-wrap:wra
 #content #ingestion {margin-top:14px;font-size:13px;font-variant-numeric:tabular-nums}
 #content #watch-setup {margin-top:16px;padding:12px 14px;background:var(--rt-soft);border-radius:7px;font-size:13px;overflow-wrap:anywhere}
 #watch-setup code {font:12px var(--rt-mono)}
+#content #coverage-outcomes {display:grid;gap:8px;padding:14px 16px;background:var(--rt-soft);border:0;border-radius:8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#coverage-outcomes :is(time,#outcome-change,#outcome-reasons) {font-size:13px;color:var(--rt-muted)}
+#coverage-outcomes #outcome-date.late {color:var(--rt-warning-text)}
+#outcome-reasons,#outcome-gaps {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+#outcome-gaps {margin:0;padding:0;list-style:none}
+#outcome-gaps strong {color:var(--rt-ink);margin-right:4px}
 #company-matches label {display:flex;align-items:center;gap:6px;max-width:100%;font-size:13px;color:var(--rt-muted)}
 #match-scope {min-width:0;padding:6px 8px;border:1px solid var(--rt-control);border-radius:6px;background:var(--rt-surface)}
 #match-table thead th:nth-child(n+2):nth-child(-n+4) {width:16%;text-align:right}
@@ -87,6 +93,9 @@ tbody small {display:block;color:var(--rt-muted);font-size:12px;margin-top:2px}
   .toolbar {justify-content:space-between}
 }
 @media (max-width:670px) {
+  #outcome-gaps {display:grid;width:100%}
+  #outcome-change {display:block;margin-top:4px}
+  #coverage-outcomes .actions {margin-top:0;gap:6px 14px;justify-content:flex-start}
   #match-rows tr {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   #match-rows .count {flex-direction:column;gap:2px}
   #match-rows .time::before {content:"Last job seen · "}

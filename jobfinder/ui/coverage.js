@@ -187,7 +187,32 @@
       ? ' · Every ' + info.interval_minutes + ' min' : ' · Page checks paused');
   }
 
+  function renderOutcomes(data, interval) {
+    const panel = byId('coverage-outcomes');
+    panel.hidden = true;
+    if (!data || !Number.isFinite(Date.parse(data.checked_at))) return;
+    const stamp = byId('outcome-date'), warning = ageWarning(data.checked_at, interval);
+    stamp.dateTime = data.checked_at;
+    stamp.textContent = dates.format(new Date(data.checked_at)) + (warning ? ' · ' + warning : '');
+    stamp.classList.toggle('late', Boolean(warning));
+    byId('outcome-total').textContent = numbers.format(data.matched) + ' of ' + numbers.format(data.companies);
+    const changes = byId('outcome-change');
+    changes.hidden = !data.compared;
+    changes.textContent = data.compared ? 'Since the previous scan, ' + numbers.format(data.recovered)
+      + ' gained matches and ' + numbers.format(data.regressed) + ' lost all matches.' : '';
+    const gaps = byId('outcome-gaps');
+    gaps.replaceChildren();
+    for (const gap of data.top_gaps || []) {
+      const item = el('li');
+      item.append(el('strong', numbers.format(gap.count)), gap.reason);
+      gaps.append(item);
+    }
+    byId('outcome-reasons').hidden = !gaps.childElementCount;
+    panel.hidden = false;
+  }
+
   function render(data) {
+    renderOutcomes(data.outcomes, data.interval_minutes);
     renderPages(data.page_checks);
     renderMatches(data.company_matches);
     report = data;

@@ -8,7 +8,53 @@
     if (cls) node.className = cls;
     return node;
   };
-  const filters = new URLSearchParams(location.search);
+  let filters = new URLSearchParams(location.search);
+  const filterKey = 'roletrail-openings-filters-v1';
+  // Persist only this view's filters. The query covers role, company and location,
+  // while an exact employer can also arrive from a company-list link.
+  function preference(params, query = params.get('q') || '') {
+    const next = new URLSearchParams(), employer = params.get('employer') || '';
+    const scope = params.get('scope') || 'all', days = params.get('posted_days') || '0';
+    if (query.length > 160 || employer.length > 220 || !['0','1','7','20'].includes(days) ||
+        !['all','companies','details','boards','feeds','pilot'].includes(scope)) return '';
+    if (query.trim()) next.set('q',query.trim());
+    if (employer) next.set('employer',employer);
+    if (scope !== 'all') next.set('scope',scope);
+    for (const flag of ['india','early']) {
+      if (params.get(flag) === 'true') next.set(flag,'true');
+    }
+    if (days !== '0') next.set('posted_days',days);
+    return next.toString();
+  }
+  let saved = '', storageError = '';
+  try {
+    const stored = localStorage.getItem(filterKey);
+    if (stored && stored.length < 5000) saved = preference(new URLSearchParams(stored));
+  } catch { /* Local storage is optional. Search always works without it. */ }
+  // A bookmarked or shared URL always wins, even if it explicitly selects all jobs.
+  const restoring = !location.search && !!saved;
+  if (restoring) {
+    filters = new URLSearchParams(saved);
+    history.replaceState(null,'','/openings?' + saved);
+  }
+  function showPreference() {
+    const draft = preference(filters, find('#query').value), current = saved && draft === saved;
+    const save = find('#save-filters'), reset = find('#reset'), apply = find('#apply-saved');
+    save.hidden = false;
+    save.disabled = !draft || !!current;
+    save.textContent = current ? 'Filters saved' : saved ? 'Update saved filters' : 'Save filters';
+    reset.hidden = !(saved || draft || preference(filters));
+    reset.textContent = saved ? 'Clear filters and saved search' : 'Clear filters';
+    const args = new URLSearchParams(saved);
+    const dateOption = Array.from(find('#posted').options).find(option => option.value === args.get('posted_days'));
+    const summary = [args.get('q'), args.get('employer'), names[args.get('scope')] ||
+      (args.get('scope') === 'pilot' ? 'Pilot companies' : ''), args.has('india') && 'India locations',
+      args.has('early') && 'Early-career titles', dateOption?.textContent].filter(Boolean).join(' · ');
+    find('#saved-filters').hidden = !saved && !storageError;
+    find('#save-message').textContent = storageError || (saved ? 'Saved in this browser · ' + summary : '');
+    apply.hidden = !saved || !!current;
+    apply.href = '/openings?' + saved;
+  }
   let request, retryTimer;
   const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   function entry(job) {
@@ -47,8 +93,9 @@
     if (find('#posted').value !== '0') notes.push('Dates use the publisher’s calendar date and today in India. Undated roles are hidden.');
     find('#filter-note').textContent = notes.join(' ');
     find('#filter-note').hidden = !notes.length;
-    find('#reset').hidden = !(filters.get('employer') || filters.get('q') || find('#india').checked || notes.length || scope !== 'all');
+    find('#selected').hidden = !filters.get('employer');
     find('#selected').textContent = filters.get('employer') || '';
+    showPreference();
     const results = find('#results'), hasRows = !!results.querySelector('li');
     results.setAttribute('aria-busy', 'true');
     find('#total').textContent = hasRows ? 'Updating… Showing saved results.' : 'Preparing the local job list…';
@@ -141,6 +188,37 @@
     }
   }
   find('#lookup').onsubmit=e=>{e.preventDefault();filters.set('q',find('#query').value.trim());change(0);};
+  find('#query').oninput = showPreference;
+  find('#save-filters').onclick = () => {
+    const query = find('#query').value.trim(), next = preference(filters,query);
+    if (!next) return;
+    try {
+      localStorage.setItem(filterKey,next);
+      saved = next;
+      storageError = '';
+    } catch {
+      storageError = 'This browser could not save the filters. You can bookmark the search URL.';
+    }
+    if (query !== (filters.get('q') || '')) {
+      filters.set('q',query);
+      change(0);
+    } else showPreference();
+  };
+  find('#reset').onclick = () => {
+    storageError = '';
+    if (saved) {
+      try {
+        localStorage.removeItem(filterKey);
+        saved = '';
+      } catch {
+        storageError = 'Filters cleared for this visit. This browser could not remove the saved search.';
+      }
+    }
+    filters = new URLSearchParams();
+    history.pushState(null,'',saved ? '/openings?scope=all' : '/openings');
+    load();
+    find('#query').focus();
+  };
   find('#india').onchange=e=>{filters.set('india',String(e.target.checked));change(0);};
   find('#early').onchange=e=>{filters.set('early',String(e.target.checked));change(0);};
   find('#posted').onchange=e=>{filters.set('posted_days',e.target.value);change(0);};
@@ -154,5 +232,7 @@
     if (root.dataset.initial) initial = JSON.parse(root.dataset.initial);
   } catch { /* Fall back to a fresh search if the embedded response is incomplete. */ }
   delete root.dataset.initial;
-  load(initial);
+  // The embedded first page belongs to the URL that reached the server.
+  // A restored preference needs fresh results. Keep the first paint until they arrive.
+  load(restoring ? null : initial);
 })();

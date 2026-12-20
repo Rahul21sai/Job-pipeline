@@ -109,7 +109,9 @@ def _regional_owner(row, registry):
     return None
 
 
-@lru_cache(maxsize=32768)
+# A sequential rebuild must fit in the LRU. Otherwise the first misses of a
+# 36,000-card pass evict the URLs needed later in the same pass.
+@lru_cache(maxsize=65536)
 def _posting_key(raw):
     # Successive hourly sweeps usually contain the same URLs. Cache only the
     # deterministic URL work, never the posting's evidence or availability.
@@ -150,10 +152,11 @@ def _index():
                       WHERE j.fingerprint IS NOT NULL AND
                       (j.delisted_at IS NOT NULL OR j.status IN ('archived','closed','expired','withdrawn')))"""
             query += " ORDER BY c.first_seen DESC, c.id DESC"
+            providers = market._OFFICIAL | market._DISCOVERY
             for row in conn.execute(query):
                 source = row["source"]
                 provider = source.partition(":")[0]
-                if (provider not in market._OFFICIAL | market._DISCOVERY or not row["company"]
+                if (provider not in providers or not row["company"]
                         or not row["title"] or _POOL.search(row["title"])):
                     continue
                 url = _posting_key(row["url"])
@@ -272,6 +275,8 @@ def _build(future, identity):
     """Only one builder per catalog generation. Never hold the mutex during SQLite or URL work."""
     try:
         result = _index()
+        if _revision() != identity:
+            raise TimeoutError("The catalog changed during the build.")
     except Exception as error:
         with _lock:
             if _cache.get("pending") is future:
@@ -279,15 +284,21 @@ def _build(future, identity):
         future.set_exception(error)
         return
     with _lock:
-        if _cache.get("pending") is future:
+        publish = _cache.get("pending") is future
+        if publish:
             _cache.update(identity=identity, result=result, expires=time.monotonic()+90)
             _cache.pop("pending")
+            _cache.pop("active", None)
+            _cache.pop("selection", None)
+    if not publish:
+        future.set_exception(TimeoutError("The catalog was invalidated during the build."))
+        return
+    # A complete API response need not wait for the optional disk preview.
+    future.set_result(result)
     try:
         _save_sample(identity, result)
     except (OSError, ValueError, TypeError, KeyError):
         pass  # A preview is optional. The complete index is already available.
-    finally:
-        future.set_result(result)
 
 
 def _request_snapshot(*, preview=False):
@@ -325,22 +336,35 @@ def prewarm():
 
 
 def _current(data):
-    """A listing can reach its closing time even during a short cache lifetime."""
+    """Reuse a visibility pass only until the first closing time or 24-hour cutoff."""
     registry, postings, _ = data
     now = time.time()
-    active = []
-    for entry in postings:
-        job, names = entry
+    with _lock:
+        cached = _cache.get("active") if _cache.get("result") is data else None
+    if cached and cached[0] <= now < cached[1]:
+        return cached[2]
+    next_expiry = float("inf")
+    active = None
+    for i, entry in enumerate(postings):
+        job, _ = entry
         try:
-            if (datetime.fromisoformat(job["last_seen"]).timestamp() <= now - DAY
-                    or (job.get("source_expires_at") is not None and job["source_expires_at"] <= now)):
-                continue
+            expires = datetime.fromisoformat(job["last_seen"]).timestamp() + DAY
+            if job.get("source_expires_at") is not None:
+                expires = min(expires, job["source_expires_at"])
         except (KeyError, ValueError, TypeError, OverflowError, OSError):
-            continue
-        active.append(entry)
-    if len(active) == len(postings):
-        return data
-    return registry, active, Counter(name for _, names in active for name in names)
+            expires = now
+        if expires <= now:
+            if active is None:
+                active = postings[:i]
+        else:
+            next_expiry = min(next_expiry, expires)
+            if active is not None:
+                active.append(entry)
+    result = data if active is None else (registry, active, Counter(n for _, names in active for n in names))
+    with _lock:
+        if _cache.get("result") is data:
+            _cache["active"] = (now, next_expiry, result)
+    return result
 
 
 def snapshot(*, timeout=10):
@@ -372,30 +396,14 @@ def _recent_date(value, today, days):
         return False
 
 
-def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0, early=False, *, preview=False):
-    refreshing = False
-    sample = False
-    if preview:
-        current, pending = _request_snapshot(preview=True)
-        if current is None:
-            try:
-                current = pending.result(timeout=2)
-            except (OSError, sqlite3.Error):
-                current = _saved_sample()
-                if not current or not current[1]:
-                    raise
-                sample = refreshing = True
-        else:
-            refreshing = pending is not None
-        registry, postings, counts = _current(current)
-    else:
-        registry, postings, counts = snapshot()
-    today = datetime.now(_INDIA).date()
-    terms = _label(q).replace("bangalore","bengaluru").split()
-    pilot = (set(pilot_pages(config.ROOT / "private/company-review"))
-             if not config.hosted() and config.DB_PATH == config.ROOT / "data/jobfinder.db" else set())
-    if scope not in ("all","companies","details","feeds","boards","pilot"):
-        raise ValueError("Unknown scope")
+def _select(postings, scope, employer, india, posted_days, early, terms, today, pilot):
+    # Only the most recent filter selection, shared across offsets. Never
+    # cache a preview sample or reuse results across posting generations.
+    key = (scope, employer, india, posted_days, early, terms, today, pilot)
+    with _lock:
+        previous = _cache.get("selection")
+    if previous and previous[0] is postings and previous[1] == key:
+        return previous[2]
     chosen = []
     groups = Counter()
     for job, names in postings:
@@ -424,6 +432,43 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
             groups["pilot"] += 1
         if scope in ("all",method) or (scope=="companies" and names) or (scope=="pilot" and in_pilot):
             chosen.append(job)
+    with _lock:
+        active = _cache.get("active")
+        if active and active[2][1] is postings:
+            _cache["selection"] = (postings, key, (chosen, groups))
+    return chosen, groups
+
+
+def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0, early=False, *, preview=False):
+    if scope not in ("all","companies","details","feeds","boards","pilot"):
+        raise ValueError("Unknown scope")
+    refreshing = False
+    sample = False
+    if preview:
+        current, pending = _request_snapshot(preview=True)
+        if current is None:
+            try:
+                current = pending.result(timeout=2)
+            except (OSError, sqlite3.Error):
+                current = _saved_sample()
+                if not current or not current[1]:
+                    raise
+                sample = refreshing = True
+        else:
+            refreshing = pending is not None
+        registry, postings, counts = _current(current)
+    else:
+        try:
+            registry, postings, counts = snapshot()
+        except TimeoutError:
+            # Give a cold full API request up to 45 seconds in total. Rejoin
+            # the shared builder, or its successor if the receipts changed.
+            registry, postings, counts = snapshot(timeout=35)
+    today = datetime.now(_INDIA).date()
+    terms = tuple(_label(q).replace("bangalore","bengaluru").split())
+    pilot = (frozenset(pilot_pages(config.ROOT / "private/company-review"))
+             if not config.hosted() and config.DB_PATH == config.ROOT / "data/jobfinder.db" else frozenset())
+    chosen, groups = _select(postings, scope, employer, india, posted_days, early, terms, today, pilot)
     offset = min(max(0,offset), max(len(chosen)-1,0)) // LIMIT * LIMIT
     results = []
     for job in chosen[offset:offset+LIMIT]:
