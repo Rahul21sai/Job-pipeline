@@ -98,6 +98,11 @@ async def run(base, strategy, browser=None, *, deadline=None):
     # Restore completed rows before spending the render budget on retries.
     # Each one still has to pass _load's capture and timestamp checks.
     rows.sort(key=lambda row: (row["company"], row["url"], row.get("checked_at")) not in previous)
+    attempt = os.environ.get("ROLETRAIL_CRAWL_ATTEMPT")
+    if attempt:
+        if not re.fullmatch(r"[a-f0-9]{32}", attempt):
+            raise ValueError("Invalid worker identifier")
+        out = out.with_suffix(f".{attempt}.pending")
     start = time.monotonic()
     with out.open("w", encoding="utf8") as stream:
         for row in rows:

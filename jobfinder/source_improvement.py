@@ -12,7 +12,7 @@ import time
 from tools import review_company_sources as review
 from . import config, coverage, coverage_outcomes, rendered_sources
 from . import source_candidates as candidates, source_watch as watch
-from .discover import ats_boards, base, extra_registry, listing_leads
+from .discover import ats_boards, base, extra_boards, extra_registry, listing_leads
 
 _BATCH = 16
 _INTERVAL = 3600
@@ -45,10 +45,15 @@ def _board(row, known):
     board = extra_registry.reviewed_board(entry)
     if not board:
         return "review", "Confirm the employer name and board tenant"
+    limited = False
     try:
         postings = board.fetch()
     except ats_boards.UnsupportedBoard:
         return "held", "Unsupported board"
+    except extra_boards.DetailLimit as exc:
+        if provider != "smartrecruiters" or not exc.postings:
+            return "retry", "Detail budget reached without verified postings"
+        postings, limited = exc.postings, True
     if not isinstance(postings, list):
         return "retry", "Unexpected board response"
     if not postings:
@@ -74,6 +79,8 @@ def _board(row, known):
         entries.append(entry)
         watch._write(path, entries)
     known.add(candidates._key(key))
+    if limited:
+        return "connected", f"Partial board check. {active} postings verified. More details due"
     return "connected", f"{active} board postings checked. Awaiting collection"
 
 
@@ -85,7 +92,9 @@ async def _check(row, owners, known, reviewer, bodies):
             or watch._manual(url) or not review._safe_url(source, url)):
         return "held", "Missing current, unambiguous employer evidence"
     if row["kind"] == "board":
-        return _board(row, known)
+        # Some synchronous adapters launch their own event loop. Keep each
+        # verification sequential while leaving the review loop unblocked.
+        return await asyncio.to_thread(_board, row, known)
     if (row["kind"] != "page" or not review.related(seed, url) or not candidates._page(url)
             or candidates._url(source, url) != url or url in owners):
         return "held", "Outside the original career site or already registered"
@@ -133,7 +142,10 @@ async def _batch(stop):
         try:
             state, reason = await _check(row, owners, known, reviewer, bodies)
         except Exception as exc:
-            if candidates._RESTRICTED.search(str(exc)):
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status in (404, 410):
+                state, reason = "review", "Confirm the replacement for an unavailable public link"
+            elif status in (401, 403, 429) or candidates._RESTRICTED.search(str(exc)):
                 state, reason = "held", "Access restriction or rate limit"
             else:
                 state, reason = "retry", "Temporary verification failure"

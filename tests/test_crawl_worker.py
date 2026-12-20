@@ -128,6 +128,26 @@ def test_budget_expiry_preserves_current_cached_rows(tmp_path, monkeypatch):
     assert list(crawl._lines(tmp_path / "crawl-css.jsonl")) == [cached]
 
 
+def test_worker_attempt_cannot_overwrite_published_results(tmp_path, monkeypatch):
+    import asyncio
+    token = "f" * 32
+    monkeypatch.setenv("ROLETRAIL_CRAWL_ATTEMPT", token)
+    row = _row()
+    crawl._write_lines(tmp_path / "crawl-input.jsonl", [row])
+    out = tmp_path / "crawl-css.jsonl"
+    old = dict(row, state="extracted", items=[])
+    crawl._write_lines(out, [old])
+    monkeypatch.setattr(worker, "_load", lambda *a: "<main/>")
+    asyncio.run(worker.run(tmp_path, None))
+    attempt = out.with_suffix(f".{token}.pending")
+    assert list(crawl._lines(attempt)) == [old]
+    attempt.write_bytes(b'{"ok":1}\n{"unfinished":')
+    assert list(crawl._lines(out)) == [old]
+    crawl._checkpoint(attempt, out)
+    attempt.write_bytes(b'{"late":1}\n')
+    assert list(crawl._lines(out)) == [{"ok": 1}]
+
+
 def test_actual_css_extraction_handles_comments_and_button():
     pytest.importorskip("crawl4ai")
     result = worker.extract(worker.strategy(), "https://example.org",

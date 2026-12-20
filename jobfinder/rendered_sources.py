@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
+from uuid import uuid4
 
 from . import config, source_watch as watch
 from .employer_jobs import pilot_pages as _pilot
@@ -132,6 +133,26 @@ class _WorkerExit(RuntimeError):
         super().__init__("Crawl4AI worker exited")
 
 
+def _checkpoint(temp, out):
+    """Take only flushed lines. A surviving interpreter cannot change this snapshot."""
+    if not temp.exists():
+        return
+    remaining = temp.stat().st_size
+    copy = temp.with_suffix(".snapshot")
+    try:
+        with temp.open("rb") as source, copy.open("wb") as target:
+            while remaining:
+                line = source.readline(remaining)
+                if not line.endswith(b"\n"):
+                    break
+                target.write(line)
+                remaining -= len(line)
+        if copy.stat().st_size:
+            watch._replace(copy, out)
+    finally:
+        copy.unlink(missing_ok=True)
+
+
 def _worker(mode, stop=None):
     env = {k: v for k, v in os.environ.items() if k.upper() in {
         "PATH", "HOME", "USERPROFILE", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "SYSTEMROOT",
@@ -142,18 +163,36 @@ def _worker(mode, stop=None):
     deadline = time.monotonic() + (1350 if mode == "browser" else 600)
     if mode == "css":
         env["ROLETRAIL_CSS_DEADLINE"] = str(deadline - 45)
+    # Windows venv launchers can exit before their interpreter. Give each
+    # attempt its own file. Only this process publishes the shared checkpoint.
+    attempt = env["ROLETRAIL_CRAWL_ATTEMPT"] = uuid4().hex
+    out = watch.root() / f"crawl-{mode}.jsonl"
+    temp = out.with_suffix(f".{attempt}.pending")
+    try:
+        return _run_worker(mode, env, script, deadline, stop, temp, out)
+    finally:
+        try:
+            temp.unlink(missing_ok=True)
+        except OSError:
+            pass  # An isolated file can still be held by a late child.
+
+
+def _run_worker(mode, env, script, deadline, stop, temp, out):
     with subprocess.Popen([str(runtime()), "-I", "-X", "utf8", str(script), mode], cwd=config.ROOT,
                           env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as worker:
         while worker.poll() is None:
             if (stop and stop.is_set()) or time.monotonic() > deadline:
                 worker.terminate()
+                _checkpoint(temp, out)
                 if stop and stop.is_set():
                     return False
                 raise TimeoutError("Crawl4AI worker timed out")
             time.sleep(0.5)
         if worker.returncode:
+            _checkpoint(temp, out)
             raise _WorkerExit(worker.returncode)
+        watch._replace(temp, out)
         return True
 
 

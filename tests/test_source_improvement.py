@@ -70,6 +70,38 @@ def test_no_unverified_board(folder, monkeypatch, found, state):
     assert not (folder / "improved-boards.json").exists()
 
 
+def test_review_can_call_adapter_that_runs_its_own_event_loop(folder, monkeypatch):
+    row = candidate(url="https://acme.zohorecruit.in/jobs/Careers", board_id="zoho-in:acme")
+    owners = {row["seed"]: [("Acme", "employer", "")]}
+
+    async def load():
+        return [posting(source="zoho-in:acme", url=row["url"] + "/123/engineer",
+                        board_posting_id="123")]
+
+    monkeypatch.setattr(loop.extra_registry.Board, "fetch", lambda self: asyncio.run(load()))
+    assert asyncio.run(loop._check(row, owners, set(), None, {}))[0] == "connected"
+    assert [b.key for b in loop.extra_registry.load()] == ["zoho-in:acme"]
+
+
+def test_capped_board_requires_verified_links_and_excludes_transport_errors(folder, monkeypatch):
+    row = candidate(url="https://careers.smartrecruiters.com/acme", board_id="smartrecruiters:acme")
+    jobs = [posting(source=row["board_id"], url="https://jobs.smartrecruiters.com/acme/123-engineer",
+                    board_posting_id="123")]
+    def limited(self):
+        raise loop.extra_boards.DetailLimit("Capped", jobs)
+    def outage(self):
+        raise loop.extra_boards.SearchError("Interrupted", jobs)
+    monkeypatch.setattr(loop.extra_registry.Board, "fetch", outage)
+    with pytest.raises(loop.extra_boards.SearchError):
+        loop._board(row, set())
+    monkeypatch.setattr(loop.extra_registry.Board, "fetch", limited)
+    assert loop._board(row, set())[0] == "connected"
+    jobs[0].board_posting_id = "456"
+    assert loop._board(row, set())[0] == "review"
+    jobs.clear()
+    assert loop._board(row, set())[0] == "retry"
+
+
 def test_identity_guards_precede_network(folder, monkeypatch):
     def fail(*a):
         pytest.fail("unexpected network call")
@@ -161,3 +193,17 @@ def test_batch_isolates_transient_failures(folder, monkeypatch):
     assert asyncio.run(loop._batch(Event())) == {"retry": 1, "empty": 1}
     assert seen == {"a": "retry", "b": "empty"}
     assert not (folder / "improved-boards.json").exists()
+
+
+@pytest.mark.parametrize("status, expected", [(404, "review"), (410, "review"), (429, "held"), (503, "retry")])
+def test_http_errors_have_bounded_retry_policy(folder, monkeypatch, status, expected):
+    from types import SimpleNamespace
+    monkeypatch.setattr(loop.watch, "inventory", lambda: {})
+    monkeypatch.setattr(loop.candidates, "due", lambda **kw: [candidate()])
+    monkeypatch.setattr(loop.candidates, "record", lambda *args, **kw: None)
+    async def check(*_):
+        exc = RuntimeError()
+        exc.response = SimpleNamespace(status_code=status)
+        raise exc
+    monkeypatch.setattr(loop, "_check", check)
+    assert asyncio.run(loop._batch(Event())) == {expected: 1}

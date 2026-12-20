@@ -39,6 +39,10 @@ class SearchError(BoardError):
         self.postings = postings
 
 
+class DetailLimit(SearchError):
+    """A scheduled check can continue with verified links from the previous pass."""
+
+
 def adapter(kind):
     return globals().get(kind) if kind in PLATFORMS else None
 
@@ -307,7 +311,7 @@ def _smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[
             raise SearchError("SmartRecruiters check stopped early", postings) from exc
         raise
     if len(postings) < total and (details >= MAX_DETAILS or offset < total):
-        raise SearchError("Reached the SmartRecruiters India page or detail limit", postings)
+        raise DetailLimit("Reached the SmartRecruiters India page or detail limit", postings)
     return _results(postings, total)
 
 
