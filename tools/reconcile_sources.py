@@ -15,6 +15,11 @@ from tools.review_company_sources import sources, supplied
 # A reviewed public hiring link can lead to the parent company's board.
 # Shared domains and similar brand names are insufficient on their own.
 REVIEWED_LINKS = {
+    # Exact supplied names and domains only. The current name stays on the card.
+    ("CSS Corp", "https://www.csscorp.com"): "static:movate",
+    ("EY (Ernst & Young)", "https://www.ey.com"): "static:ey-in",
+    ("L&T Technology Services (LTTS)", "https://www.ltts.com"): "static:ltts",
+    ("Mindtree (LTIMindtree)", "https://www.ltimindtree.com"): "static:ltm-in",
     ("Lucidchart", "https://www.lucidchart.com"): "greenhouse:lucidsoftware",
     ("Abbott India", "https://www.jobs.abbott"): "workday:abbott",
     ("Amazon India", "https://www.amazon.jobs/en"): "amazon",

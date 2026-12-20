@@ -15,7 +15,7 @@ import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import config, watch
-from . import crawl_pages
+from . import crawl_pages, employer_rss, observed_cards, regional_cards
 from .base import JobPosting, _normalise_key, canonical_job_url, html_to_text
 
 _SCHEMA = {"JobPosting", "https://schema.org/JobPosting", "http://schema.org/JobPosting"}
@@ -26,6 +26,11 @@ _NAMED_DETAIL = re.compile(r"/(?:jobs?|openings?|positions?|roles?)/([a-z0-9]+(?
                            r"-(?:[a-f0-9]{6,64}|[0-9]{3,})/?$", re.I)
 _UUID = r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}"
 _EMPLOYERS = {
+    **regional_cards.EMPLOYERS,
+    **observed_cards.EMPLOYERS,
+    "jobs.slalom.com": "Slalom Consulting",
+    "usijobs.deloitte.com": "Deloitte",
+    "apply.deloitte.com": "Deloitte",
     "www.itransition.com": "Itransition", "www.zycus.com": "Zycus",
     "bolt.eu": "Bolt", "www.framer.com": "Framer", "www.nowfloats.com": "NowFloats",
     "computools.com": "Computools", "indatalabs.com": "InData Labs",
@@ -564,6 +569,10 @@ def extract(html, url, company, slug) -> list[JobPosting]:
     if host == "careers.talview.com":
         from . import career_cards
         return career_cards.extract(html, url, company, slug)
+    if host in observed_cards.EMPLOYERS:
+        return observed_cards.extract(html, url, company, slug)
+    if host in regional_cards.EMPLOYERS:
+        return _build(regional_cards.records(html, url, company), url, company, slug)
     if host not in _CARD:
         lower = html.lower()
         if not any(key in lower for key in ("ld+json", "jobposting", "data-job", "job-title",
@@ -577,9 +586,13 @@ def extract(html, url, company, slug) -> list[JobPosting]:
     if parser.next_data:
         for item in _published_jobs(host, "".join(parser.next_data)):
             parser._add(item)
+    return _build(parser.rows, url, company, slug, parser.role_ids)
+
+
+def _build(rows, url, company, slug, role_ids=()):
     results = {}
-    for row in parser.rows:
-        if "_role_id" in row and (not isinstance(row["_role_id"], str) or row["_role_id"] not in parser.role_ids):
+    for row in rows:
+        if "_role_id" in row and (not isinstance(row["_role_id"], str) or row["_role_id"] not in role_ids):
             continue
         try:
             item = _posting(row, url, company, slug)
@@ -609,12 +622,17 @@ def jobs(url, company, slug) -> list[JobPosting]:
         raise ListingError("Static listing checks run only in the local workspace.")
     if find_spec("protego") is None:
         raise ListingError("Static listing checks require the optional Protego dependency.")
+    if employer_rss.supports(url):
+        return _check_details(employer_rss.jobs(url, company, slug), config.ROOT / "private/company-review")
     page = crawl_pages.Page(slug, company, url, "", "", "")
     address = crawl_pages._resolve(crawl_pages._host(url))
     html = asyncio.run(crawl_pages._fetch(page, address))
     rows = extract(html, url, company, slug)
     if not rows:
         raise ListingError("No verified listings found. The page or listing format needs review.")
-    if crawl_pages._host(url) in _EMPLOYERS:
+    host = crawl_pages._host(url)
+    if host in observed_cards.EMPLOYERS:
+        rows = observed_cards.eligible(rows, config.ROOT / "private/company-review")
+    elif host in _EMPLOYERS:
         rows = _check_details(rows, config.ROOT / "private/company-review")
     return rows

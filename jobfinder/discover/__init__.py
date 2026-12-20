@@ -139,9 +139,9 @@ def employer_tasks(profile, config_module, notes):
     for board in extra_registry.load(config_module):
         if board.provider == "workday":
             if board.include_global:
-                global_boards.add(board.slug)
+                global_boards.add(board.key)
             if board.india_wide:
-                india_wide.add(board.slug)
+                india_wide.add(board.key)
             seeds.append((board.slug, board.shard, board.site, board.company))
             seeds.extend((board.slug, board.shard, site, board.company)
                          for site in board.additional_sites)
@@ -149,18 +149,19 @@ def employer_tasks(profile, config_module, notes):
             tasks.append((board.key, board.fetch))
     places = workday_search_terms(profile)
     for tenant, shard, site, company in seeds:
+        key = workday.board_key(tenant, shard, site, company)
         for place in places:
-            tasks.append((f"workday:{tenant}:{place}",
+            tasks.append((f"{key}:{place}",
                           lambda t=tenant, s=shard, si=site, c=company, p=place:
                           workday.jobs(t, s, si, c, p, configured_board=True)))
-        if tenant in india_wide:
-            tasks.append((f"workday:{tenant}:India",
+        if key in india_wide:
+            tasks.append((f"{key}:India",
                           lambda t=tenant, s=shard, si=site, c=company:
                           _workday_india(t, s, si, c)))
         # Some tenants publish internal site codes instead of country names.
         # Preserve the location they provided without guessing eligibility.
-        if tenant in global_boards:
-            tasks.append((f"workday:{tenant}:global",
+        if key in global_boards:
+            tasks.append((f"{key}:global",
                           lambda t=tenant, s=shard, si=site, c=company:
                           workday.jobs(t, s, si, c, "", configured_board=True)))
     for host, site_number, company in oracle_hcm.SEEDS:

@@ -77,6 +77,27 @@ class BoardError(RuntimeError):
     """The endpoint answered, but not with a job list."""
 
 
+# Most tenants have one employer even across multiple sites. Keep their existing
+# IDs, and scope only reviewed exceptions to a specific site on a shared tenant.
+_SHARED_SITES = {
+    "priceline": {
+        ("wd1", "Priceline"): ("Priceline", "workday:priceline"),
+        ("wd1", "BookingHoldings"): ("Booking Holdings", "workday:priceline.bookingholdings"),
+    },
+}
+
+
+def board_key(tenant: str, shard: str, site: str, company: str) -> str:
+    """Return an empty key for unreviewed pairings on shared Workday accounts."""
+    shared = _SHARED_SITES.get(tenant.casefold())
+    if shared is None:
+        return f"workday:{tenant}"
+    approved = shared.get((shard, site))
+    if approved and tenant == tenant.casefold() and approved[0] == company:
+        return approved[1]
+    return ""
+
+
 class SearchError(BoardError):
     def __init__(self, error, postings):
         super().__init__(str(error))
@@ -217,7 +238,7 @@ def _posting(job: dict, tenant: str, shard: str, site: str, company: str,
     req = next((b for b in bullets if isinstance(b, str) and b and
                 external.rstrip("/").endswith("_" + b)), "")
     return JobPosting(
-        source=f"workday:{tenant}", req_id=req,
+        source=board_key(tenant, shard, site, company), req_id=req,
         board_posting_id=req or external,
         company=company,
         title=str(job.get("title") or ""),
@@ -233,12 +254,15 @@ def _posting(job: dict, tenant: str, shard: str, site: str, company: str,
 
 def detail_url(posting: JobPosting) -> str:
     """Derive the CXS detail URL from a Workday-hosted public posting."""
-    tenant = posting.source.removeprefix("workday:")
     parsed = urlsplit(posting.url)
-    if (not re.fullmatch(r"[a-z0-9-]+", tenant) or parsed.scheme != "https"
-            or not re.fullmatch(rf"{tenant}\.wd\d+\.myworkdayjobs\.com", parsed.netloc)):
+    host = re.fullmatch(r"([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com", parsed.netloc)
+    if parsed.scheme != "https" or not host:
         return ""
+    tenant, shard = host.groups()
     site, slash, path = parsed.path.lstrip("/").partition("/")
+    key = board_key(tenant, shard, site, posting.company)
+    if not key or key != posting.source:
+        return ""
     if not (slash and re.fullmatch(r"[a-zA-Z0-9_-]+", site) and path.startswith("job/")):
         return ""
     segments = [unquote(part) for part in path.split("/")]
@@ -276,6 +300,8 @@ def jobs(tenant: str, shard: str, site: str, company: str, search: str = "",
     with nothing must never read as a healthy empty board, because that
     silently shrinks coverage with no error anywhere to notice.
     """
+    if not board_key(tenant, shard, site, company):
+        raise BoardError("Unreviewed Workday employer or site on a shared tenant.")
     host = HOST.format(tenant=tenant, shard=shard)
     url = host + JOBS_PATH.format(tenant=tenant, site=site)
 

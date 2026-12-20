@@ -39,6 +39,55 @@ def test_registry_excludes_guesswork_duplicates_and_untrusted_paths(monkeypatch)
     assert extra_registry.load() == []
 
 
+def test_shared_workday_tenant_preserves_separate_employers(monkeypatch):
+    from dataclasses import replace
+    from jobfinder import discover, universal_search
+
+    first = board("workday", "priceline", shard="wd1", site="Priceline", company="Priceline",
+                  india_wide=True)
+    second = board("workday", "priceline", shard="wd1", site="BookingHoldings",
+                   company="Booking Holdings", include_global=True)
+    configure(first, second, dict(second))
+    original = "workday:priceline"
+    holding = "workday:priceline.bookingholdings"
+    assert [b.key for b in extra_registry.load()] == [original, holding]
+
+    def response(url, _body):
+        assert url in {"https://priceline.wd1.myworkdayjobs.com/wday/cxs/priceline/Priceline/jobs",
+                       "https://priceline.wd1.myworkdayjobs.com/wday/cxs/priceline/BookingHoldings/jobs"}
+        return json.dumps({"total": 1, "jobPostings": [{
+            "title": "Developer", "externalPath": "/job/IN/Developer_R100", "bulletFields": ["R100"],
+            "locationsText": "Bengaluru, India"}]})
+
+    monkeypatch.setattr(workday, "_post", response)
+    tasks = dict(discover.employer_tasks(None, config, []))
+    assert original + ":global" not in tasks and holding + ":India" not in tasks
+    direct, = tasks[original + ":India"]()
+    parent, = tasks[holding + ":global"]()
+    assert (direct.company, direct.source) == ("Priceline", original)
+    assert (parent.company, parent.source) == ("Booking Holdings", holding)
+    assert coverage._target(holding + ":Bengaluru") == holding
+    assert coverage._employers(tasks.items())[holding] == parent.company
+    assert universal_search._board_urls()[holding] == "https://priceline.wd1.myworkdayjobs.com/BookingHoldings"
+    assert workday.detail_url(parent).endswith("/wday/cxs/priceline/BookingHoldings/job/IN/Developer_R100")
+    assert workday.detail_url(direct).endswith("/wday/cxs/priceline/Priceline/job/IN/Developer_R100")
+    assert not workday.detail_url(replace(parent, url=direct.url))
+    assert not workday.detail_url(replace(parent, source=original))
+    assert not workday.detail_url(replace(parent, url=parent.url.replace("wd1", "wd3")))
+
+
+def test_shared_workday_tenant_rejects_cross_site_labels(monkeypatch):
+    second = board("workday", "priceline", shard="wd1", site="BookingHoldings",
+                   company="Booking Holdings")
+    configure(dict(second, additional_sites=["Priceline"]), dict(second, shard="wd5"),
+              dict(second, company="Priceline"), dict(second, site="Anything"),
+              dict(second, slug="Priceline"))
+    assert extra_registry.load() == []
+    monkeypatch.setattr(workday, "_post", lambda *_: pytest.fail("Unreviewed site requested"))
+    with pytest.raises(workday.BoardError):
+        workday.jobs("priceline", "wd1", "BookingHoldings", "Priceline")
+
+
 def job(provider, slug, company, code="123"):
     return JobPosting(f"{provider}:{slug}", company, "Software Engineer", "Bengaluru",
                       f"https://example.org/{provider}/{slug}/{code}", board_posting_id=code)

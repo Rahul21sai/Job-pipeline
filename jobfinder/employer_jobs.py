@@ -89,6 +89,8 @@ _INDIA_LOCATION = re.compile(
     r"(?: remote| - wfo| - work from office)?)", re.I)
 _UK_LOCATION = re.compile(r"(?:london(?:, (?:uk|united kingdom))?|uk|united kingdom)", re.I)
 _REGIONAL = {
+    "static:altimetrik": ("Altimetrik", "Altimetrik India", "https://www.altimetrik.com",
+                          re.compile(r"(?:[\w .()-]+, ){0,2}India(?:, \d{6})?", re.I)),
     "workday:browserstack": ("BrowserStack", "BrowserStack India", "https://www.browserstack.com/careers", _INDIA_LOCATION),
     "greenhouse:hackerrank": ("HackerRank", "HackerRank India", "https://www.hackerrank.com/careers", _INDIA_LOCATION),
     "smartrecruiters:Nagarro1": ("Nagarro", "Nagarro India", "https://www.nagarro.com", _INDIA_LOCATION),
@@ -106,6 +108,47 @@ def _regional_owner(row, registry):
                 and registry.get(region, {}).get("url") == url
                 and locations.fullmatch((row["location"] or "").strip())):
             return region
+    return None
+
+
+# Both of these portal descriptions name Ciklum and the corresponding role.
+# The portal's employer field includes an erroneous "Description" prefix.
+_CIKLUM = {
+    "https://himalayas.app/companies/description-ciklum/jobs/senior-java-engineer-6087185151":
+        "Senior Java Engineer",
+    "https://himalayas.app/companies/description-ciklum/jobs/senior-net-engineer-6232718441":
+        "Senior .NET Engineer",
+}
+
+
+def _reviewed_owner(row, url, registry, receipt):
+    """Attach a reviewed register label, leaving the original listing and source intact."""
+    source = row["source"]
+    if source == "workday:zoom" and row["company"] == "Zoom":
+        # The supplied workbook assigns both zoom.us and careers.zoom.us to Zoom.
+        zoom = registry.get("Zoom", {})
+        if (zoom.get("url") != "https://careers.zoom.us" or source not in zoom.get("targets", ())
+                or zoom.get("review_flags") or not re.fullmatch(
+                    r"https://zoom\.wd5\.myworkdayjobs\.com/zoom/job/[^./?#][^/?#]*/[^/?#]+_R\d+(?:-\d+)?", url)):
+            return None
+        name, supplied = "Zoom Video", "https://zoom.us"
+    elif (source == "himalayas" and row["company"] == "Description Ciklum"
+          and url in _CIKLUM and _CIKLUM[url] == row["title"]):
+        name, supplied = "Ciklum", "https://www.ciklum.com"
+    elif (source == "page:verified" and row["company"] == "iLink Digital"
+          and registry.get("iLink Digital", {}).get("url") == "https://www.ilink-digital.com"
+          and not registry["iLink Digital"].get("review_flags")
+          and url == "https://www.ilink-digital.com/careers/jobs/technical-architect"
+          and row["title"] == "Technical Architect" and receipt
+          and receipt.get("source_url") == "https://www.ilink-digital.com/careers"
+          and receipt.get("evidence") == "JobPosting" and receipt.get("employer_labels") == ["iLink Digital"]):
+        # This employer's captured careers page uses the legacy domain for its Bellevue office.
+        name, supplied = "Ilink Systems", "https://www.ilink-systems.com"
+    else:
+        return None
+    entry = registry.get(name, {})
+    if entry.get("url") == supplied and not entry.get("review_flags"):
+        return name
     return None
 
 
@@ -172,6 +215,9 @@ def _index():
                     matches = matches | {region}
                 if same:
                     matches = matches | _owners(receipt, registry, now)
+                reviewed = _reviewed_owner(row, url, registry, receipt if same else None)
+                if reviewed:
+                    matches = matches | {reviewed}
                 if url in seen:
                     # Keep the winning card intact. A second source may prove a
                     # label for the same role, but URLs can also be recycled.

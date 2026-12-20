@@ -75,6 +75,23 @@ def test_existing_employer_capture_and_conflicting_details(client):
     assert client.get("/api/catalog/jobs?view=all").json()["total"] == 1
 
 
+def test_shared_workday_employers_keep_distinct_requisition_ids(client):
+    host = "https://priceline.wd1.myworkdayjobs.com"
+    path = "/job/India/Engineer_R5947"
+    priceline = host + "/Priceline" + path
+    holding = host + "/BookingHoldings" + path
+    assert leads._posting(priceline)[1:] == ("workday:priceline", "R5947")
+    assert leads._posting(holding)[1:] == ("workday:priceline.bookingholdings", "R5947")
+    first = save(client, url=priceline, company="Priceline").json()
+    other = save(client, url=host + "/en-US/BookingHoldings" + path, company="Booking Holdings").json()
+    assert first["added"] and other["added"] and first["catalog_id"] != other["catalog_id"]
+    assert save(client, url=holding, company="Booking Holdings").json() == {**other, "added": False}
+    assert save(client, url=holding, company="Priceline").status_code == 409
+    assert save(client, url=host + "/Unknown" + path).status_code == 422
+    assert save(client, url=holding.replace(".wd1.", ".wd3.")).status_code == 422
+    assert client.get("/api/catalog/jobs?view=all").json()["total"] == 2
+
+
 def test_conflicting_import_id_is_protected(client):
     with store.session() as conn:
         private_pack.opening_rows(conn, [(1, dict(FORM, official_url=JOB, posting_id="12346",

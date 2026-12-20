@@ -432,11 +432,21 @@ def _posting(raw):
         pid = path[path.index("jobs") + 1]
         return url, "amazon", pid
     if platform == "Workday":
+        from .discover import workday
+
         # A generic Workday /job/path alone is insufficient. Require an ID
         # component containing a number, independent of locale and location.
         pid = path[-1].rsplit("_", 1)[-1]
         if re.fullmatch(r"[a-zA-Z-]{0,10}\d[a-zA-Z0-9-]{1,70}", pid):
-            return url, "workday:" + parts.hostname.split(".")[0], pid
+            tenant, shard, *_ = parts.hostname.split(".")
+            # posting_url already validated /[locale/]site/job/... . The same
+            # requisition number may be used by separate employers on one host.
+            site = path[1] if re.fullmatch(r"[a-z]{2}-[A-Z]{2}", path[0]) else path[0]
+            shared = workday._SHARED_SITES.get(tenant)
+            if shared is not None:
+                approved = shared.get((shard, site))
+                return (url, approved[1], pid) if approved else None
+            return url, "workday:" + tenant, pid
     return None
 
 

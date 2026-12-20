@@ -11,6 +11,15 @@ The dashboard counts employer records with a matching individual posting observe
 5. `tools.reconcile_sources` maps reviewed names and explicit aliases to board IDs. A parent company search can remain separate from a division when there is no reliable division identifier. The matching engine also checks exact company names and current page receipts.
 6. Fresh openings excludes closed, expired, historical, inaccessible-link and out-of-window results. The local preview shows a labeled sample during a slow rebuild, checks freshness again, and refreshes automatically. It never contributes to ingestion, alerts or reporting.
 
+## Checking alternate sources
+
+Compare the zero-count rows from the last full snapshot with the supplied careers URLs, directory evidence, recent page captures and Crawl4AI links. Keep the original names and URLs for the comparison. A login wall, disallowed URL, unrelated tenant or redirect to another brand needs its own review. Skip rate-limited hosts until their retry window ends.
+
+* Register a reviewed alternate in `data/targets/regional_boards.json` with its employer, source identifier and evidence URLs. Verify the board through the hourly adapter and inspect individual job links. A listing page can be limited to a region, category or first page.
+* The static adapters read public job tables, cards, hosted boards and employer RSS feeds. They use an employer-specific layout, title and direct posting URL. An older publication date stays visible. Location filters use evidence from the posting, even on an India search page.
+* Shared Workday tenants can represent different employers. The reviewed Booking Holdings site has a separate key from Priceline in collection, manual imports and detail lookup. Unreviewed sites on this tenant stay out.
+* Run a targeted collection when the scheduled board scan is idle. Refresh the register with `python -m tools.reconcile_sources`. Confirm that each new source has a receipt in Source health. Compare the full set of canonical posting URLs for each employer against the paginated Fresh openings API. Count distinct jobs separately from alternate employer labels.
+
 ## Operating the local pilot
 
 Run the dashboard, collector and monitor through `tools/local_session.py`. Source health and Schedules show the last completed receipts and the next due time. The configured interval is a target. Network delays and long sweeps can delay the next start, and workbench reservations prevent simultaneous imports. An employer refresh does not reset the time of the last complete sweep.

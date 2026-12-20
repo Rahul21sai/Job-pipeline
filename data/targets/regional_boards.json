@@ -38,5 +38,257 @@
     "evidence": "https://hcbt.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
     "site": "CX_1001",
     "region": "em2"
+  },
+  {
+    "company": "Altimetrik",
+    "provider": "static",
+    "slug": "altimetrik",
+    "url": "https://usjobs.altimetrik.com/go/India-Jobs/587444/",
+    "evidence": [
+      "https://www.altimetrik.com",
+      "https://usjobs.altimetrik.com/go/India-Jobs/587444/"
+    ]
+  },
+  {
+    "company": "L&T Technology Services",
+    "provider": "static",
+    "slug": "ltts",
+    "url": "https://jobs.ltts.com/search/",
+    "evidence": [
+      "https://www.ltts.com",
+      "https://jobs.ltts.com/search/"
+    ]
+  },
+  {
+    "company": "DataArt",
+    "provider": "static",
+    "slug": "dataart",
+    "url": "https://www.dataart.team/vacancies",
+    "evidence": [
+      "https://www.dataart.com",
+      "https://www.dataart.team/vacancies"
+    ]
+  },
+  {
+    "company": "Atos",
+    "provider": "static",
+    "slug": "atos-in",
+    "url": "https://jobs.atos.net/go/Jobs-in-India/3676501/",
+    "evidence": [
+      "https://atos.net",
+      "https://jobs.atos.net/go/Jobs-in-India/3676501/"
+    ]
+  },
+  {
+    "company": "Intellias",
+    "provider": "static",
+    "slug": "intellias",
+    "url": "https://career.intellias.com/vacancies/location_india/",
+    "evidence": [
+      "https://www.intellias.com",
+      "https://career.intellias.com/vacancies/location_india/"
+    ]
+  },
+  {
+    "company": "Tata Motors",
+    "provider": "static",
+    "slug": "tatamotors",
+    "url": "https://careers.tatamotors.com/search/",
+    "evidence": [
+      "https://careers.tatamotors.com/",
+      "https://careers.tatamotors.com/search/"
+    ]
+  },
+  {
+    "company": "EY",
+    "provider": "static",
+    "slug": "ey-in",
+    "url": "https://careers.ey.com/ey/search/?q=&locationsearch=India",
+    "evidence": [
+      "https://www.ey.com/en_in/careers",
+      "https://careers.ey.com/ey/search/?q=&locationsearch=India"
+    ]
+  },
+  {
+    "company": "LTIMindtree (LTI / Mindtree merged)",
+    "provider": "static",
+    "slug": "ltm-in",
+    "url": "https://careers.ltm.com/search/?q=&locationsearch=India",
+    "evidence": [
+      "https://www.ltimindtree.com",
+      "https://careers.ltm.com/search/?q=&locationsearch=India",
+      "https://www.ltm.com/news-events/press-releases/2026/ltimindtree-introduces-new-brand-identity-and-positioning--ltm--"
+    ]
+  },
+  {
+    "company": "Trent (Westside / Zudio)",
+    "provider": "static",
+    "slug": "trent",
+    "url": "https://careers.trentlimited.com/search/",
+    "evidence": [
+      "https://www.trentlimited.com/",
+      "https://careers.trentlimited.com/search/"
+    ]
+  },
+  {
+    "company": "BNP Paribas",
+    "provider": "static",
+    "slug": "bnpparibas-it",
+    "url": "https://group.bnpparibas/en/careers/all-job-offers/information-technology/bengaluru",
+    "evidence": [
+      "https://group.bnpparibas",
+      "https://group.bnpparibas/en/careers/all-job-offers/information-technology/bengaluru"
+    ]
+  },
+  {
+    "company": "Mastek",
+    "provider": "static",
+    "slug": "mastek",
+    "url": "https://careers.mastek.com/search/",
+    "evidence": [
+      "https://www.mastek.com",
+      "https://careers.mastek.com/search/"
+    ]
+  },
+  {
+    "provider": "workday",
+    "slug": "priceline",
+    "shard": "wd1",
+    "site": "BookingHoldings",
+    "company": "Booking Holdings",
+    "evidence": [
+      "https://bookingholdings.com",
+      "https://priceline.wd1.myworkdayjobs.com/BookingHoldings/job/Ireland---Remote/Regulatory-Compliance-Analyst_R5947",
+      "https://priceline.wd1.myworkdayjobs.com/BookingHoldings/job/New-York/Senior-Director-Architecture-Enterprise-Applications---Financial-Systems_R5961"
+    ],
+    "include_global": true
+  },
+  {
+    "provider": "zoho-in",
+    "slug": "careers",
+    "company": "Zoho",
+    "evidence": [
+      "https://www.zoho.com/careers",
+      "https://careers.zohorecruit.in/jobs/Careers",
+      "https://careers.zohocorp.com/jobs/Careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "crunchbase",
+    "company": "Crunchbase",
+    "url": "https://crunchbase.na.teamtailor.com/jobs",
+    "evidence": [
+      "https://about.crunchbase.com/about-us/careers",
+      "https://crunchbase.na.teamtailor.com/jobs",
+      "https://crunchbase.na.teamtailor.com/jobs/752144-senior-business-development-manager-data-licensing"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "funplus",
+    "company": "FunPlus",
+    "url": "https://funplus.factorialhr.com/embed/jobs",
+    "evidence": [
+      "https://funplus.com/careers/",
+      "https://funplus.factorialhr.com/embed/jobs",
+      "https://funplus.factorialhr.com/embed/job_posting/senior-level-artist-329858"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "klarna",
+    "company": "Klarna",
+    "url": "https://jobs.deel.com/klarna",
+    "evidence": [
+      "https://www.klarna.com/international/careers/",
+      "https://jobs.deel.com/klarna",
+      "https://jobs.deel.com/klarna/job-details/18d2f158-45f7-47d4-a3a7-f314d9b76a5b/overview"
+    ]
+  },
+  {
+    "company": "Wishfin",
+    "slug": "wishfin",
+    "provider": "static",
+    "url": "https://www.wishfin.com/career-list",
+    "evidence": [
+      "https://www.wishfin.com/career-list",
+      "https://www.wishfin.com/career-detail/assistant-relationship-officer-outbound-sales",
+      "https://www.wishfin.com/career-detail/python-developer"
+    ]
+  },
+  {
+    "company": "Pepper Square",
+    "slug": "peppersquare",
+    "provider": "static",
+    "url": "https://www.peppersquare.com/open-roles",
+    "evidence": [
+      "https://www.peppersquare.com/open-roles",
+      "https://www.peppersquare.com/open-roles/Delivery",
+      "https://www.peppersquare.com/open-roles/forward-deployed-engineer"
+    ]
+  },
+  {
+    "company": "Diceus",
+    "slug": "diceus",
+    "provider": "static",
+    "url": "https://diceus.com/careers/",
+    "evidence": [
+      "https://diceus.com/careers/",
+      "https://diceus.com/senior-angular-engineer-full-stack-net/",
+      "https://diceus.com/middle-strong-angular-developer/"
+    ]
+  },
+  {
+    "company": "Agora",
+    "slug": "agora",
+    "provider": "static",
+    "url": "https://www.agora.io/en/careers/",
+    "evidence": [
+      "https://www.agora.io/en/careers/",
+      "https://ats.rippling.com/agora/jobs/f9b2d093-4d0b-4205-b1e3-5fe36a93851f",
+      "https://ats.rippling.com/agora/jobs/fc74fd9c-54fb-46ff-b9c7-822097ce093a"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "slalom",
+    "company": "Slalom Consulting",
+    "url": "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs/feed/",
+    "evidence": [
+      "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs",
+      "https://jobs.slalom.com/en_US/careersmarketplace/JobDetail/Senior-Engineer-Architect-Software-Engineering-BOGOTA/1805"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "deloitte-usi",
+    "company": "Deloitte",
+    "url": "https://usijobs.deloitte.com/en_US/careersUSI/SearchJobs/feed/?jobRecordsPerPage=10&",
+    "evidence": [
+      "https://usijobs.deloitte.com/en_US/careersUSI/SearchJobs",
+      "https://usijobs.deloitte.com/en_US/careersUSI/JobDetail/USI-FY27-Consulting-EP-SAP-QM-Consultant/350092"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "deloitte-us",
+    "company": "Deloitte",
+    "url": "https://apply.deloitte.com/en_US/careers/SearchJobs/feed/?jobRecordsPerPage=10&",
+    "evidence": [
+      "https://apply.deloitte.com/en_US/careers/SearchJobs",
+      "https://apply.deloitte.com/en_US/careers/JobDetail/Manager-Transfer-Pricing/360763"
+    ]
+  },
+  {
+    "company": "Movate",
+    "provider": "static",
+    "slug": "movate",
+    "url": "https://www.movate.com/careers/job-listing-explore-career-openings-at-movate/",
+    "evidence": [
+      "https://www.csscorp.com",
+      "https://www.movate.com/css-corp-rebrands-to-movate-as-signal-its-transformation-2/",
+      "https://www.movate.com/careers/job-listing-explore-career-openings-at-movate/"
+    ]
   }
 ]

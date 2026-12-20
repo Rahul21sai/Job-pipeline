@@ -30,9 +30,13 @@ class Board:
 
     @property
     def key(self):
+        if self.provider == "workday":
+            return workday.board_key(self.slug, self.shard, self.site, self.company)
         return f"{self.provider}:{self.slug}"
 
     def fetch(self):
+        if self.provider == "workday":
+            return workday.jobs(self.slug, self.shard, self.site, self.company, configured_board=True)
         if self.provider == "darwinbox":
             from . import darwinbox
             return darwinbox.jobs(self.slug, self.company)
@@ -40,7 +44,9 @@ class Board:
             return oracle_hcm.jobs(f"{self.slug}.fa.{self.region}.oraclecloud.com", self.site,
                                    self.company, limit=100)
         if self.provider == "static":
-            from . import static_jobs
+            from . import hosted_careers, static_jobs
+            if self.slug in hosted_careers.TARGETS:
+                return hosted_careers.jobs(self.url, self.company, self.slug)
             return static_jobs.jobs(self.url, self.company, self.slug)
         if self.provider == "zoho":
             return india_boards.zoho(self.slug, self.company)
@@ -92,6 +98,9 @@ def _board(raw):
         if not isinstance(more, list) or any(
                 not isinstance(s, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", s)
                 for s in more):
+            return None
+        key = workday.board_key(slug, shard, site, company)
+        if not key or any(workday.board_key(slug, shard, s, company) != key for s in more):
             return None
         return Board(provider, slug, company, shard=shard, site=site,
                      india_wide=raw.get("india_wide") is True,
