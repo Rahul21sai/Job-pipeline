@@ -166,7 +166,7 @@ NEW_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
         ("eligibility_reasons", "TEXT"),
         ("assessed_at", "TEXT"),
     ),
-    "market_catalog": LISTING_COLUMNS,
+    "market_catalog": (*LISTING_COLUMNS, ("department", "TEXT")),
     "tracker_role_snapshots": (("location", "TEXT"), ("source", "TEXT")),
     "applications": (
         ("channel", "TEXT"),
@@ -391,16 +391,17 @@ def save_market_catalog(conn, postings, *, personal_fingerprints) -> None:
                    "" if key in personal_fingerprints else p.description,
                    p.description_is_summary, p.posted_at, p.first_published, p.source_expires_at,
                    p.req_id, p.employment_type, p.workplace_type, p.annual_base_min,
-                   p.annual_base_currency, stamp, stamp, p.requisition_id)
+                   p.annual_base_currency, stamp, stamp, p.requisition_id, getattr(p, "department", ""))
 
     conn.executemany(
         """INSERT INTO market_catalog (
             fingerprint, source, company, title, location, url, description,
             description_is_summary, posted_at, first_published, source_expires_at,
             req_id, employment_type, workplace_type, annual_base_min,
-            annual_base_currency, first_seen, last_seen, requisition_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            annual_base_currency, first_seen, last_seen, requisition_id, department
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(fingerprint) DO UPDATE SET
+            department = excluded.department,
             missing_since = NULL, delisted_at = NULL, requisition_id = excluded.requisition_id,
             source = excluded.source, company = excluded.company,
             title = excluded.title, location = excluded.location, url = excluded.url,

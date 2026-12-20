@@ -739,5 +739,518 @@
       "https://himalayas.app/companies/onedirect",
       "https://himalayas.app/companies/onedirect/jobs/software-development-engineer-sde-3-8456173934"
     ]
+  },
+  {
+    "company": "Optimizely",
+    "slug": "Optimizely",
+    "provider": "smartrecruiters",
+    "include_global": true,
+    "evidence": [
+      "https://www.optimizely.com",
+      "https://jobs.smartrecruiters.com/Optimizely/744000167920496",
+      "https://jobs.smartrecruiters.com/Optimizely/744000167920496--senior-enterprise-account-executive-",
+      "https://jobs.smartrecruiters.com/Optimizely/744000167272109-senior-counsel"
+    ]
+  },
+  {
+    "company": "CloudKitchen",
+    "slug": "css",
+    "provider": "greenhouse",
+    "evidence": [
+      "https://careers.cloudkitchens.com",
+      "https://job-boards.greenhouse.io/css",
+      "https://job-boards.greenhouse.io/css/jobs/8890045002",
+      "https://job-boards.greenhouse.io/css/jobs/7814936002",
+      "https://job-boards.greenhouse.io/css/jobs/7961109002"
+    ]
+  },
+  {
+    "provider": "workday",
+    "slug": "coke",
+    "company": "The Coca-Cola Company",
+    "shard": "wd1",
+    "site": "coca-cola-careers",
+    "india_wide": true,
+    "evidence": [
+      "https://www.coca-colacompany.com/policies-and-practices/employment/recruitment-scams-fraudulent-activity",
+      "https://coke.wd1.myworkdayjobs.com/coca-cola-careers",
+      "https://coke.wd1.myworkdayjobs.com/coca-cola-careers/job/India---Mumbai/Senior-Manager--Integrated-Ops---Frontline-Marketing--C2-HCCB-_R-150159"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "qure-ai",
+    "company": "Qure.ai",
+    "url": "https://career.qure.ai/jobs/Careers",
+    "evidence": [
+      "https://career.qure.ai/jobs/Careers",
+      "https://career.qure.ai/jobs/Careers/102070000018669177"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "netweb-software",
+    "company": "NetWeb Software",
+    "url": "https://recruit.netweb.biz/jobs/Careers",
+    "evidence": [
+      "https://recruit.netweb.biz/jobs/Careers",
+      "https://recruit.netweb.biz/jobs/Careers/63046000008834064"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "jar",
+    "company": "Jar",
+    "url": "https://www.myjar.app/careers",
+    "evidence": [
+      "https://www.myjar.app/careers",
+      "https://changejar.applytojob.com/apply/job_20261204095507_YI2GW0VKNECTDCAO"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "abc-abg111830",
+    "company": "Aditya Birla Capital",
+    "url": "https://careers.adityabirla.com/job-search/job-details/ABG111830",
+    "evidence": [
+      "https://careers.adityabirla.com/job-search/job-details/ABG111830",
+      "https://careers.adityabirla.com/job-search"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "abc-abg110166",
+    "company": "Aditya Birla Capital",
+    "url": "https://careers.adityabirla.com/job-search/job-details/ABG110166",
+    "evidence": [
+      "https://careers.adityabirla.com/job-search/job-details/ABG110166",
+      "https://careers.adityabirla.com/job-search"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "abc-abg108322",
+    "company": "Aditya Birla Capital",
+    "url": "https://careers.adityabirla.com/job-search/job-details/ABG108322",
+    "evidence": [
+      "https://careers.adityabirla.com/job-search/job-details/ABG108322",
+      "https://careers.adityabirla.com/job-search"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "qburst-dc-dev-183",
+    "company": "Qburst Technologies",
+    "url": "https://www.qburst.com/en-in/company/career/openings/job-details/dc-dev-183/",
+    "evidence": [
+      "https://www.qburst.com/en-in/company/career/openings/job-details/dc-dev-183/",
+      "https://www.qburst.com/en-in/company/career/openings/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "qburst-ladm-dm-003",
+    "company": "Qburst Technologies",
+    "url": "https://www.qburst.com/en-in/company/career/openings/job-details/ladm-dm-003/",
+    "evidence": [
+      "https://www.qburst.com/en-in/company/career/openings/job-details/ladm-dm-003/",
+      "https://www.qburst.com/en-in/company/career/openings/"
+    ]
+  },
+  {
+    "provider": "keka",
+    "slug": "lendenclub",
+    "company": "LenDenClub",
+    "evidence": [
+      "https://lendenclub.keka.com/careers",
+      "https://lendenclub.keka.com/careers/jobdetails/146299",
+      "https://lendenclub.keka.com/careers/jobdetails/147398"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "rocketlane",
+    "company": "Rocketlane",
+    "url": "https://careers.kula.ai/rocketlane",
+    "evidence": [
+      "https://careers.kula.ai/rocketlane",
+      "https://careers.kula.ai/rocketlane/70183-staff-product-marketing-manager",
+      "https://careers.kula.ai/rocketlane/54953-gtm-engineer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "growfin",
+    "company": "Growfin",
+    "url": "https://careers.kula.ai/growfin",
+    "evidence": [
+      "https://careers.kula.ai/growfin",
+      "https://careers.kula.ai/growfin/9956-customer-success-specialist",
+      "https://careers.kula.ai/growfin/70104-product-support-specialist"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "clevertap",
+    "company": "CleverTap",
+    "url": "https://careers.kula.ai/clevertap",
+    "evidence": [
+      "https://careers.kula.ai/clevertap",
+      "https://careers.kula.ai/clevertap/71124-account-executive",
+      "https://careers.kula.ai/clevertap/71125-account-executive"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "cashfree",
+    "company": "Cashfree",
+    "url": "https://careers.kula.ai/cashfree",
+    "evidence": [
+      "https://careers.kula.ai/cashfree",
+      "https://careers.kula.ai/cashfree/25595-software-development-manager-fullstack",
+      "https://careers.kula.ai/cashfree/71052-associate-merchant-risk"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "plumhq",
+    "company": "Plum",
+    "url": "https://careers.kula.ai/plumhq",
+    "evidence": [
+      "https://careers.kula.ai/plumhq",
+      "https://careers.kula.ai/plumhq/71113-customer-success-specialist",
+      "https://careers.kula.ai/plumhq/70770-business-development-associate-personal-insurance-remote"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "acko",
+    "company": "ACKO",
+    "url": "https://careers.kula.ai/acko",
+    "evidence": [
+      "https://careers.kula.ai/acko",
+      "https://careers.kula.ai/acko/70976-director-supply-chain",
+      "https://careers.kula.ai/acko/69829-sr-associate-opd-claims"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "slice",
+    "company": "Slice",
+    "url": "https://careers.kula.ai/slice",
+    "evidence": [
+      "https://careers.kula.ai/slice",
+      "https://careers.kula.ai/slice/71068-management-trainee-company-secretary",
+      "https://careers.kula.ai/slice/70796-senior-associate-operations"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "abc-abg110903",
+    "company": "Aditya Birla Capital",
+    "url": "https://careers.adityabirla.com/job-search/job-details/ABG110903",
+    "evidence": [
+      "https://careers.adityabirla.com/job-search/job-details/ABG110903",
+      "https://careers.adityabirla.com/job-search"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "abc-abg111943",
+    "company": "Aditya Birla Capital",
+    "url": "https://careers.adityabirla.com/job-search/job-details/ABG111943",
+    "evidence": [
+      "https://careers.adityabirla.com/job-search/job-details/ABG111943",
+      "https://careers.adityabirla.com/job-search"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "qburst-ler-jv-006",
+    "company": "Qburst Technologies",
+    "url": "https://www.qburst.com/en-in/company/career/openings/job-details/ler-jv-006/",
+    "evidence": [
+      "https://www.qburst.com/en-in/company/career/openings/job-details/ler-jv-006/",
+      "https://www.qburst.com/en-in/company/career/openings/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "qburst-ler-pyt-001",
+    "company": "Qburst Technologies",
+    "url": "https://www.qburst.com/en-in/company/career/openings/job-details/ler-pyt-001/",
+    "evidence": [
+      "https://www.qburst.com/en-in/company/career/openings/job-details/ler-pyt-001/",
+      "https://www.qburst.com/en-in/company/career/openings/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "digantara",
+    "company": "Digantara",
+    "url": "https://careers.kula.ai/digantara",
+    "evidence": [
+      "https://careers.kula.ai/digantara",
+      "https://careers.kula.ai/digantara/70954-ait-engineer",
+      "https://careers.kula.ai/digantara/70894-senior-thermal-engineer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "globant",
+    "company": "Globant",
+    "url": "https://career.globant.com/sitemap.xml",
+    "evidence": [
+      "https://career.globant.com/sitemap.xml",
+      "https://career.globant.com/job/DataEngineer/78798",
+      "https://career.globant.com/job/GCPDevOpsEngineer/78805",
+      "https://career.globant.com/job/SeniorSAPABAPBPCAnalyst/78900"
+    ]
+  },
+  {
+    "company": "Titan Company",
+    "slug": "titan-company",
+    "url": "https://careers.titan.in/in/en/search-results",
+    "provider": "static",
+    "evidence": [
+      "https://careers.titan.in/in/en/search-results",
+      "https://careers.titan.in/in/en/job/P-104603",
+      "https://careers.titan.in/in/en/job/P-102514"
+    ]
+  },
+  {
+    "company": "Xoriant",
+    "slug": "xoriant",
+    "url": "https://careers.xoriant.com/in/en/search-results",
+    "provider": "static",
+    "evidence": [
+      "https://careers.xoriant.com/in/en/search-results",
+      "https://careers.xoriant.com/in/en/job/XOR-RQ62715494",
+      "https://careers.xoriant.com/in/en/job/XOR-2600000292"
+    ]
+  },
+  {
+    "company": "Virtusa",
+    "slug": "virtusa",
+    "url": "https://www.virtusa.com/careers/job-search/global/en/search-results",
+    "provider": "static",
+    "evidence": [
+      "https://www.virtusa.com/careers/job-search/global/en/search-results",
+      "https://www.virtusa.com/careers/job-search/global/en/job/265931",
+      "https://www.virtusa.com/careers/job-search/global/en/job/254265"
+    ]
+  },
+  {
+    "company": "Maruti Suzuki",
+    "slug": "maruti-suzuki",
+    "url": "https://careers.marutisuzuki.com/in/en/search-results",
+    "provider": "static",
+    "evidence": [
+      "https://careers.marutisuzuki.com/in/en/search-results",
+      "https://careers.marutisuzuki.com/in/en/job/37739",
+      "https://careers.marutisuzuki.com/in/en/job/36442"
+    ]
+  },
+  {
+    "company": "Boston Consulting Group",
+    "slug": "bcg-technology",
+    "url": "https://careers.bcg.com/global/en/search-results",
+    "provider": "static",
+    "evidence": [
+      "https://careers.bcg.com/global/en/search-results",
+      "https://careers.bcg.com/global/en/job/67934",
+      "https://careers.bcg.com/global/en/job/58684"
+    ]
+  },
+  {
+    "company": "NTT DATA",
+    "slug": "ntt-global",
+    "url": "https://careers.nttdata.com/global/en/search-results",
+    "provider": "static",
+    "evidence": [
+      "https://careers.nttdata.com/global/en/search-results",
+      "https://careers.nttdata.com/global/en/job/P-100057",
+      "https://careers.nttdata.com/global/en/job/P-100131"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "growthx",
+    "company": "GrowthX",
+    "url": "https://careers.growthx.club/",
+    "evidence": [
+      "https://careers.growthx.club/",
+      "https://careers.growthx.club/head-of-learning-programs",
+      "https://careers.growthx.club/director-subscription-business"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "nutanix",
+    "company": "Nutanix",
+    "url": "https://jobs.jobvite.com/nutanix",
+    "evidence": [
+      "https://www.nutanix.com/company/careers",
+      "https://jobs.jobvite.com/nutanix",
+      "https://careers.nutanix.com/en/jobs/",
+      "https://careers.nutanix.com/media/15hjftgj/jobvite-candidate-login-guide-peach-repeat-document.pdf#page=2",
+      "https://jobs.jobvite.com/nutanix/job/obxeBfwh",
+      "https://jobs.jobvite.com/nutanix/job/op8YAfwP",
+      "https://jobs.jobvite.com/nutanix/job/oFQZAfwO"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Docusign",
+    "slug": "docusign",
+    "include_global": true,
+    "evidence": [
+      "https://careers.docusign.com",
+      "https://himalayas.app/companies/docusign",
+      "https://himalayas.app/companies/docusign/jobs/strategic-customer-success-manager-8195239978"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "EY",
+    "slug": "ey",
+    "include_global": true,
+    "evidence": [
+      "https://www.ey.com/en_in/careers",
+      "https://himalayas.app/companies/ey",
+      "https://himalayas.app/companies/ey/jobs/senior-accountant-remote-lithuania-based-vilnius-lt-lt-11341"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "fiverr",
+    "slug": "fiverr",
+    "include_global": true,
+    "evidence": [
+      "https://www.fiverr.com/jobs",
+      "https://himalayas.app/companies/fiverr",
+      "https://himalayas.app/companies/fiverr/jobs/senior-backend-software-engineer"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Icertis",
+    "slug": "icertis",
+    "include_global": true,
+    "evidence": [
+      "https://www.icertis.com/careers",
+      "https://himalayas.app/companies/icertis",
+      "https://himalayas.app/companies/icertis/jobs/product-manager-gtm-systems-ai"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Salesforce",
+    "slug": "salesforce",
+    "include_global": true,
+    "evidence": [
+      "https://www.salesforce.com/company/careers",
+      "https://himalayas.app/companies/salesforce",
+      "https://himalayas.app/companies/salesforce/jobs/named-account-executive-9021196572"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Spotify",
+    "slug": "spotify",
+    "include_global": true,
+    "evidence": [
+      "https://www.lifeatspotify.com/jobs",
+      "https://himalayas.app/companies/spotify",
+      "https://himalayas.app/companies/spotify/jobs/senior-engineering-manager-agentic-products"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "ThoughtSpot",
+    "slug": "thoughtspot",
+    "include_global": true,
+    "evidence": [
+      "https://www.thoughtspot.com",
+      "https://himalayas.app/companies/thoughtspot",
+      "https://himalayas.app/companies/thoughtspot/jobs/senior-solutions-engineer"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Software AG",
+    "slug": "software-ag",
+    "include_global": true,
+    "evidence": [
+      "https://www.softwareag.com",
+      "https://himalayas.app/companies/software-ag",
+      "https://himalayas.app/companies/software-ag/jobs/security-and-trust-architect"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Tech Mahindra",
+    "slug": "tech-mahindra",
+    "include_global": true,
+    "evidence": [
+      "https://www.techmahindra.com",
+      "https://himalayas.app/companies/tech-mahindra",
+      "https://himalayas.app/companies/tech-mahindra/jobs/senior-software-engineer-cxone-cloud-contact-center"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "FreshBooks",
+    "slug": "freshbooks",
+    "include_global": true,
+    "evidence": [
+      "https://www.freshbooks.com/careers",
+      "https://himalayas.app/companies/freshbooks",
+      "https://himalayas.app/companies/freshbooks/jobs/director-payments-financial-services"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Oracle Corporation",
+    "slug": "oracle-corporation",
+    "include_global": true,
+    "evidence": [
+      "https://www.oracle.com",
+      "https://himalayas.app/companies/oracle-corporation",
+      "https://himalayas.app/companies/oracle-corporation/jobs/lead-principal-applied-scientist-8268946466"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Paytm",
+    "slug": "paytm",
+    "include_global": true,
+    "evidence": [
+      "https://paytm.com/careers",
+      "https://himalayas.app/companies/paytm",
+      "https://himalayas.app/companies/paytm/jobs/intern-talent-acquisition-remote-malayalam-tamil-kannada-telugu-fluent"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Qlik",
+    "slug": "qlik",
+    "include_global": true,
+    "evidence": [
+      "https://www.qlik.com",
+      "https://himalayas.app/companies/qlik",
+      "https://himalayas.app/companies/qlik/jobs/business-development-executive"
+    ]
+  },
+  {
+    "provider": "himalayas",
+    "company": "Vistex",
+    "slug": "vistex",
+    "include_global": true,
+    "evidence": [
+      "https://www.vistex.com",
+      "https://himalayas.app/companies/vistex",
+      "https://himalayas.app/companies/vistex/jobs/sap-sd-mm-senior-functional-consultant"
+    ]
   }
 ]

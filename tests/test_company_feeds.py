@@ -12,6 +12,8 @@ from jobfinder.discover import extra_registry, himalayas
 @pytest.fixture(autouse=True)
 def reset_budget(monkeypatch):
     monkeypatch.setattr(himalayas, "_next_request", 0.0)
+    monkeypatch.setattr(himalayas, "_cooldown_until", 0.0)
+    monkeypatch.setattr(himalayas, "_reviewed_pages", {})
 
 
 def test_company_and_general_requests_share_a_budget(monkeypatch):
@@ -46,6 +48,80 @@ def test_reviewed_feed_follows_opt_in(tmp_path, monkeypatch):
     assert [b.key for b in extra_registry.load(opts)] == ["himalayas:sample"]
     assert not extra_registry._board(dict(raw, slug="sample.other"))
     assert not extra_registry.reviewed_board(raw)
+
+
+def test_global_requires_review_and_keeps_the_actual_country(monkeypatch):
+    def get(url, *, allow_redirects):
+        assert not allow_redirects
+        assert "country" not in parse_qs(urlsplit(url).query)
+        return json.dumps(dict(jobs=[_item(locationRestrictions=["Romania"], timezoneRestrictions=[2])]))
+
+    monkeypatch.setattr(himalayas, "fetch", get)
+    raw = dict(company="Sample", provider="himalayas", slug="sample",
+               evidence=["https://himalayas.app/companies/sample"])
+    assert not extra_registry._board(dict(raw, include_global="false")).include_global
+    board = extra_registry._board(dict(raw, include_global=True))
+    job, = board.fetch()
+    assert job.location == "Remote - Romania"
+    assert job.source == board.key
+
+
+@pytest.mark.parametrize("places", [None, "US", [{}], [False]])
+def test_global_does_not_imply_india_or_worldwide(places):
+    assert not himalayas._location(_item(locationRestrictions=places), include_global=True)
+
+
+def test_global_handles_restricted_or_long_lists():
+    item = _item(locationRestrictions=[], timezoneRestrictions=[-5])
+    assert himalayas._location(item, include_global=True) == "Remote - Time zone restrictions apply"
+    item = _item(locationRestrictions=["France"] + [f"Other {i}" for i in range(9)])
+    assert himalayas._location(item, include_global=True) == "Remote - France and 9 other locations"
+
+
+def test_reviewed_global_feed_can_reach_past_two_pages(monkeypatch):
+    def read(query):
+        page = int(parse_qs(query)["page"][0])
+        guid = "https://himalayas.app/companies/sample/jobs/engineer-" + str(page)
+        return dict(totalCount=44, jobs=[_item(guid=guid, applicationLink=guid)])
+
+    monkeypatch.setattr(himalayas, "_read", read)
+    assert len(himalayas.company_jobs("sample", "Sample", include_global=True)) == 3
+
+
+def test_reviewed_page_is_recent_scoped_and_consumed_once(monkeypatch):
+    from jobfinder import coverage
+    now = himalayas.time.time()
+    monkeypatch.setattr(himalayas, "fetch", lambda *a, **kw: pytest.fail("request during cooldown"))
+    himalayas.pause_requests()
+    payload = dict(jobs=[_item()], totalCount=1)
+    with pytest.raises(ValueError):
+        himalayas.reuse_review("sample", payload, now - 3601)
+    himalayas.reuse_review("sample", payload, now, include_global=True)
+    with pytest.raises(himalayas.SearchError):
+        himalayas.company_jobs("sample", "Sample")
+    assert len(himalayas.company_jobs("sample", "Sample", include_global=True)) == 1
+    with pytest.raises(himalayas.SearchError) as error:
+        himalayas.company_jobs("sample", "Sample", include_global=True)
+    assert coverage._problem(error.value) == "Rate limited (HTTP 429)."
+
+
+def test_real_rate_limit_stops_other_tenants(monkeypatch):
+    import requests
+    calls = []
+
+    def limited(url, **kwargs):
+        calls.append(url)
+        response = requests.Response()
+        response.status_code = 429
+        response.headers["Retry-After"] = "600"
+        raise requests.HTTPError(response=response)
+
+    monkeypatch.setattr(himalayas, "fetch", limited)
+    for slug in ("sample", "another"):
+        with pytest.raises(himalayas.SearchError):
+            himalayas.company_jobs(slug, "Sample")
+    assert len(calls) == 1
+    assert himalayas._cooldown_until > himalayas.time.monotonic() + 590
 
 
 def test_board_reuses_feed_identity_and_expiry(monkeypatch):

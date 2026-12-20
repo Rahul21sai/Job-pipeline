@@ -17,6 +17,14 @@ from tools.review_company_sources import sources, supplied
 REVIEWED_LINKS = {
     # Exact supplied names and domains only. The current name stays on the card.
     ("CSS Corp", "https://www.csscorp.com"): "static:movate",
+    ("Instabase", "https://www.instabase.com/careers"): "greenhouse:superapp",
+    ("Atos SE", "https://www.atos.net"): "static:atos-in",
+    ("Oracle", "https://www.oracle.com"): "himalayas:oracle-corporation",
+    ("Cognizant Technology Solutions (Services)", "https://www.cognizant.com"): "himalayas:cognizant",
+    ("Coforge (formerly NIIT Tech spin/related)", "https://www.coforge.com"): "greenhouse:encora10",
+    ("Mindtree", "https://www.mindtree.com"): "static:ltm-in",
+    # The public search and individual detail must both name the technology category.
+    ("Boston Consulting Group (BCG) – Technology Services", "https://www.bcg.com"): "static:bcg-technology",
     ("CredAvenue", "https://www.go-yubi.com/careers"): "zoho-in:go-yubi",
     ("EarlySalary", "https://fibe.in/careers"): (
         "static:fibe-software-engineer", "static:fibe-qa-lead-automation-and-manual-testing",

@@ -15,7 +15,7 @@ import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import config, watch
-from . import alternate_cards, crawl_pages, employer_rss, observed_cards, regional_cards
+from . import alternate_cards, crawl_pages, employer_rss, india_cards, observed_cards, regional_cards
 from .base import JobPosting, _normalise_key, canonical_job_url, html_to_text
 
 _SCHEMA = {"JobPosting", "https://schema.org/JobPosting", "http://schema.org/JobPosting"}
@@ -26,6 +26,7 @@ _NAMED_DETAIL = re.compile(r"/(?:jobs?|openings?|positions?|roles?)/([a-z0-9]+(?
                            r"-(?:[a-f0-9]{6,64}|[0-9]{3,})/?$", re.I)
 _UUID = r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}"
 _EMPLOYERS = {
+    **india_cards.EMPLOYERS,
     **alternate_cards.EMPLOYERS,
     **regional_cards.EMPLOYERS,
     **observed_cards.EMPLOYERS,
@@ -566,6 +567,8 @@ def extract(html, url, company, slug) -> list[JobPosting]:
     host = crawl_pages._host(url)
     if not isinstance(html, str) or len(html.encode("utf-8")) > crawl_pages._MAX_HTML:
         raise ListingError("Invalid or oversized employer page.")
+    if host in india_cards.EMPLOYERS:
+        return india_cards.extract(html, url, company, slug)
     if host in alternate_cards.EMPLOYERS:
         # Jobvite serves multiple employers. The parser verifies the tenant,
         # employer, URL and slug together before reading any rows.

@@ -17,6 +17,13 @@ ILINK = "https://www.ilink-digital.com/careers/jobs/technical-architect"
 
 @pytest.mark.parametrize("label,domain,source", [
     ("CSS Corp", "https://www.csscorp.com", "static:movate"),
+    ("Instabase", "https://www.instabase.com/careers", "greenhouse:superapp"),
+    ("Atos SE", "https://www.atos.net", "static:atos-in"),
+    ("Oracle", "https://www.oracle.com", "himalayas:oracle-corporation"),
+    ("Mindtree", "https://www.mindtree.com", "static:ltm-in"),
+    ("Coforge (formerly NIIT Tech spin/related)", "https://www.coforge.com", "greenhouse:encora10"),
+    ("Boston Consulting Group (BCG) – Technology Services", "https://www.bcg.com", "static:bcg-technology"),
+    ("Cognizant Technology Solutions (Services)", "https://www.cognizant.com", "himalayas:cognizant"),
     ("CredAvenue", "https://www.go-yubi.com/careers", "zoho-in:go-yubi"),
     ("Quizizz", "https://quizizz.com", "lever:Wayground"),
     ("Sendinblue", "https://www.sendinblue.com", "lever:brevo"),

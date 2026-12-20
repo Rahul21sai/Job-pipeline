@@ -9,26 +9,66 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from urllib.parse import urlencode, urlsplit
 
+import requests
+
 from ..market import public_link
 from .base import JobPosting, fetch, html_to_text
 
 SEARCH_URL = "https://himalayas.app/jobs/api/search"
 QUERIES = ("software engineer", "backend developer", "AI engineer")
 MAX_PAGES = 2
+GLOBAL_COMPANY_PAGES = 5
 REQUEST_DELAY = 1.0
 _request_lock = threading.Lock()
 _next_request = 0.0
+_cooldown_until = 0.0
+_reviewed_pages = {}
+
+
+def _params(slug, page, include_global):
+    filters = {} if include_global else {"country": "IN"}
+    return urlencode({"company": slug, **filters, "ai_training": "hide", "sort": "recent", "page": page})
+
+
+def reuse_review(slug, data, checked_at, *, include_global=False):
+    """Reuse a recent first page once. Normal URL, expiry and tenant checks still run."""
+    if not 0 <= time.time() - checked_at < 3600 or not isinstance(data.get("jobs"), list):
+        raise ValueError("Expected a company response checked within the last hour")
+    with _request_lock:
+        _reviewed_pages[_params(slug, 1, include_global)] = (checked_at, data)
+
+
+def pause_requests(seconds=300):
+    """Share a provider cooldown across all search workers."""
+    global _cooldown_until
+    with _request_lock:
+        _cooldown_until = max(_cooldown_until, time.monotonic() + seconds)
 
 
 def _read(params: str):
     """Share the same host budget across board workers and the general search."""
-    global _next_request
+    global _next_request, _cooldown_until
+    from ..watch import Limited
     with _request_lock:
+        cached = _reviewed_pages.pop(params, None)
+        if cached and 0 <= time.time() - cached[0] < 3600:
+            return cached[1]
+        remaining = _cooldown_until - time.monotonic()
+        if remaining > 0:
+            raise Limited(str(int(remaining) + 1))
         delay = _next_request - time.monotonic()
         if delay > 0:
             time.sleep(delay)
         _next_request = time.monotonic() + REQUEST_DELAY
-    data = json.loads(fetch(f"{SEARCH_URL}?{params}", allow_redirects=False))
+        try:
+            data = json.loads(fetch(f"{SEARCH_URL}?{params}", allow_redirects=False))
+        except requests.HTTPError as exc:
+            if getattr(exc.response, "status_code", None) != 429:
+                raise
+            retry = exc.response.headers.get("Retry-After", "")
+            wait = int(retry) if re.fullmatch(r"[0-9]{1,9}", retry) else 300
+            _cooldown_until = time.monotonic() + max(60, wait)
+            raise Limited(retry) from exc
     if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
         raise ValueError("Himalayas returned no jobs array")
     return data
@@ -62,18 +102,20 @@ def _india_offset(value) -> bool:
     return offset in {"5:30", "05:30", "5.5", "0530"}
 
 
-def _location(job: dict) -> str:
+def _location(job: dict, *, include_global=False) -> str:
     zones = job.get("timezoneRestrictions")
-    if zones and (not isinstance(zones, list) or not any(map(_india_offset, zones))):
+    if zones and (not isinstance(zones, list) or (not include_global and not any(map(_india_offset, zones)))):
         return ""
     countries = job.get("locationRestrictions")
     if countries is None:
         # The country filter includes worldwide results. Without the list we
         # have India eligibility evidence but cannot distinguish worldwide.
-        return "Remote - India"
+        return "" if include_global else "Remote - India"
     if not isinstance(countries, list):
         return ""
     if not countries:
+        if include_global and zones:
+            return "Remote - Time zone restrictions apply"
         return "Remote - Worldwide"
     names = []
     for entry in countries:
@@ -82,18 +124,19 @@ def _location(job: dict) -> str:
             name = "India"
         if name and name not in names:
             names.append(name)
-    if "India" not in names:
+    if not names or ("India" not in names and not include_global):
         return ""
     if len(names) > 8:
-        return f"Remote - India and {len(names) - 1} other locations"
+        primary = "India" if "India" in names else names[0]
+        return f"Remote - {primary} and {len(names) - 1} other locations"
     return "Remote - " + "; ".join(names)
 
 
-def _posting(job: dict, now: float) -> JobPosting | None:
+def _posting(job: dict, now: float, *, include_global=False) -> JobPosting | None:
     guid, title, company = map(_text, (job.get("guid"), job.get("title"), job.get("companyName")))
     link = public_link(job.get("applicationLink"))
     expires = _timestamp(job.get("expiryDate"))
-    location = _location(job)
+    location = _location(job, include_global=include_global)
     if not (guid and title and company and link and expires and expires > now and location):
         return None
     updated = _timestamp(job.get("pubDate"))
@@ -107,14 +150,14 @@ def _posting(job: dict, now: float) -> JobPosting | None:
     )
 
 
-def company_jobs(slug: str, company: str) -> list[JobPosting]:
+def company_jobs(slug: str, company: str, *, include_global=False) -> list[JobPosting]:
     """Check one reviewed employer, retaining the feed's attribution and expiry."""
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or not company.strip():
         raise ValueError("Invalid Himalayas company")
     results = {}
-    for page in range(1, MAX_PAGES + 1):
-        params = urlencode({"company": slug, "country": "IN", "ai_training": "hide",
-                            "sort": "recent", "page": page})
+    limit = GLOBAL_COMPANY_PAGES if include_global else MAX_PAGES
+    for page in range(1, limit + 1):
+        params = _params(slug, page, include_global)
         try:
             data = _read(params)
             jobs = data["jobs"]
@@ -122,7 +165,7 @@ def company_jobs(slug: str, company: str) -> list[JobPosting]:
                 if (not isinstance(item, dict) or item.get("companySlug") != slug
                         or item.get("companyName") != company):
                     raise ValueError("Himalayas returned another employer")
-                job = _posting(item, time.time())
+                job = _posting(item, time.time(), include_global=include_global)
                 if not job:
                     continue
                 guid = job.board_posting_id

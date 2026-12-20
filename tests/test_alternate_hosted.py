@@ -1,4 +1,4 @@
-"""Offline fixtures for reviewed Trakstar and Freshteam boards."""
+"""Offline fixtures for reviewed hosted employer boards."""
 import json
 
 import pytest
@@ -111,3 +111,81 @@ def test_worker_reads_only_registered_index_and_honors_detail_status(tmp_path, m
     base.mkdir(parents=True)
     (base / "detail-log.jsonl").write_text(json.dumps({"url": job.url, "state": "Gone"}), encoding="utf8")
     assert hosted.jobs(url, company, "ninjacart") == []
+
+
+def _kula_html(**overrides):
+    job = dict(id=4467, title="Security Engineer", account_id=1291, listed=True,
+               kind="internal_and_external", is_confidential=False, on_career_page=True,
+               launch_at="2025-01-02T00:00:00Z", end_at=None,
+               ats_job=dict(work_type_name="Full time", job_description="$2f",
+                            offices=[dict(location="Bengaluru, India")]))
+    payload = json.dumps({"jobs": [job | overrides]})
+    return ('<link rel="canonical" href="https://careers.kula.ai/cashfree"/>'
+            '<script type="application/ld+json">{"@type":"Organization",'
+            '"name":"Cashfree Payments India Private Limited"}</script>'
+            '<p>Security Engineer</p><a href="/cashfree/4467-security-engineer"><span>Apply Now</span></a>'
+            + "".join("<script>self.__next_f.push(" + json.dumps([1, part]) + ")</script>"
+                      for part in (payload[:15], payload[15:])))
+
+
+def test_kula_joins_public_card_and_external_requisition():
+    job, = parse(_kula_html(), "cashfree")
+    assert (job.source, job.company, job.title) == ("static:cashfree", "Cashfree", "Security Engineer")
+    assert job.url == "https://careers.kula.ai/cashfree/4467-security-engineer"
+    assert job.location == "Bengaluru, India" and job.employment_type == "Full time"
+    assert job.posted_at == "2025-01-02" and job.board_posting_id == "4467"
+    assert not job.description
+
+
+@pytest.mark.parametrize("change", [
+    dict(listed=False), dict(kind="internal"), dict(is_confidential=True), dict(on_career_page=False),
+    dict(id=44), dict(account_id=1339), dict(title="Unrelated role"), dict(launch_at="not-a-date"),
+    dict(launch_at="2099-01-02T12:00:00Z"), dict(end_at="2025-02-03T00:00:00Z"),
+])
+def test_kula_excludes_wrong_unpublished_or_expired_records(change):
+    assert not parse(_kula_html(**change), "cashfree")
+
+
+@pytest.mark.parametrize("old, new", [
+    ("Apply Now", "Closed"), ("<a href=", "<a hidden href="),
+    ("/cashfree/4467", "/acko/4467"), ("Cashfree Payments", "Other Payments"),
+    ("https://careers.kula.ai/cashfree", "https://careers.kula.ai/growfin"),
+    ("<p>Security Engineer</p>", ""), ('<a href=', '<a aria-disabled="true" href='),
+])
+def test_kula_fails_closed_on_missing_employer_or_public_application(old, new):
+    assert not parse(_kula_html().replace(old, new), "cashfree")
+
+
+def _growthx_html(hidden=None, **updates):
+    row = dict(slug="program-director", title="Head of Learning", team="Learning",
+               blurb="Lead the program.", location="Bengaluru", workMode="In office", type="Full Time")
+    role = row | updates
+    data = {"extraRoles": [role], "hiddenSlugs": hidden or []}
+    chunk = "5:" + json.dumps(["$", "$Lf", None, data])
+    return ('<title>Careers at GrowthX</title><button type="button" class="rl-card group">'
+            '<span>Learning</span><h3>Head of Learning</h3><p>Lead the program.</p>'
+            '<span>Full-time</span><span>4+ years</span><span>Bengaluru · In office</span>'
+            '<span>View role</span></button><script>self.__next_f.push('
+            + json.dumps([1, chunk]) + ')</script>')
+
+
+def test_growthx_uses_the_reviewed_destination_on_a_current_card():
+    job, = parse(_growthx_html(), "growthx")
+    assert job.url == "https://careers.growthx.club/head-of-learning-programs"
+    assert job.company == "GrowthX" and job.board_posting_id == "program-director"
+    assert job.location == "Bengaluru" and job.employment_type == "Full-time"
+    assert job.title == "Head of Learning" and not job.posted_at
+
+
+@pytest.mark.parametrize("updates", [
+    dict(slug="new-slug"), dict(hidden=["program-director"]), dict(location="Mumbai"),
+    dict(title="Replacement role"), dict(workMode="Remote"), dict(team="Other"),
+])
+def test_growthx_does_not_use_unknown_hidden_or_changed_routes(updates):
+    assert not parse(_growthx_html(**updates), "growthx")
+
+
+def test_growthx_requires_an_enabled_visible_role_button():
+    assert not parse(_growthx_html().replace("View role", "Position closed"), "growthx")
+    assert not parse(_growthx_html().replace("<button ", "<button disabled "), "growthx")
+    assert not parse(_growthx_html().replace("<button ", "<button hidden "), "growthx")

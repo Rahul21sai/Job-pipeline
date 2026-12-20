@@ -148,10 +148,20 @@ def status():
 
 def _problem(error):
     """Keep URLs, profile values, remote payloads and credentials out of persisted reports."""
-    from .discover import extra_boards, static_jobs
+    from . import watch
+    from .discover import extra_boards, himalayas, static_jobs
+    if isinstance(error, watch.Limited) or isinstance(error.__cause__, watch.Limited):
+        return "Rate limited (HTTP 429)."
+    if isinstance(error, himalayas.SearchError) and str(error) == "Himalayas company page limit reached":
+        return "Company page limit reached. Only the verified portion is shown."
     if isinstance(error, static_jobs.ListingError):
         return str(error)
     if isinstance(error, extra_boards.SearchError):
+        if isinstance(error, extra_boards.DetailLimit):
+            if re.fullmatch(r"Verified [0-9]+ of [0-9]+ Globant details in this hourly batch\.", str(error)):
+                return "Globant checks a rotating batch of individual job pages each hour."
+            if str(error) == "Only individually verified employer search results are included.":
+                return "Only verified details are shown. Search pages rotate each hour."
         if str(error) == "Reached the SmartRecruiters India page or detail limit":
             return "SmartRecruiters verifies up to 12 new links per check. Remaining links carry over."
         return "Some listings could not be verified. Retrying on the next check."

@@ -101,6 +101,46 @@ _REGIONAL = {
 }
 
 
+# These supplied labels are narrower than the employer. Only the reviewed
+# parent tenant can contribute and the card keeps its actual employer name.
+_SERVICE_TEAMS = {
+    "workday:salesforce": ("Salesforce", "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/",
+                           "title", re.compile(r"\b(?:Technical Consulting|Professional Services)\b", re.I),
+                           "https://www.salesforce.com", ("Salesforce (Services & Consulting)",)),
+    "oracle:iaaviz": ("Icertis", "https://iaaviz.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/",
+                      "title", re.compile(r"\b(?:Functional Consultant|Professional Services)\b", re.I),
+                      "https://www.icertis.com", ("Icertis (services & consulting)",)),
+    "oracle:eeho": ("Oracle", "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/job/",
+                    "title", re.compile(r"\b(?:Consulting|Professional Services)\b", re.I),
+                    "https://www.oracle.com", ("Oracle (services/consulting)",)),
+}
+_TEAMS = {
+    "lever:meesho": ("Meesho", "https://jobs.lever.co/meesho/", "department", re.compile(r"^Tech$"),
+                     "https://careers.meesho.com", ("Meesho Tech",)),
+    "lever:paytm": ("Paytm", "https://jobs.lever.co/paytm/", "department", re.compile(r"^Product$"),
+                    "https://paytm.com", ("Paytm (Product side)",)),
+    "greenhouse:okta": ("Okta", "https://www.okta.com/company/careers/job-listing/?gh_jid=", "title",
+                        re.compile(r"\bAuth0\b", re.I), "https://auth0.com", ("Auth0",)),
+    "workday:cisco": ("Cisco", "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/", "title",
+                      re.compile(r"(?:^|[-–—]\s*)Splunk(?: Security)?(?:\s*\([^)]*\))?$", re.I),
+                      "https://www.splunk.com/en_us/careers.html", ("Splunk",)),
+    "workday:salesforce": ("Salesforce", "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/",
+                           "title", re.compile(r"(?:^|[-–—]\s*)Tableau(?: Next)?$", re.I),
+                           "https://www.tableau.com", ("Tableau", "Tableau Software")),
+}
+
+
+def _team_owners(row, registry, rules=_TEAMS):
+    source = row["source"]
+    if source not in rules:
+        return set()
+    parent, prefix, field, match, seed, labels = rules[source]
+    if (row["company"] != parent or source not in registry.get(parent, {}).get("targets", ())
+            or not (row["url"] or "").startswith(prefix) or not match.search((row[field] or "").strip())):
+        return set()
+    return {name for name in labels if registry.get(name, {}).get("url") == seed}
+
+
 def _regional_owner(row, registry):
     rule = _REGIONAL.get(row["source"])
     if rule:
@@ -200,7 +240,10 @@ def _index():
             tables = {r[0] for r in conn.execute("select name from sqlite_master where type='table'")}
             if "market_catalog" not in tables:
                 return registry, postings, counts
-            query = """SELECT c.source,c.company,c.title,c.location,c.url,c.posted_at,c.last_seen,
+            # Keep old read-only catalogs browsable before the next collector migration.
+            columns = {r[1] for r in conn.execute("PRAGMA table_info(market_catalog)")}
+            dept = "c.department" if "department" in columns else "NULL AS department"
+            query = f"""SELECT {dept},c.source,c.company,c.title,c.location,c.url,c.posted_at,c.last_seen,
                 c.first_seen,c.fingerprint,c.source_expires_at FROM market_catalog c
                 WHERE c.delisted_at IS NULL AND c.fingerprint NOT LIKE 'historical:%'
                 AND datetime(c.last_seen) > datetime('now','-24 hours')
@@ -230,6 +273,10 @@ def _index():
                 owner_key = (_himalayas_owner_key(row, url, tenants) if provider == "himalayas"
                              else source.casefold())
                 matches = by_board.get(owner_key) or names.get(_label(row["company"])) or set()
+                if source in _TEAMS:
+                    matches = matches | _team_owners(row, registry)
+                if source in _SERVICE_TEAMS:
+                    matches = matches | _team_owners(row, registry, _SERVICE_TEAMS)
                 region = _regional_owner(row, registry)
                 if region:
                     matches = matches | {region}

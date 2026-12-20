@@ -1,17 +1,32 @@
-"""Employer-linked Trakstar and Freshteam cards. No scripts or inferred job URLs."""
+"""Public Trakstar, Freshteam, Kula and GrowthX cards. Never execute page scripts."""
 from __future__ import annotations
 
 import asyncio
+from collections import deque
+from datetime import datetime, timezone
 from html.parser import HTMLParser
+import json
 import re
 from urllib.parse import urljoin
 
 from .. import config
 from . import crawl_pages, observed_cards, static_jobs
-from .base import JobPosting
+from .base import JobPosting, html_to_text
 
 
+# The registry name, public Organization name and numeric Kula account must all agree.
+_KULA = {
+    "rocketlane": ("Rocketlane", "Rocketlane", 1271),
+    "growfin": ("Growfin", "Growfin.ai", 1330),
+    "clevertap": ("CleverTap", "CleverTap", 1350),
+    "cashfree": ("Cashfree", "Cashfree Payments India Private Limited", 1291),
+    "plumhq": ("Plum", "Plum Benefits Private Limited", 1297),
+    "acko": ("ACKO", "ACKO", 1339),
+    "slice": ("Slice", "slice", 1528),
+    "digantara": ("Digantara", "Digantara", 1317),
+}
 TARGETS = {
+    **{key: (name, "https://careers.kula.ai/" + key) for key, (name, _, _) in _KULA.items()},
     "loginext": ("LogiNext", "https://loginext.hire.trakstar.com/"),
     "ninjacart": ("Ninjacart", "https://ninjacart.freshteam.com/jobs"),
     "bookmyshow": ("BookMyShow", "https://bookmyshow.hire.trakstar.com/"),
@@ -19,12 +34,233 @@ TARGETS = {
     "moengage": ("MoEngage", "https://moengage.hire.trakstar.com/"),
     "exotel": ("Exotel", "https://exotel.hire.trakstar.com/"),
     "peppercontent": ("Pepper Content", "https://peppercontent-talent.freshteam.com/jobs"),
+    "growthx": ("GrowthX", "https://careers.growthx.club/"),
 }
 _FRESH = {"peppercontent", "ninjacart"}
 _TRAKSTAR = re.compile(r"/jobs/([a-z0-9]{6,14})/")
 _FRESHTEAM = re.compile(r"/jobs/([a-zA-Z0-9_-]{12})/[a-z0-9]+(?:-[a-z0-9]+)*")
 _CLOSED = re.compile(r"\b(?:expired|filled|closed|no longer available|no longer accepting|"
                      r"talent pool|general application|future opportunities)\b", re.I)
+
+
+# Each public destination was checked for its matching title and application button.
+# GrowthX's index uses buttons, so never convert a new, unreviewed slug into a URL.
+_GROWTHX = {
+    "program-director": ("Head of Learning", "head-of-learning-programs"),
+    "director-subscription-business": ("Head of Subscription Business", "director-subscription-business"),
+    "head-of-agency": ("VP Business Relations", "head-of-agency"),
+    "channel-manager-youtube": ("Channel Manager, YouTube", "channel-manager-youtube"),
+    "engagement-resurrection": ("Community Manager (Engagement & Retention)", "engagement-resurrection"),
+    "head-of-media": ("Head of Media", "head-of-media"),
+    "brand-product-marketer": ("Brand & Product Marketer (Acquisition)", "brand-product-marketer"),
+    "creator-marketer": ("Creator Marketer (Acquisition)", "creator-marketer"),
+    "business-development-agency": ("Business Relations Manager", "business-development-agency"),
+    "channel-manager-instagram": ("Channel Managers, Instagram (New IPs)", "channel-manager-instagram"),
+    "activation": ("Community Manager (Activation)", "activation"),
+    "learning-experience-associate": ("Learning Program Operations", "learning-experience-associate"),
+    "ai-native-video-editor": ("AI Native Video Editor", "ai-native-video-editor"),
+    "community-events": ("Community & Event Operations", "community-events"),
+    "people-lead": ("People Lead", "people-lead"),
+    "community-gtm": ("Community & GTM", "community-gtm"),
+}
+
+
+def _next_chunk(data):
+    if data.startswith("self.__next_f.push(") and data.endswith(")"):
+        part = json.loads(data[len("self.__next_f.push("):-1])
+        if isinstance(part, list) and len(part) == 2 and part[0] == 1 and isinstance(part[1], str):
+            return part[1]
+
+
+class _GrowthX(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.headers, self.cards, self.payloads = [], [], []
+        self.skip = self.field = ""
+        self.card = None
+
+    def handle_starttag(self, tag, attrs):
+        if self.skip:
+            return
+        a = dict(attrs)
+        if tag in {"script", "template", "style", "noscript", "svg"}:
+            self.skip = tag
+        elif tag == "title":
+            self.field = tag
+        elif tag == "button":
+            self.card = None
+            if ("rl-card" in (a.get("class") or "").split() and a.get("type") == "button"
+                    and "disabled" not in a and "hidden" not in a and a.get("aria-hidden") != "true"
+                    and a.get("aria-disabled") != "true" and not observed_cards._HIDDEN.search(a.get("style") or "")):
+                self.card = []
+
+    def handle_data(self, data):
+        if self.skip == "script":
+            try:
+                chunk = _next_chunk(data)
+                if chunk and '"extraRoles":' in chunk:
+                    record = json.loads(chunk.partition(":")[2])
+                    if isinstance(record, list) and len(record) == 4 and isinstance(record[3], dict):
+                        self.payloads.append(record[3])
+            except (ValueError, RecursionError):
+                return
+        elif not self.skip and data.strip():
+            if self.field == "title":
+                self.headers.append(static_jobs._text(data))
+            elif self.card is not None:
+                self.card.append(static_jobs._text(data))
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            if tag == self.skip:
+                self.skip = ""
+        elif tag == "title":
+            self.field = ""
+        elif tag == "button" and self.card is not None:
+            self.cards.append(self.card)
+            self.card = None
+
+    def postings(self):
+        if self.headers != ["Careers at GrowthX"] or len(self.payloads) != 1:
+            return
+        payload = self.payloads[0]
+        rows, hidden = payload.get("extraRoles"), payload.get("hiddenSlugs")
+        if not isinstance(rows, list) or not isinstance(hidden, list) or len(rows) > crawl_pages._MAX_ROWS:
+            return
+        company, url = TARGETS["growthx"]
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            key = static_jobs._text(row.get("slug"))
+            if key not in _GROWTHX or key in hidden:
+                continue
+            title, path = _GROWTHX[key]
+            if row.get("title") != title or row.get("type") not in {"Full Time", "Full-Time"}:
+                continue
+            team, blurb, location, mode = (static_jobs._text(row.get(k)) for k in
+                                           ("team", "blurb", "location", "workMode"))
+            if not (team and blurb and location and mode):
+                continue
+            if key in {"head-of-agency", "business-development-agency"} and team == "Agency":
+                team = "Business & Partnerships"
+            if sum(len(c) == 7 and c[:3] == [team, title, blurb] and c[3].lower() == "full-time"
+                   and c[-2:] == [location + " · " + mode, "View role"] for c in self.cards) != 1:
+                continue
+            yield JobPosting(source="static:growthx", company=company, title=title, url=url + path,
+                             board_posting_id=key, location=location, description=blurb,
+                             description_is_summary=True, employment_type="Full-time")
+
+
+class _Kula(HTMLParser):
+    """Join each public Apply Now link with its card title and published JSON entry."""
+
+    def __init__(self, slug):
+        super().__init__()
+        self.slug = slug
+        self.path = re.compile("/" + slug + r"/([1-9]\d{1,11})-[\w-]{2,240}")
+        self.canonical = []
+        self.labels = []
+        self.chunks = []
+        self.links = {}
+        self.words = deque(maxlen=8)
+        self.skip = ""
+        self.anchor = None
+
+    def handle_starttag(self, tag, attrs):
+        if self.skip:
+            return
+        a = dict(attrs)
+        if tag in {"script", "style", "noscript", "svg", "template"}:
+            self.skip = tag
+            self.schema = a.get("type") == "application/ld+json"
+        elif tag == "link" and a.get("rel") == "canonical":
+            self.canonical.append(a.get("href"))
+        elif tag == "a":
+            self.anchor = None
+            link = a.get("href") or ""
+            if (self.path.fullmatch(link) and len(a) == len(attrs)
+                    and not {"hidden", "disabled"}.intersection(a)
+                    and a.get("aria-disabled") != "true" and a.get("aria-hidden") != "true"
+                    and not observed_cards._HIDDEN.search(a.get("style") or "")):
+                self.anchor = link, []
+
+    def handle_data(self, data):
+        if self.skip == "script":
+            try:
+                if self.schema:
+                    obj = json.loads(data)
+                    if isinstance(obj, dict) and obj.get("@type") == "Organization":
+                        self.labels.append(obj.get("name"))
+                elif chunk := _next_chunk(data):
+                    self.chunks.append(chunk)
+            except (ValueError, RecursionError):
+                return
+        elif not self.skip and data.strip():
+            if self.anchor:
+                self.anchor[1].append(data)
+            else:
+                self.words.append(static_jobs._text(data))
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            if tag == self.skip:
+                self.skip = ""
+        elif tag == "a":
+            if self.anchor:
+                link, parts = self.anchor
+                if static_jobs._text(" ".join(parts)) == "Apply Now":
+                    key = int(self.path.fullmatch(link)[1])
+                    self.links.setdefault(key, []).append((link, tuple(self.words)))
+            self.anchor = None
+            self.words.clear()
+
+    def postings(self):
+        company, label, account = _KULA[self.slug]
+        base = TARGETS[self.slug][1]
+        payload = "".join(self.chunks)
+        marker = '"jobs":'
+        if self.labels != [label] or self.canonical != [base] or payload.count(marker) != 1:
+            return
+        try:
+            rows, _ = json.JSONDecoder().raw_decode(payload.partition(marker)[2].lstrip())
+        except (ValueError, RecursionError):
+            return
+        if not isinstance(rows, list) or len(rows) > crawl_pages._MAX_ROWS:
+            return
+        now = datetime.now(timezone.utc)
+        for row in rows:
+            if not isinstance(row, dict) or row.get("account_id") != account:
+                continue
+            key, body = row.get("id"), row.get("ats_job")
+            if (type(key) is not int or len(self.links.get(key, [])) != 1 or not isinstance(body, dict)
+                    or row.get("listed") is not True or row.get("on_career_page") is not True
+                    or row.get("is_confidential") is not False or row.get("kind") not in ("external", "internal_and_external")):
+                continue
+            link, words = self.links[key][0]
+            title = static_jobs._text(row.get("title"))
+            if (not 3 <= len(title) <= 240 or title not in words or not title.isprintable()
+                    or _CLOSED.search(" ".join(words)) or static_jobs._GENERIC.fullmatch(title)):
+                continue
+            try:
+                launched = datetime.fromisoformat(row.get("launch_at"))
+                expires = datetime.fromisoformat(row["end_at"]) if row.get("end_at") else None
+                if launched > now or (expires and expires <= now):
+                    continue
+            except (TypeError, ValueError, OverflowError):
+                continue
+            offices = body.get("offices")
+            if not isinstance(offices, list):
+                continue
+            places = [static_jobs._text(o.get("location")) for o in offices if isinstance(o, dict)]
+            description = static_jobs._text(body.get("job_description"))
+            if description.startswith("$"):
+                description = ""  # An unresolved rendering reference is not a description.
+            yield JobPosting(
+                source="static:" + self.slug, company=company, title=title, url=urljoin(base, link),
+                board_posting_id=str(key), location="; ".join(dict.fromkeys(filter(None, places)))[:500],
+                description=html_to_text(description)[:12000], description_is_summary=True,
+                employment_type=static_jobs._text(body.get("work_type_name"))[:100],
+                posted_at=launched.date().isoformat(), source_expires_at=int(expires.timestamp()) if expires else None)
 
 
 class _Board(HTMLParser):
@@ -172,6 +408,12 @@ def extract(html, url, company, slug):
     if (TARGETS.get(slug) != (company, url) or not isinstance(html, str)
             or len(html.encode("utf8", "replace")) > crawl_pages._MAX_HTML):
         return []
+    if slug in _KULA or slug == "growthx":
+        parser = _GrowthX() if slug == "growthx" else _Kula(slug)
+        parser.feed(html)
+        parser.close()
+        jobs = list(parser.postings())
+        return jobs if len(jobs) == len({job.board_posting_id for job in jobs}) else []
     parser = _Board(slug)
     parser.feed(html)
     parser.close()

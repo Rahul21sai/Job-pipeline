@@ -49,6 +49,21 @@ def test_jobvite_joins_only_matching_row_and_tenant():
     assert not source.extract(page, NESS[0], "Other", NESS[2])
 
 
+def test_nutanix_requires_its_own_jobvite_rows_and_employer_heading():
+    args = ("https://jobs.jobvite.com/nutanix", "Nutanix", "nutanix")
+    row = table_row("op8YAfwP", "Bangalore, India").replace("/ness/", "/nutanix/")
+    heading = "<title>Nutanix Careers</title>"
+    job, = source.extract(heading + row + row + table_row(), *args)
+    assert job.url == "https://jobs.jobvite.com/nutanix/job/op8YAfwP"
+    assert job.source == "static:nutanix" and job.company == "Nutanix"
+    assert job.location == "Bangalore, India" and job.board_posting_id == "op8YAfwP"
+    assert not source.extract(HEADING + row, *args)
+    assert not source.extract(heading + row, args[0] + "/jobs", *args[1:])
+    assert not source.extract(heading + row, args[0], "Another employer", args[2])
+    assert not source.extract(heading + row, args[0], args[1], "another-tenant")
+    assert not source.extract(heading + row.replace("<tr>", "<tr hidden>"), *args)
+
+
 def opening(**changes):
     fields = {
         "@type": "JobPosting", "title": "Snowflake Developers Jobs",

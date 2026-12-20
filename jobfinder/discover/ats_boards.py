@@ -195,6 +195,7 @@ def lever(token: str, company: str | None = None, *, get_json=None) -> list[JobP
     out: list[JobPosting] = []
     for job in _jobs(payload, "Lever"):
         categories = job.get("categories") or {}
+        department = categories.get("department")
         description, incomplete = _lever_description(job)
         out.append(JobPosting(
             source=f"lever:{token}",
@@ -203,6 +204,7 @@ def lever(token: str, company: str | None = None, *, get_json=None) -> list[JobP
             title=job.get("text", ""),
             location=categories.get("location", ""),
             employment_type=categories.get("commitment") or "",
+            department=department.strip() if isinstance(department, str) and len(department) <= 150 else "",
             workplace_type=job.get("workplaceType") or "",
             url=job.get("hostedUrl", ""),
             description=description, description_is_summary=incomplete,

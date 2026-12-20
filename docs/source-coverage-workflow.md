@@ -106,3 +106,17 @@ If totals change, compare the company report to the previous scan, then check th
 4. When Himalayas is enabled, the general India search and company checks share one request budget. A company result must match its profile, employer name, posting URL, location and expiry. Both searches use the same job identifier. A capped or interrupted employer scan preserves the rows already validated and reports a partial result.
 5. The hourly board runner fetches these sources, updates the local catalog and publishes source health. The page monitor runs separately. After adding sources, run a targeted scan and `python -m tools.reconcile_sources` in the local environment. Use the exact name and original website for any reviewed alias. Keep the hiring employer on the job card.
 6. Compare the current catalog against the company filters on `/openings` across every results page. Check the India filter separately. Report unique job links, newly matched records, source failures and partial results independently. “Seen in the last 24 hours” describes when the collector encountered a job. Use the posting date and employer application page to check its age and availability.
+
+### What the hourly check verifies
+
+| Source | How RoleTrail decides what to show |
+| --- | --- |
+| Kula, GrowthX and Jobvite | Check the exact public tenant and the visible application card. GrowthX uses reviewed role routes. Review new routes before adding them. |
+| Qure.ai, NetWeb Software and Jar | Parse public listings, excluding unpublished and hidden roles. The Aditya Birla Capital and QBurst entries monitor individual URLs and need separate discovery for replacement openings. |
+| Phenom | Match the public search result to its individual detail by tenant, job ID, sequence and title. Closed, held, expired and conflicting results are discarded. BCG requires Technology and Engineering on both pages. Check at most 12 details per source, rotating through search offsets. |
+| Globant | Discover detail URLs from the official XML sitemap. Recheck the two most recent IDs and rotate six other links each hour. The job record and visible article must agree. |
+| Himalayas | General search keeps the India filter. Only reviewed company profiles marked `include_global` may contribute international jobs. Reuse a matching discovery response once within an hour. A rate limit pauses remaining network requests across the process. |
+
+The collector writes the department supplied by Lever to the catalog. The company index uses it for the Meesho Tech and Paytm Product filters. Other team views use a reviewed employer, posting URL, supplied domain and role-specific title. A company record may share openings with another label. The employer and direct URL remain on the original card.
+
+The dashboard counts distinct listing URLs seen within 24 hours. Large boards can take more than a day to rotate through. A partial result means the collector verified some listings and could not verify the entire source in one pass. A listing that ages out of the window can reappear on a later check.

@@ -64,6 +64,7 @@ class JobPosting:
     description_is_summary: bool = False
     employment_type: str = ""
     catalog_only: bool = False
+    department: str = ""
 
     @property
     def legacy_fingerprint(self) -> str:

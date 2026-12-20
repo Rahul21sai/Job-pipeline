@@ -37,7 +37,7 @@ class Board:
     def fetch(self):
         if self.provider == "himalayas":
             from . import himalayas
-            return himalayas.company_jobs(self.slug, self.company)
+            return himalayas.company_jobs(self.slug, self.company, include_global=self.include_global)
         if self.provider == "workday":
             return workday.jobs(self.slug, self.shard, self.site, self.company, configured_board=True)
         if self.provider == "darwinbox":
@@ -47,7 +47,11 @@ class Board:
             return oracle_hcm.jobs(f"{self.slug}.fa.{self.region}.oraclecloud.com", self.site,
                                    self.company, limit=100)
         if self.provider == "static":
-            from . import alternate_hosted, hosted_careers, static_jobs
+            from . import alternate_hosted, globant, hosted_careers, phenom, static_jobs
+            if self.slug == "globant":
+                return globant.jobs(self.url, self.company, self.slug)
+            if self.slug in phenom.TARGETS:
+                return phenom.jobs(self.url, self.company, self.slug)
             if self.slug in alternate_hosted.TARGETS:
                 return alternate_hosted.jobs(self.url, self.company, self.slug)
             if self.slug in hosted_careers.TARGETS:
@@ -81,7 +85,7 @@ def _board(raw):
         return None
     if provider == "himalayas":
         if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
-            return Board(provider, slug, company)
+            return Board(provider, slug, company, include_global=raw.get("include_global") is True)
         return None
     if provider == "darwinbox":
         from . import darwinbox

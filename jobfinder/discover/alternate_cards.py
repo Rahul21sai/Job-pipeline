@@ -19,6 +19,8 @@ _GATEWAY = ("https://www.thegatewaycorp.com/careers", "gateway-group")
 _JOBVITE = {
     ("https://jobs.jobvite.com/ness/jobs/", "Ness Digital Engineering", "ness-digital"):
         ("ness", "Ness Digital Engineering Careers"),
+    ("https://jobs.jobvite.com/nutanix", "Nutanix", "nutanix"):
+        ("nutanix", "Nutanix Careers"),
     ("https://jobs.jobvite.com/zones/jobs", "Zones", "zones"):
         ("zones", "Zones LLC. Careers"),
 }
