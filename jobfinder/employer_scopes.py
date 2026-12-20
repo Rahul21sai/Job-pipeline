@@ -28,12 +28,21 @@ def _add(source, employer, prefix, label, seed, expression, field="title"):
 
 
 # Business unit is distinct from Block's multi-brand and job-family fields.
+_add("static:atlassian", "Atlassian", "https://www.atlassian.com/company/careers/details/",
+     "Jira Software", "https://www.atlassian.com/software/jira", r"\bJira(?: Search| Software)?$")
+for _trello in ("Trello", "Trello (Atlassian)"):
+    _add("static:atlassian", "Atlassian", "https://www.atlassian.com/company/careers/details/",
+         _trello, "https://trello.com", r"\bTrello\b")
+_add("static:atlassian", "Atlassian", "https://www.atlassian.com/company/careers/details/",
+     "Bitbucket", "https://bitbucket.org", r"\bBitbucket\b")
 _add("greenhouse:block", "Square (Block)", "https://block.xyz/careers/jobs/",
      "Square (Block Inc.)", "https://squareup.com", r"^Square$", "department")
 _add("greenhouse:deliveroo", "Deliveroo", "https://job-boards.greenhouse.io/deliveroo/jobs/",
      "Deliveroo Tech", "https://careers.deliveroo.co.uk",
      r"^(?:(?:Enterprise )?Software Engineering|Machine Learning Engineering|Data Science|IT Infrastructure)$",
      "department")
+_add("greenhouse:ocadogroup", "Ocado Group", "https://careers.ocadogroup.com/jobs/details?gh_jid=",
+     "Ocado Technology", "https://careers.ocadogroup.com", r"^Ocado Technology$", "department")
 _add("greenhouse:elastic", "Elastic", "https://jobs.elastic.co/jobs?gh_jid=",
      "Elastic Cloud", "https://www.elastic.co/careers", r"\b(?:Elastic|Self Service) Cloud\b")
 _add("greenhouse:elastic", "Elastic", "https://jobs.elastic.co/jobs?gh_jid=",

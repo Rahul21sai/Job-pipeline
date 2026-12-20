@@ -15,6 +15,9 @@ EMPLOYERS = {
     "www.aegissofttech.com": "Aegis Soft Tech",
     "www.fibe.in": "Fibe",
     "www.testmuai.com": "TestMu AI",
+    "inshorts.zohorecruit.com": "Inshorts",
+    "indusnet.freshteam.com": "Indus Net Technologies",
+    "www.crestdata.ai": "Crest Data Systems",
 }
 _GATEWAY = ("https://www.thegatewaycorp.com/careers", "gateway-group")
 _JOBVITE = {
@@ -227,6 +230,188 @@ def _aegis(html, url, company, slug):
     return []
 
 
+_CREST = {
+    "forward-deployment-engineer": ("AI Forward Deployed Engineer (FDE)", "Remote"),
+    "sse-tl-fullstack-developer": ("SSE Fullstack Developer", "Ahmedabad/Pune"),
+}
+
+
+def _crest(html, url, company, slug):
+    key = slug.removeprefix("crestdata-")
+    if key not in _CREST or slug != "crestdata-" + key or url != f"https://www.crestdata.ai/jobs/{key}/":
+        return []
+    title, city = _CREST[key]
+    if (f'<link rel="canonical" href="{url}"' not in html or " - Crest Data</title>" not in html
+            or not re.search(r"<h1\b[^>]*>\s*" + re.escape(title) + r"\s*</h1>", html)
+            or not re.search(r'<form action="/jobs/' + key + r'/#wpcf7-[\w-]+" method="post"', html)):
+        return []
+    visible = " ".join(html_to_text(html, limit=45000).split())
+    body, apply, _ = visible.partition("Apply now")
+    match = re.search(re.escape(title + " " + city) + r" No\. Of Positions : [1-9]\d* Location : "
+                      + re.escape(city) + r" (Experience\s*:.{100,})", body)
+    if not apply or not match or _CLOSED.search(body):
+        return []
+    return [JobPosting(
+        source="static:" + slug, board_posting_id=key, company=company, title=title,
+        url=url, location=city, description=match[1][:6000], description_is_summary=True,
+    )]
+
+
+class _IndusNet(HTMLParser):
+    """Join the title, description and location only on an identical Freshteam path."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.brand = []
+        self.rows = {}
+        self.conflicts = set()
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or "" for k, v in attrs}
+        field, path = self.stack[-1][1:] if self.stack else ("", "")
+        if field == "skip" or _inactive(tag, a):
+            field = "skip"
+        elif tag == "meta" and a.get("property") == "og:title":
+            self.brand.append(a.get("content"))
+        elif tag == "ul" and a.get("class") == "job-list":
+            field = "list"
+        elif field == "list" and tag == "li" and a.get("class") == "heading":
+            field = "job"
+        elif tag == "a" and field == "job":
+            path = a.get("href", "")
+            key = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{12})/[\w-]+", path)
+            if key and a.get("class") in {"job-title", "location-info", "job-desc text"}:
+                field = a["class"]
+                row = self.rows.setdefault(key[1], {"path": path})
+                if field in row or path != row["path"]:
+                    self.conflicts.add(key[1])
+                row[field] = []
+                path = key[1]
+        if tag not in _VOID:
+            self.stack.append((tag, field, path))
+
+    def handle_endtag(self, tag):
+        if self.stack and self.stack[-1][0] == tag:
+            self.stack.pop()
+
+    def handle_data(self, data):
+        if self.stack:
+            _, field, key = self.stack[-1]
+            if field in {"job-title", "location-info", "job-desc text"} and data.strip():
+                self.rows[key][field].append(" ".join(data.split()))
+
+
+def _indusnet(html, url, company, slug):
+    if (url, slug) != ("https://indusnet.freshteam.com/jobs", "indus-net"):
+        return []
+    page = _IndusNet()
+    page.feed(html)
+    page.close()
+    if page.brand != ["Careers - Indus Net Technologies Ltd"] or len(page.rows) > 150:
+        return []
+    jobs = []
+    for key, row in page.rows.items():
+        title = " ".join(row.get("job-title", []))
+        places = row.get("location-info", [])
+        description = " ".join(row.get("job-desc text", []))
+        if (key in page.conflicts or not 3 <= len(title) <= 200 or len(places) != 2
+                or _CLOSED.search(" ".join((title, description, *places)))):
+            continue
+        jobs.append(JobPosting(
+            source="static:indus-net", company=company, title=title, board_posting_id=key,
+            url="https://indusnet.freshteam.com" + row["path"], location=places[0],
+            employment_type=places[1], description=description[:2000], description_is_summary=True,
+        ))
+    return jobs
+
+
+class _Inshorts(HTMLParser):
+    """Read the original Zoho widget. Preserve public links exactly as published."""
+
+    _widget = "348389000000127129"
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.title = []
+        self.row = None
+        self.rows = {}
+        self.rejected = set()
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or "" for k, v in attrs}
+        parent = self.stack[-1][1] if self.stack else ""
+        field = parent
+        if parent == "skip" or _inactive(tag, a):
+            field = "skip"
+        elif tag == "title":
+            field = "title"
+        elif tag == "table" and a.get("id") == "zr-joblist-container":
+            field = "table"
+        elif tag == "tr" and parent == "table":
+            key = a.get("data-rowid", "")
+            if (a.get("class") == "jobDetailRow" and re.fullmatch(r"348389[0-9]{12}", key)
+                    and a.get("data-wid") == self._widget and a.get("id") == "zr-joblist-detail_" + key):
+                field = "row"
+                self.row = {"key": key, "cells": [], "links": [], "apply": False}
+        elif tag == "td" and parent == "row" and self.row:
+            self.row["cells"].append([])
+            field = "cell"
+        elif tag == "a" and parent == "cell" and self.row:
+            if len(self.row["cells"]) == 1 and a.get("class") == "jobdetail":
+                self.row["links"].append(a.get("href", ""))
+        elif tag == "input" and parent == "cell" and self.row and len(self.row["cells"]) == 5:
+            self.row["apply"] = (a.get("id") == "zr-list-smart-applybtn"
+                                 and a.get("type") == "button" and a.get("value") == "Apply Now")
+        if tag not in _VOID:
+            self.stack.append((tag, field))
+
+    def handle_data(self, data):
+        field = self.stack[-1][1] if self.stack else ""
+        if field == "title":
+            self.title.append(data)
+        elif field == "cell" and self.row:
+            self.row["cells"][-1].append(data)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack[-1][0] != tag:
+            return
+        _, field = self.stack.pop()
+        if tag != "tr" or field != "row" or not self.row:
+            return
+        row, self.row = self.row, None
+        key = row["key"]
+        fields = tuple(_text(parts) for parts in row["cells"])
+        href = row["links"][0] if len(row["links"]) == 1 else ""
+        pattern = (r"/recruit/PortalDetail\.na\?iframe=true&digest=[A-Za-z0-9.@_-]{20,150}"
+                   rf"&jobid={key}&widgetid={self._widget}&embedsource=CareerSite")
+        if (not re.fullmatch(pattern, href) or not row["apply"]
+                or len(fields) != 5 or not 3 <= len(fields[0]) <= 200
+                or fields[1] != "Full time" or fields[2] != "Noida" or not fields[3]
+                or _CLOSED.search(" ".join(fields)) or key in self.rejected
+                or self.rows.get(key, (href, fields)) != (href, fields)):
+            self.rows.pop(key, None)
+            self.rejected.add(key)
+            return
+        self.rows[key] = href, fields
+
+
+def _inshorts(html, url, company, slug):
+    if (url, slug) != ("https://inshorts.zohorecruit.com/careers", "inshorts"):
+        return []
+    page = _Inshorts()
+    page.feed(html)
+    page.close()
+    if _text(page.title) != "Inshorts - Careers" or len(page.rows) > 150:
+        return []
+    return [JobPosting(
+        source="static:inshorts", company=company, board_posting_id=key,
+        title=title, employment_type=kind, location=city, description=summary[:3000],
+        description_is_summary=True, url="https://inshorts.zohorecruit.com" + href,
+    ) for key, (href, (title, kind, city, summary, _)) in page.rows.items()]
+
+
 class _TestMuPage(HTMLParser):
     """Only the server-rendered job page has both a schema and a live apply button."""
 
@@ -332,6 +517,12 @@ def extract(html: str, url: str, company: str, slug: str) -> list[JobPosting]:
         return _fibe(html, url, company, slug)
     if host == "www.testmuai.com":
         return _testmu(html, url, company, slug)
+    if host == "inshorts.zohorecruit.com":
+        return _inshorts(html, url, company, slug)
+    if host == "indusnet.freshteam.com":
+        return _indusnet(html, url, company, slug)
+    if host == "www.crestdata.ai":
+        return _crest(html, url, company, slug)
     if host == "www.aegissofttech.com":
         return _aegis(html, url, company, slug)
     if not tenant and (url, slug) != _GATEWAY:

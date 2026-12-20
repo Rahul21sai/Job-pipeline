@@ -289,3 +289,46 @@ def test_employer_path_preserves_punctuation_without_allowing_separators(role):
     assert f"/job/{role}/" in job.url
     with pytest.raises(watch.WatchError):
         ec._colgate(xml.replace(role, role + "%2Fother"))
+
+
+def test_wipro_inline_apply_form_stays_inside_job_scope():
+    wrapped = opening().replace("<button", "<form>Apply<button").replace("</button>", "</button></form>")
+    assert ec.extract(wrapped, WIPRO, "Wipro", "wipro")
+
+
+QA_URL = "https://qapitol.ai/careers/sde-ii-jd114"
+
+
+def qa_page(**changes):
+    data = {"@type": "JobPosting", "@context": "https://schema.org", "title": "SDE II",
+            "hiringOrganization": {"name": "Qapitol", "sameAs": "https://qapitol.ai"},
+            "identifier": {"name": "Qapitol", "value": "sde-ii-jd114"}, "url": QA_URL,
+            "description": DETAIL * 2, "directApply": True, "datePosted": "2026-01-12",
+            "jobLocation": {"@type": "Place", "address": {"addressLocality": "Bengaluru",
+                                                          "addressCountry": "IN"}}}
+    return f"""<script type="application/ld+json">{json.dumps(data | changes)}</script>
+    <h1>SDE II</h1><form><input type="file"><button type="submit">Submit application</button></form>"""
+
+
+def test_qapitol_visible_index_links_only():
+    anchor = '<a href="/careers/sde-ii-jd114"><div>SDE II</div><div>Bengaluru</div></a>'
+    assert ec._qa_links(anchor + anchor) == {QA_URL: "SDE II"}
+    for html in (f"<div hidden>{anchor}</div>", anchor.replace("/careers/", "https://other.test/careers/"),
+                 anchor.replace("SDE II", "Position expired"), anchor.replace("jd114", "jd114?x=y")):
+        assert not ec._qa_links(html)
+
+
+def test_qapitol_public_form_matches_detail_record():
+    row = ec._qa_detail(qa_page(), QA_URL, "SDE II")
+    custom = qa_page().replace('<input type="file">', '<input hidden type="file">')
+    custom += '<form><button type="submit">Subscribe</button></form>'
+    assert ec._qa_detail(custom, QA_URL, "SDE II") == row
+    assert row.source == "static:qapitol-qa" and row.company == "Qapitol QA"
+    assert row.url == QA_URL and "Bengaluru" in row.location and row.posted_at == "2026-01-12"
+    for html in (qa_page().replace("<button", "<button disabled"),
+                 qa_page().replace("<form", "<form hidden"), qa_page().replace("<h1>SDE II", "<h1>Other"),
+                 qa_page(hiringOrganization={"name": "Qapitol", "sameAs": "https://other.test"}),
+                 qa_page(url=QA_URL + "?x=1"), qa_page(directApply=False),
+                 qa_page(validThrough="2026-01-16"), qa_page(datePosted="2099-01-01"),
+                 qa_page(identifier={"name": "Qapitol", "value": "sde-ii-jd117"})):
+        assert ec._qa_detail(html, QA_URL, "SDE II") is None

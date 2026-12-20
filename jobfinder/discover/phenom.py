@@ -20,6 +20,8 @@ TARGETS = {
     "virtusa": ("Virtusa", "https://www.virtusa.com/careers/job-search/global/en", "VIRVIRGLOBAL"),
     "xoriant": ("Xoriant", "https://careers.xoriant.com/in/en", "XAAXAAGB"),
     "ntt-global": ("NTT DATA", "https://careers.nttdata.com/global/en", "NTT1GLOBAL"),
+    "idfc-first-bank": ("IDFC FIRST Bank", "https://careers.idfcfirst.bank.in/in/en", "IFBAIN"),
+    "quest-global": ("QUEST Global", "https://careers.quest-global.com/global/en", "QGRQGAGLOBAL"),
 }
 MAX_DETAILS = 12
 _TECH = "Technology and Engineering"
@@ -59,6 +61,13 @@ def _external(row, slug):
     if any(row.get(key) for key in ("isExpired", "isJobExpired", "isClosed", "isJobClosed")):
         return False
     key, seq = row.get("jobId"), row.get("jobSeqNo")
+    if slug in ("idfc-first-bank", "quest-global"):
+        # Both tenants embed the public P-number in their external sequence.
+        suffix = "ENIN" if slug == "idfc-first-bank" else "EXTERNALENGLOBAL"
+        if (not isinstance(key, str) or not re.fullmatch(r"P-[0-9]{5,9}", key)
+                or seq != f"{TARGETS[slug][2]}P{key[2:]}{suffix}"
+                or (slug == "idfc-first-bank" and row.get("country") != "India")):
+            return False
     return (isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{1,74}", key)
             and isinstance(seq, str) and seq.startswith(TARGETS[slug][2])
             and re.fullmatch(r"[A-Z0-9_-]{8,110}", seq)

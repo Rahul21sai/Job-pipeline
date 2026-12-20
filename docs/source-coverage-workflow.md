@@ -134,5 +134,9 @@ The company counter measures supplied records with at least one qualifying job. 
 | Google Careers | Search the first public results page per product. Require a matching product in both the role title and job slug, plus a matching employer and location on the card. A keyword in the description alone does not qualify. |
 | Wise Platform | Search the public Wise board, verify the tenant and exact team phrase, and bound detail requests. An older Wise role can also have a distinct URL on the corporate site. |
 | Block, Deliveroo and Keywords Studios | Use explicit business-unit fields or verified employer statements. A role in another division cannot qualify through the parent company's name. |
+| Atlassian and Ocado Group | Read the public Atlassian jobs table and select team labels from the title. Ocado Technology needs a first-party statement of affiliation in the job description. A software job family alone is insufficient. |
+| Qapitol, Aufait, Hike and Crest Data | Validate the official role URLs. Hike requires a matching application control. Crest Data rechecks two known detail pages. Qapitol verifies the employer, role ID and job detail. |
+| IDFC FIRST Bank and QUEST Global | Require matching Phenom job identifiers and employer-specific detail checks. |
+| Inshorts and Indus Net Technologies | Use the approved Zoho and Freshteam career pages and reject unrelated tenants. |
 
 The live collector reads the reviewed registry. Run `python -m tools.reconcile_sources` after an import, check the job counts by source, then verify the corresponding filters under `/openings`. Keep directory leads, restricted pages, empty searches and failed checks separate in the review report.

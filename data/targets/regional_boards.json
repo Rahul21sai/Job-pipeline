@@ -1592,5 +1592,125 @@
       "https://jobs.smartrecruiters.com/Wise/744000167036220-senior-software-engineer-wise-platform",
       "https://jobs.smartrecruiters.com/Wise/744000166482919-senior-software-developer-wise-platform"
     ]
+  },
+  {
+    "provider": "static",
+    "slug": "qapitol-qa",
+    "company": "Qapitol QA",
+    "url": "https://qapitol.ai/careers",
+    "evidence": [
+      "https://qapitol.ai/careers",
+      "https://qapitol.ai/careers/ai-conversational-engineer-jd093",
+      "https://qapitol.ai/careers/full-stack-java-developer-jd099",
+      "https://qapitol.ai/careers/sde-ii-data-engineer-jd122"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "indus-net",
+    "company": "Indus Net Technologies",
+    "url": "https://indusnet.freshteam.com/jobs",
+    "evidence": [
+      "https://indusnet.freshteam.com/jobs",
+      "https://indusnet.freshteam.com/jobs/PPL9FrS9v1bc/digital-marketing-consultant"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "inshorts",
+    "company": "Inshorts",
+    "url": "https://inshorts.zohorecruit.com/careers",
+    "evidence": [
+      "https://blog.inshorts.com/category/careers/",
+      "https://inshorts.zohorecruit.com/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "crestdata-forward-deployment-engineer",
+    "company": "Crest Data Systems",
+    "url": "https://www.crestdata.ai/jobs/forward-deployment-engineer/",
+    "evidence": [
+      "https://www.crestdata.ai/careers/open-positions",
+      "https://www.crestdata.ai/jobs/forward-deployment-engineer/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "crestdata-sse-tl-fullstack-developer",
+    "company": "Crest Data Systems",
+    "url": "https://www.crestdata.ai/jobs/sse-tl-fullstack-developer/",
+    "evidence": [
+      "https://www.crestdata.ai/careers/open-positions",
+      "https://www.crestdata.ai/jobs/sse-tl-fullstack-developer/"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "IDFC FIRST Bank",
+    "slug": "idfc-first-bank",
+    "url": "https://careers.idfcfirst.bank.in/in/en/search-results",
+    "evidence": [
+      "https://careers.idfcfirst.bank.in/in/en/search-results",
+      "https://careers.idfcfirst.bank.in/in/en/job/P-237026",
+      "https://careers.idfcfirst.bank.in/in/en/job/P-237723",
+      "https://careers.idfcfirst.bank.in/in/en/job/P-237883"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "QUEST Global",
+    "slug": "quest-global",
+    "url": "https://careers.quest-global.com/global/en/search-results",
+    "evidence": [
+      "https://careers.quest-global.com/global/en/search-results",
+      "https://careers.quest-global.com/global/en/job/P-125627",
+      "https://careers.quest-global.com/global/en/job/P-125489",
+      "https://careers.quest-global.com/global/en/job/P-125450"
+    ]
+  },
+  {
+    "company": "Atlassian",
+    "provider": "static",
+    "slug": "atlassian",
+    "url": "https://www.atlassian.com/company/careers/all-jobs",
+    "evidence": [
+      "https://www.atlassian.com/company/careers/all-jobs",
+      "https://www.atlassian.com/company/careers/details/27322",
+      "https://www.atlassian.com/company/careers/details/27121",
+      "https://www.atlassian.com/company/careers/details/27768",
+      "https://www.atlassian.com/company/careers/details/30738"
+    ]
+  },
+  {
+    "company": "Semaphore",
+    "slug": "semaphore",
+    "provider": "bamboohr",
+    "evidence": [
+      "https://semaphore.io/hiring",
+      "https://semaphore.bamboohr.com/careers/44"
+    ]
+  },
+  {
+    "company": "Hike",
+    "slug": "hike",
+    "provider": "static",
+    "url": "https://careers.hikeapp.com/jobs",
+    "evidence": [
+      "https://careers.hikeapp.com/jobs",
+      "https://careers.hikeapp.com/jobs/JOB-JRHCHG0O",
+      "https://careers.hikeapp.com/jobs/JOB-1CMC5JVK"
+    ]
+  },
+  {
+    "company": "Aufait Technologies",
+    "slug": "aufait",
+    "provider": "static",
+    "url": "https://aufaittechnologies.com/careers/",
+    "evidence": [
+      "https://aufaittechnologies.com/careers/",
+      "https://aufaittechnologies.com/job/business-development-executive/",
+      "https://aufaittechnologies.com/job/junior-seo-analyst/"
+    ]
   }
 ]

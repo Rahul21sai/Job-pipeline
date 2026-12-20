@@ -24,6 +24,9 @@ _SAP = {
     "colgate-palmolive": ("Colgate-Palmolive", "jobs.colgate.com", "Colgate-Palmolive Company", "en_GB"),
 }
 TARGETS = {key: (name, f"https://{host}/sitemap.xml") for key, (name, host, _, _) in _SAP.items()}
+_QA_BASE = "https://qapitol.ai"
+_QA_PATH = re.compile(r"/careers/[a-z0-9-]{2,150}-jd[0-9]{3,6}")
+TARGETS["qapitol-qa"] = "Qapitol QA", _QA_BASE + "/careers"
 EMPLOYERS = {host: name for name, host, _, _ in _SAP.values()}
 EMPLOYERS.update({"codewave.com": "Codewave Technologies", "www.godrejcp.com": "Godrej Consumer Products"})
 _VOID = set("area base br col embed hr img input link meta param source track wbr".split())
@@ -52,6 +55,8 @@ class _View(HTMLParser):
         self.ids = []
         self.data = []
         self.candidates = []
+        self.form = False
+        self.submit = []
 
     def handle_starttag(self, tag, attrs):
         a = {k: v or "" for k, v in attrs}
@@ -72,6 +77,14 @@ class _View(HTMLParser):
                 field = "data"
         elif tag == "title":
             field = "title"
+        elif tag == "a" and _QA_PATH.fullmatch(a.get("href", "")) and len(a) == len(attrs):
+            record = {"qapitol": a["href"], "text": []}
+            self.records.append(record)
+        elif tag == "form" and record is None:
+            self.form = True
+            field = "form"
+        elif field == "form" and tag == "button" and a.get("type") == "submit":
+            field = "submit"
         elif tag == "link" and a.get("rel") == "canonical":
             self.canonical.append(a.get("href", ""))
         elif tag == "a" and "unify-apply-now" in classes:
@@ -85,7 +98,7 @@ class _View(HTMLParser):
                       "titles": [], "descriptions": []}
             self.records.append(record)
             field = ""
-        elif record is not None:
+        elif record is not None and not record.get("qapitol"):
             if tag == "a":
                 if len(attrs) != len(a):
                     raise ValueError("Ambiguous link")
@@ -123,6 +136,8 @@ class _View(HTMLParser):
             self.data.append(raw)
         elif field == "title":
             self.titles.append(_clean(raw))
+        elif field == "submit":
+            self.submit.append(_clean(raw))
         elif record is not None:
             record["text"].append(_clean(raw))
             if field:
@@ -386,6 +401,58 @@ async def _xml_body(response):
         raise watch.WatchError("Invalid employer feed encoding.") from exc
 
 
+def _qa_links(page):
+    view = _View()
+    view.feed(page)
+    view.close()
+    rows = {}
+    for card in view.records:
+        if not card.get("qapitol") or not card["text"] or _CLOSED.search(" ".join(card["text"])):
+            continue
+        title = card["text"][0]
+        url = _QA_BASE + card["qapitol"]
+        if rows.setdefault(url, title) != title:
+            raise watch.WatchError("Conflicting Qapitol role names.")
+    return rows
+
+
+def _qa_detail(html, url, title):
+    """Require a matching published job, public employer, form and application control."""
+    from . import verified_pages
+
+    if not url.startswith(_QA_BASE) or not _QA_PATH.fullmatch(url.removeprefix(_QA_BASE)):
+        return None
+    view = _View()
+    view.feed(html)
+    view.close()
+    if not view.form or view.submit.count("Submit application") != 1:
+        return None
+    detail = verified_pages._Detail()
+    detail.feed(html)
+    detail.close()
+    # The branded picker hides the native file input. The application form and
+    # its submit button must still be visible and separate from the newsletter.
+    if not detail.upload or len(detail.schema) != 1 or title not in detail.headings:
+        return None
+    job = detail.schema[0]
+    employer, ident = job.get("hiringOrganization"), job.get("identifier")
+    code = url.rsplit("/", 1)[-1]
+    if (not isinstance(employer, dict) or employer.get("name") != "Qapitol"
+            or employer.get("sameAs") != _QA_BASE or not isinstance(ident, dict)
+            or ident.get("name") != "Qapitol" or ident.get("value") != code
+            or job.get("url") != url or job.get("title") != title or job.get("directApply") is not True
+            or _CLOSED.search(title)):
+        return None
+    lead = dict(company="Qapitol", url=url, source_url=TARGETS["qapitol-qa"][1], safe=True, title=title)
+    row = verified_pages._job(lead, html, datetime.now(timezone.utc).isoformat())
+    if not row or not row["location"] or not row["posted_at"] or row["evidence"] != "JobPosting":
+        return None
+    return JobPosting(source="static:qapitol-qa", company="Qapitol QA", title=title,
+                      board_posting_id=code, url=url, location=row["location"], posted_at=row["posted_at"],
+                      source_expires_at=int(deadline(row["valid_through"]).timestamp()) if row["valid_through"] else None,
+                      description=row["description"], description_is_summary=len(row["description"]) >= 12000)
+
+
 async def _read_xml(url, address):
     host = crawl_pages._host(url)
     target = httpx.URL(url).copy_with(host=address)
@@ -431,7 +498,10 @@ async def _reader(origin):
 
 async def _check(url, company, slug, results):
     read = await _reader(url)
-    if slug == "godrej-consumer":
+    if slug == "qapitol-qa":
+        titles = _qa_links(await read(url))
+        links = list(titles)
+    elif slug == "godrej-consumer":
         # Next.js streams its carousel in a hidden fragment. Use the hrefs only
         # as candidates. Every role needs a separate public GCPL detail record.
         page = await read(url)
@@ -447,11 +517,16 @@ async def _check(url, company, slug, results):
         links = _sitemap(xml, slug)
     if not links:
         raise watch.WatchError("No individual employer job links.")
-    size = 6
+    size = 10 if slug == "qapitol-qa" else 6
     start = int(time.time() // 3600) * (size - 1) % max(1, len(links) - 1)
     batch = links[:1] + (links[1 + start:] + links[1:1 + start])[:size - 1]
     for link in batch:
         try:
+            if slug == "qapitol-qa":
+                row = _qa_detail(await read(link), link, titles[link])
+                if row:
+                    results.append(row)
+                continue
             if slug == "godrej-consumer":
                 row = _godrej(await read(link), link)
                 if row:

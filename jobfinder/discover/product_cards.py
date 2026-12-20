@@ -89,6 +89,8 @@ class _Cards(HTMLParser):
 
 
 def extract(html, url, company, slug):
+    if slug == "atlassian":
+        return _atlassian(html, company, url)
     target = TARGETS.get(slug)
     if not target or target[:2] != (company, url):
         return []
@@ -96,3 +98,73 @@ def extract(html, url, company, slug):
     parser.feed(html)
     parser.close()
     return list(parser.rows.values())
+
+
+_ATLASSIAN = "https://www.atlassian.com/company/careers/all-jobs"
+
+
+class _Gallery(HTMLParser):
+    """Only two-cell employer rows with a single numeric careers detail."""
+    def __init__(self):
+        super().__init__()
+        self.rows = {}
+        self.blocked = set()
+        self.cells = None
+        self.open_cell = False
+        self.ids = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ("script", "style", "template", "noscript"):
+            self.hidden += 1
+        if self.hidden:
+            return
+        if tag == "tr":
+            self.cells, self.ids, self.open_cell = [], [], False
+        if self.cells is None:
+            return
+        if tag == "td":
+            self.cells.append("")
+            self.open_cell = True
+        if tag == "a" and len(self.cells) == 1 and self.open_cell:
+            match = re.fullmatch(r"/company/careers/details/([1-9]\d{3,9})", attrs.get("href") or "")
+            if match and attrs.get("data-event-container") == "careersGallery":
+                self.ids.append(match[1])
+
+    def handle_data(self, data):
+        if not self.hidden and self.open_cell and self.cells:
+            self.cells[-1] += data
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "template", "noscript"):
+            self.hidden = max(0, self.hidden - 1)
+        if self.hidden:
+            return
+        if tag == "td":
+            self.open_cell = False
+        if tag != "tr" or self.cells is None:
+            return
+        cells, self.cells = self.cells, None
+        if len(cells) != 2 or len(self.ids) != 1:
+            return
+        code = self.ids[0]
+        title, location = map(_clean, cells)
+        if (not 3 <= len(title) <= 200 or not 2 <= len(location) <= 180
+                or re.search(r"\b(?:talent pool|expired|closed|future opportunities)\b", title, re.I)):
+            return
+        if self.rows.setdefault(code, (title, location)) != (title, location):
+            self.blocked.add(code)
+
+
+def _atlassian(html, company, url):
+    if (company, url) != ("Atlassian", _ATLASSIAN):
+        return []
+    parser = _Gallery()
+    parser.feed(html)
+    parser.close()
+    return [JobPosting(
+        source="static:atlassian", company=company, board_posting_id=code, title=title,
+        url="https://www.atlassian.com/company/careers/details/" + code, location=location,
+        description_is_summary=True)
+        for code, (title, location) in parser.rows.items() if code not in parser.blocked]

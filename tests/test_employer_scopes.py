@@ -28,8 +28,35 @@ def test_only_reviewed_fields_of_a_single_approved_tenant():
     assert parse("ocadogroup", [_field(6609916101, "Job Family", "Software")]) == "Software"
 
 
+def test_ocadogroup_requires_explicit_division_in_current_description():
+    def payload(url):
+        assert url.endswith("ocadogroup/jobs?content=true")
+        return {"jobs": [
+            {"id": 1, "title": "Engineer", "metadata": [], "content": "In the Logistics area of Ocado Technology"},
+            {"id": 2, "title": "Engineer", "metadata": [], "content": "We work with Ocado Technology."},
+        ]}
+    one, two = ats_boards.greenhouse("ocadogroup", "Ocado Group", get_json=payload)
+    assert one.department == "Ocado Technology"
+    assert not one.description and not two.department
+
+
+def test_atlassian_job_gallery_source_and_conflicting_cards():
+    url = "https://www.atlassian.com/company/careers/all-jobs"
+    row = ('<tr><td><a href="/company/careers/details/27121" data-event-container="careersGallery">'
+           'Senior Principal Software Engineer JIRA Search</a></td><td>Bengaluru or Remote</td></tr>')
+    job, = static_jobs.extract(row + row, url, "Atlassian", "atlassian")
+    assert job.board_posting_id == "27121" and job.location == "Bengaluru or Remote"
+    assert job.url == "https://www.atlassian.com/company/careers/details/27121"
+    assert not static_jobs.extract(row + row.replace("Bengaluru", "Sydney"), url, "Atlassian", "atlassian")
+    assert not static_jobs.extract(row, url, "Trello", "atlassian")
+    assert not static_jobs.extract(row.replace("/details/", "/news/"), url, "Atlassian", "atlassian")
+
+
 @pytest.mark.parametrize("label,value,negative", [
     ("Deliveroo Tech", "Software Engineering", "Sales"),
+    ("Jira Software", "Senior Principal Software Engineer JIRA Search", "Jira Service Management"),
+    ("Trello", "Account Associate, Trello (Renewals)", "Account Associate"),
+    ("Ocado Technology", "Ocado Technology", "Software"),
     ("Square (Block Inc.)", "Square", "Cash"),
     ("Elastic Security", "Senior Director, Endpoint Security & XDR", "US National Security"),
     ("Elastic Cloud", "Product Manager, Self Service Cloud", "Salesforce Revenue Cloud"),
@@ -85,3 +112,26 @@ def test_saviant_uses_job_links_only():
     assert product_cards.extract(html, url, company, slug)[0].title == "Solution Engineer"
     for old, new in [("job-title", "menu"), ("solution-engineer", "closed"), ("/current", "//other/current")]:
         assert not product_cards.extract(html.replace(old, new), url, company, slug)
+
+
+def test_hike_requires_role_and_matching_application_paths():
+    html = ('<div class="public-job-card"><a href="/jobs/JOB-12345678">Product Intern</a>'
+            '<div class="meta"><span>Product</span><span class="meta-dot"></span><span>India</span></div>'
+            '<a href="/jobs/JOB-12345678/apply">Apply</a></div>')
+    url = "https://careers.hikeapp.com/jobs"
+    job, = static_jobs.extract(html, url, "Hike", "hike")
+    assert job.url == url + "/JOB-12345678" and job.location == "India"
+    assert not static_jobs.extract(html.replace("78/apply", "79/apply"), url, "Hike", "hike")
+    assert not static_jobs.extract(html, url, "Other", "hike")
+
+
+def test_aufait_requires_public_card_and_location():
+    url = "https://aufaittechnologies.com/careers/"
+    html = ('<a href="https://aufaittechnologies.com/job/ai-engineer/" class="lifecycle-card">'
+            '<h4 class="card-title-text">AI Engineer</h4><p class="card-desc-text">Calicut - Full time</p></a>')
+    args = url, "Aufait Technologies", "aufait"
+    job, = static_jobs.extract(html + html, *args)
+    assert job.location == "Calicut"
+    for value in [html.replace(".com", ".org"), html.replace("card-desc-text", "other"),
+                  html + html.replace("Calicut", "Bangalore"), "<template>" + html + "</template>"]:
+        assert not static_jobs.extract(value, *args)

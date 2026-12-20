@@ -154,7 +154,7 @@ def _greenhouse_link(token, job):
     return listing
 
 
-def _greenhouse_department(token, job):
+def _greenhouse_department(token, job, description=""):
     """Only consume reviewed, single-valued fields from the named tenant."""
     metadata = job.get("metadata")
     if token not in ("block", "deliveroo", "ocadogroup") or not isinstance(metadata, list):
@@ -176,6 +176,12 @@ def _greenhouse_department(token, job):
     if token == "block":
         return field(5039617008, "Business Unit")
     if token == "ocadogroup":
+        # Job family alone cannot distinguish Ocado Technology from other
+        # divisions that also hire software and data engineers.
+        if re.search(r"\b(?:We are Ocado Technology|(?:stream at|area of) Ocado Technology|"
+                     r"Ocado Technology (?:builds the systems|is building|is changing))\b",
+                     " ".join(description.split()), re.I):
+            return "Ocado Technology"
         return field(6609916101, "Job Family")
     # This board also carries Wolt positions.
     if field(40636812, "Umbrella Corp:") == "Deliveroo":
@@ -195,7 +201,7 @@ def greenhouse(token: str, company: str | None = None,
     """
     company = _company("greenhouse", token, company)
     url = GREENHOUSE_URL.format(token=token)
-    if with_content:
+    if with_content or token == "ocadogroup":
         url += "?content=true"
     payload = (get_json or _json)(url)
     out: list[JobPosting] = []
@@ -206,6 +212,9 @@ def greenhouse(token: str, company: str | None = None,
             continue
         location = (job.get("location") or {}).get("name", "")
         description, incomplete = _description(job.get("content"))
+        department = _greenhouse_department(token, job, description)
+        if token == "ocadogroup" and not with_content:
+            description, incomplete = "", True
         out.append(JobPosting(
             source=f"greenhouse:{token}",
             board_posting_id=str(job.get("id") or ""),
@@ -213,7 +222,7 @@ def greenhouse(token: str, company: str | None = None,
             title=job.get("title", ""),
             location=location,
             url=_greenhouse_link(token, job),
-            department=_greenhouse_department(token, job),
+            department=department,
             description=description, description_is_summary=incomplete,
             posted_at=_iso_day(job.get("updated_at")),
             first_published=_iso_day(job.get("first_published")),

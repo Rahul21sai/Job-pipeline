@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import config, watch
 from . import alternate_cards, crawl_pages, employer_rss, india_cards, observed_cards, regional_cards
-from . import enterprise_cards, product_cards
+from . import company_cards, enterprise_cards, product_cards
 from .base import JobPosting, _normalise_key, canonical_job_url, html_to_text
 
 _SCHEMA = {"JobPosting", "https://schema.org/JobPosting", "http://schema.org/JobPosting"}
@@ -27,6 +27,8 @@ _NAMED_DETAIL = re.compile(r"/(?:jobs?|openings?|positions?|roles?)/([a-z0-9]+(?
                            r"-(?:[a-f0-9]{6,64}|[0-9]{3,})/?$", re.I)
 _UUID = r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}"
 _EMPLOYERS = {
+    "careers.hikeapp.com": "Hike",
+    "aufaittechnologies.com": "Aufait Technologies",
     **enterprise_cards.EMPLOYERS,
     **india_cards.EMPLOYERS,
     **alternate_cards.EMPLOYERS,
@@ -573,7 +575,9 @@ def extract(html, url, company, slug) -> list[JobPosting]:
         return india_cards.extract(html, url, company, slug)
     if host in enterprise_cards.EMPLOYERS:
         return enterprise_cards.extract(html, url, company, slug)
-    if slug in product_cards.TARGETS:
+    if slug in company_cards.TARGETS:
+        return company_cards.extract(html, url, company, slug)
+    if slug == "atlassian" or slug in product_cards.TARGETS:
         return product_cards.extract(html, url, company, slug)
     if host in alternate_cards.EMPLOYERS:
         # Jobvite serves multiple employers. The parser verifies the tenant,
@@ -651,6 +655,6 @@ def jobs(url, company, slug) -> list[JobPosting]:
     host = crawl_pages._host(url)
     if host in observed_cards.EMPLOYERS:
         rows = observed_cards.eligible(rows, config.ROOT / "private/company-review")
-    elif host in _EMPLOYERS or slug in product_cards.TARGETS:
+    elif host in _EMPLOYERS or slug == "atlassian" or slug in product_cards.TARGETS:
         rows = _check_details(rows, config.ROOT / "private/company-review")
     return rows

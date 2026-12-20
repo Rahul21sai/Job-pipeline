@@ -30,6 +30,42 @@ def page(number=111, **changes):
     return json.dumps({"jobDetail": dict(status=200, hits=1, data=dict(job=row))})
 
 
+def test_idfc_first_bank_search_and_detail_must_agree_on_india_tenant_and_public_id():
+    slug = "idfc-first-bank"
+    site = "https://careers.idfcfirst.bank.in/in/en"
+    data = dict(jobId="P-235103", jobSeqNo="IFBAINP235103ENIN", country="India",
+                title="Territory Manager-2 Wheeler Loan", category="Retail Assets",
+                location="Pali, Rajasthan, India", jobVisibility=["external", "internal"])
+    row = hit(**data)
+    invalid = [dict(row, **change) for change in (
+        {"jobSeqNo": "IFBAINP235109ENIN"}, {"jobSeqNo": "IFBAINP235103ENUS"},
+        {"jobId": "P-235103/other"}, {"country": "Singapore"}, {"siteType": "internal"},
+    )]
+    found, _ = phenom.search_page(search([row, *invalid]), slug)
+    assert found == [row]
+    job = phenom.detail(page(**data), row, slug)
+    assert (job.source, job.company, job.url) == ("static:" + slug, "IDFC FIRST Bank", site + "/job/P-235103")
+    assert not phenom.detail(page(**(data | {"country": "Other"})), row, slug)
+    assert not phenom.detail(page(**(data | {"jobSeqNo": "IFBAINP235109ENIN"})), row, slug)
+
+
+def test_quest_global_requires_external_quest_sequence_and_matching_requisition():
+    slug = "quest-global"
+    data = dict(jobId="P-125472", jobSeqNo="QGRQGAGLOBALP125472EXTERNALENGLOBAL",
+                title="Software Engineer", country="India", location="Bengaluru, Karnataka, India",
+                category="Energy", jobVisibility=["external", "internal"])
+    row = hit(**data)
+    internal = dict(row, jobSeqNo="QGRQGAGLOBALP125472INTERNALENGLOBAL")
+    mismatch = dict(row, jobId="P-125473")
+    found, _ = phenom.search_page(search([row, internal, mismatch]), slug)
+    assert found == [row]
+    job = phenom.detail(page(**data), row, slug)
+    assert job.company == "QUEST Global" and job.source == "static:quest-global"
+    assert job.url == "https://careers.quest-global.com/global/en/job/P-125472"
+    assert not phenom.detail(page(**internal), row, slug)
+    assert not phenom.detail(page(**mismatch), row, slug)
+
+
 def test_requires_public_tenant_category_and_detail_agreement():
     jobs, total = phenom.search_page(search([hit(), hit(123, category="Marketing"), hit(124, siteType="internal"),
                                             hit(125, jobSeqNo="OTHERORG111"), hit(jobId="../other")]), SLUG)
