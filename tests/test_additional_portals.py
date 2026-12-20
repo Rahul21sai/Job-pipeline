@@ -56,6 +56,20 @@ def test_earlyapply_uses_only_public_asset_and_rejects_stale_or_foreign_listings
     assert role.posted_at == "2026-12-15" and not role.req_id and role.description_is_summary
 
 
+@pytest.mark.parametrize("company,url", [
+    ("Microsoft", "https://apply.careers.microsoft.com/careers/job/44"),
+    ("Meta", "https://www.metacareers.com/profile/job_details/44"),
+])
+def test_earlyapply_reviewed_global_roles_keep_their_real_location(company, url):
+    role = dict(ROLE, company=company, key=company + ":44", url=url, location="Seattle, WA")
+    rows = [role, dict(role, company="Other"), dict(role, key="Other:44"),
+            dict(role, url=ROLE["url"]), dict(role, id="45"), dict(role, location=""),
+            dict(role, lastSeen=STAMP - sites._DAY - 1), dict(role, id=None),
+            dict(role, company="Other", location="Bengaluru, India")]
+    [result] = sites._early_jobs({"now": STAMP, "jobs": rows}, STAMP)
+    assert (result.company, result.url, result.location) == (company, url, "Seattle, WA")
+
+
 def test_validated_job_paths_and_approximate_dates():
     rows = [
         dict(ROLE, url="https://www.google.com/about/careers/applications/jobs/results/44-title",

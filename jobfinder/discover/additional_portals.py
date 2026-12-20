@@ -19,13 +19,17 @@ _CLANX = "https://jobs.clanx.ai/"
 _EARLY = "https://earlyapply.site/"
 _ASSET = "https://jobradar83082780.blob.core.windows.net/$web/jobs.json"
 _DAY = 86_400_000
+_WORLDWIDE_EMPLOYERS = {
+    "Microsoft": "apply.careers.microsoft.com",
+    "Meta": "www.metacareers.com",
+}
 
 
 def feeds(due_only=False):
     if config.hosted():
         return []
     return [("clanx", "ClanX · Public openings", clanx),
-            ("earlyapply", "EarlyApply · India, seen in the last day", earlyapply)]
+            ("earlyapply", "EarlyApply · India and global Microsoft and Meta openings", earlyapply)]
 
 
 def _page(url):
@@ -167,7 +171,11 @@ def _early_jobs(data, now):
             broken = True
             continue
         place = row["location"].strip()
-        if market.market_area(place) not in {"india", "remote_india"}:
+        # The two reviewed, employer-owned job sites also have international
+        # openings. Keep the supplied location and validate the tenant below.
+        company = _text(row.get("company"))
+        global_host = _WORLDWIDE_EMPLOYERS.get(company)
+        if not place or (not global_host and market.market_area(place) not in {"india", "remote_india"}):
             continue
         seen = row.get("lastSeen")
         if type(seen) is not int or seen > stamp + 300_000:
@@ -175,7 +183,7 @@ def _early_jobs(data, now):
             continue
         if seen < now - _DAY:
             continue
-        company, title, key = (_text(row.get(field)) for field in ("company", "title", "key"))
+        title, key = (_text(row.get(field)) for field in ("title", "key"))
         if not company or not title or not key or len(key) > 350:
             broken = True
             continue
@@ -188,6 +196,10 @@ def _early_jobs(data, now):
         link = _job_url(row.get("url"), ident or key.rpartition(":")[2])
         if not link:
             continue  # Exclude unsupported or ambiguous destination types.
+        host = urlsplit(link).netloc
+        if global_host or host in _WORLDWIDE_EMPLOYERS.values():
+            if host != global_host or not ident.isascii() or not ident.isdecimal() or key != f"{company}:{ident}":
+                continue
         posted = row.get("postedAt")
         date = ""
         if type(posted) is int and 946684800000 < posted <= stamp and row.get("approx") is False:
@@ -207,5 +219,5 @@ def earlyapply():
     # Only the exact static asset still explicitly linked from the public page.
     if _ASSET not in _page(_EARLY):
         raise BoardError("EarlyApply no longer publishes the reviewed feed")
-    payload = json.loads(_read(_ASSET, time.monotonic() + 25))
+    payload = json.loads(_read(_ASSET, time.monotonic() + 80))
     return _early_jobs(payload, int(time.time() * 1000))
