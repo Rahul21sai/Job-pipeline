@@ -120,3 +120,19 @@ If totals change, compare the company report to the previous scan, then check th
 The collector writes the department supplied by Lever to the catalog. The company index uses it for the Meesho Tech and Paytm Product filters. Other team views use a reviewed employer, posting URL, supplied domain and role-specific title. A company record may share openings with another label. The employer and direct URL remain on the original card.
 
 The dashboard counts distinct listing URLs seen within 24 hours. Large boards can take more than a day to rotate through. A partial result means the collector verified some listings and could not verify the entire source in one pass. A listing that ages out of the window can reappear on a later check.
+
+### Employer, team and regional coverage
+
+The company counter measures supplied records with at least one qualifying job. A search for a team can show a subset of the parent's cards. A single listing keeps one URL in the feed. A second regional or product label can increase company coverage without adding another job.
+
+| Source | Collection and limits |
+| --- | --- |
+| Wipro, Fujitsu and Godrej | Check a bounded rotation of individual pages. Wipro and Fujitsu use a public sitemap and verify the localized requisition, employer, application control and dates. A sitemap entry alone cannot become a job. |
+| Colgate-Palmolive | Read the published job feed, check the employer and expiry, and remove general talent pools. |
+| Freshteam, Kula and Zoho | Check the reviewed employer tenant. Freshteam dates can be enriched from an optional local detail receipt matching the same role for up to 30 days. |
+| TestMu AI | Recheck specific employer IDs with matching structured data and an active application control. New IDs require discovery. |
+| Google Careers | Search the first public results page per product. Require a matching product in both the role title and job slug, plus a matching employer and location on the card. A keyword in the description alone does not qualify. |
+| Wise Platform | Search the public Wise board, verify the tenant and exact team phrase, and bound detail requests. An older Wise role can also have a distinct URL on the corporate site. |
+| Block, Deliveroo and Keywords Studios | Use explicit business-unit fields or verified employer statements. A role in another division cannot qualify through the parent company's name. |
+
+The live collector reads the reviewed registry. Run `python -m tools.reconcile_sources` after an import, check the job counts by source, then verify the corresponding filters under `/openings`. Keep directory leads, restricted pages, empty searches and failed checks separate in the review report.

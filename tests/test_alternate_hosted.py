@@ -1,5 +1,6 @@
 """Offline fixtures for reviewed hosted employer boards."""
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -91,6 +92,31 @@ def test_pepper_content_requires_consistent_card_fields():
         assert not parse(body.replace(old, new), "peppercontent")
 
 
+@pytest.mark.parametrize("slug, heading, company", [
+    ("gonoise", "Noise", "Noise"),
+    ("digitap", "Exciting Careers at Digitap.ai", "Digitap"),
+    ("housing", "Housing.com Careers", "Housing.com"),
+])
+def test_freshteam_anchor_requires_agreeing_tenant_and_card(slug, heading, company):
+    body = f"""<title> {heading} </title>
+    <a class="heading" href="/jobs/8GlkJLO1dpqI/customer-success-specialist"
+       data-portal-title="customersuccessspecialist" data-portal-location="Bengaluru, India"
+       data-portal-remote-location=false>
+       <div class="job-title">Customer Success Specialist</div>
+       <div class="location-info">Bengaluru, Karnataka<br/>Full Time</div></a>"""
+    job, = parse(body, slug)
+    assert (job.company, job.location, job.employment_type) == (company, "Bengaluru, India", "Full Time")
+    assert job.url == f"https://{slug}.freshteam.com/jobs/8GlkJLO1dpqI/customer-success-specialist"
+    assert not job.posted_at
+    remote = body.replace("Bengaluru, Karnataka", "Remote")
+    assert not parse(remote, slug)
+    assert not parse(body.replace("=false", "=true"), slug)
+    assert parse(remote.replace("=false", "=true"), slug)[0].location == "Remote"
+    for old, new in [(heading, "Other"), ("Bengaluru, India", "Mumbai, India"),
+                     ("Customer Success Specialist", "Software Engineer"), ("<br/>", " ")]:
+        assert not parse(body.replace(old, new), slug)
+
+
 def test_worker_reads_only_registered_index_and_honors_detail_status(tmp_path, monkeypatch):
     company, url = hosted.TARGETS["ninjacart"]
     monkeypatch.setattr(hosted.config, "ROOT", tmp_path)
@@ -113,6 +139,33 @@ def test_worker_reads_only_registered_index_and_honors_detail_status(tmp_path, m
     assert hosted.jobs(url, company, "ninjacart") == []
 
 
+def test_local_freshteam_dates_require_current_identical_listing(tmp_path):
+    job, = parse(FRESH)
+    today = datetime.now(timezone.utc).date()
+    previous = (today - timedelta(days=60)).isoformat()
+    detail = dict(company=job.company, title=job.title, source=job.source, location=job.location,
+                  board_posting_id=job.board_posting_id, posted_at=previous)
+    path = tmp_path / "freshteam-dates.json"
+
+    def check(age=0, url=job.url, **changes):
+        path.write_text(json.dumps(dict(checked_on=(today - timedelta(days=age)).isoformat(),
+                                        items={url: detail | changes})), encoding="utf8")
+        hosted._freshteam_dates([job], tmp_path)
+        return job.posted_at
+
+    path.write_text("not json", encoding="utf8")
+    hosted._freshteam_dates([job], tmp_path)
+    assert not job.posted_at
+    assert not check(age=31)
+    assert not check(age=-1)
+    assert not check(url=job.url + "/")
+    assert not check(posted_at="2099-02-01")
+    for field in detail:
+        assert not check(**{field: "changed"})
+    assert check() == previous
+    assert check(posted_at=today.isoformat()) == previous
+
+
 def _kula_html(**overrides):
     job = dict(id=4467, title="Security Engineer", account_id=1291, listed=True,
                kind="internal_and_external", is_confidential=False, on_career_page=True,
@@ -126,6 +179,14 @@ def _kula_html(**overrides):
             '<p>Security Engineer</p><a href="/cashfree/4467-security-engineer"><span>Apply Now</span></a>'
             + "".join("<script>self.__next_f.push(" + json.dumps([1, part]) + ")</script>"
                       for part in (payload[:15], payload[15:])))
+
+
+def test_simform_verified_tenant():
+    body = (_kula_html(account_id=1468).replace("cashfree", "simform")
+            .replace("Cashfree Payments India Private Limited", "Simform - Product Engineering Company"))
+    job, = parse(body, "simform")
+    assert job.company == "Simform"
+    assert not parse(body.replace("1468", "1291"), "simform")
 
 
 def test_kula_joins_public_card_and_external_requisition():

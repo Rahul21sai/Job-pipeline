@@ -1252,5 +1252,345 @@
       "https://himalayas.app/companies/vistex",
       "https://himalayas.app/companies/vistex/jobs/sap-sd-mm-senior-functional-consultant"
     ]
+  },
+  {
+    "company": "Superhuman",
+    "slug": "Superhuman Platform Inc",
+    "provider": "ashby",
+    "evidence": [
+      "https://superhuman.com/company/careers/jobs",
+      "https://help.superhuman.com/hc/en-us/articles/46210093285773-What-s-changing-Coda-becomes-Superhuman-Docs",
+      "https://jobs.ashbyhq.com/Superhuman%20Platform%20Inc/e0a83228-3380-4154-810e-23b5bcfab1e1",
+      "https://jobs.ashbyhq.com/Superhuman%20Platform%20Inc/5581f0c0-a6e2-46a3-ba41-d8e661179434"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0016",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0016/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0016/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0002",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0002/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0002/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0012",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0012/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0012/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0018",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0018/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0018/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0013",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0013/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0013/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0020",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0020/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0020/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0004",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0004/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0004/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0005",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0005/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0005/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0001",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0001/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0001/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0021",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0021/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0021/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0019",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0019/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0019/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0009",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0009/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0009/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0003",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0003/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0003/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "testmuai-lt-0010",
+    "company": "TestMu AI",
+    "url": "https://www.testmuai.com/career/jobdetails/LT-0010/",
+    "evidence": [
+      "https://www.testmuai.com/career/",
+      "https://www.testmuai.com/career/jobdetails/LT-0010/"
+    ]
+  },
+  {
+    "provider": "workable",
+    "slug": "keywords-intl1",
+    "company": "Keywords Studios",
+    "evidence": [
+      "https://get.helpshift.com/helpshift-to-join-keywords-studios",
+      "https://www.keywordsstudios.com/en/careers/browse-careers/xLK-backend-se-i/",
+      "https://apply.workable.com/keywords-intl1/",
+      "https://apply.workable.com/j/1D9FC8DFAE",
+      "https://apply.workable.com/j/7117DE3ADC",
+      "https://apply.workable.com/j/47EB4FCF3F",
+      "https://apply.workable.com/j/155217A25A"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "simform",
+    "company": "Simform",
+    "url": "https://careers.kula.ai/simform",
+    "evidence": [
+      "https://careers.kula.ai/simform",
+      "https://careers.kula.ai/simform/70930-product-marketing-manager",
+      "https://careers.kula.ai/simform/52739-governance-lead-data-architect"
+    ]
+  },
+  {
+    "provider": "zoho-in",
+    "company": "Coditas",
+    "slug": "coditas",
+    "evidence": [
+      "https://coditas.zohorecruit.in/jobs/Careers",
+      "https://coditas.zohorecruit.in/jobs/Careers/31162000034670646/Net-Developer?source=CareerSite"
+    ]
+  },
+  {
+    "provider": "zoho-in",
+    "company": "Redseer",
+    "slug": "redseer",
+    "evidence": [
+      "https://redseer.zohorecruit.in/jobs/Careers",
+      "https://redseer.zohorecruit.in/jobs/Careers/96390000002721496/Associate-Consultant?source=CareerSite"
+    ]
+  },
+  {
+    "provider": "zoho-in",
+    "company": "WeblineIndia",
+    "slug": "weblineindia",
+    "evidence": [
+      "https://weblineindia.zohorecruit.in/jobs/Careers",
+      "https://weblineindia.zohorecruit.in/jobs/Careers/32350000056659107/QA-Engineer-Manual-Testing-with-AI-Assisted-Test-Automation?source=CareerSite"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "digitap",
+    "company": "Digitap",
+    "url": "https://digitap.freshteam.com/jobs",
+    "evidence": [
+      "https://digitap.freshteam.com/jobs",
+      "https://digitap.freshteam.com/jobs/8GlkJLO1dpqI/customer-success-specialist",
+      "https://digitap.freshteam.com/jobs/4a7D0SbK-wLI/enterprise-sales-manager-jaipur"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "gonoise",
+    "company": "Noise",
+    "url": "https://gonoise.freshteam.com/jobs",
+    "evidence": [
+      "https://gonoise.freshteam.com/jobs",
+      "https://gonoise.freshteam.com/jobs/O-MTdBVGTKci/business-head-global-kids-platform",
+      "https://gonoise.freshteam.com/jobs/BIXYTZfOUclB/sr-manager-aftersales-operations"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "housing",
+    "company": "Housing.com",
+    "url": "https://housing.freshteam.com/jobs",
+    "evidence": [
+      "https://housing.freshteam.com/jobs",
+      "https://housing.freshteam.com/jobs/vBWX96JSxvyx/senior-software-development-engineer-software-development-engineer-backend-java"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "wipro",
+    "company": "Wipro",
+    "url": "https://careers.wipro.com/sitemap.xml",
+    "evidence": [
+      "https://careers.wipro.com/sitemap.xml",
+      "https://careers.wipro.com/job/Bengaluru-SENIOR-MLM-AI-Solution-Developer-IND-560035/225896-en_US/",
+      "https://careers.wipro.com/job/Bengaluru-DEVELOPER-L3-IND-560035/227797-en_US/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "fujitsu",
+    "company": "Fujitsu",
+    "url": "https://www.jobs.global.fujitsu.com/sitemap.xml",
+    "evidence": [
+      "https://www.jobs.global.fujitsu.com/sitemap.xml",
+      "https://www.jobs.global.fujitsu.com/job/Pune-Oracle-Integration-Cloud-(OIC)-Developer_Senior-Technical-Consultant-MH/16320-en_US/",
+      "https://www.jobs.global.fujitsu.com/job/Bangalore-Senior-Software-Engineer-KA/15025-en_US/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "colgate-palmolive",
+    "company": "Colgate-Palmolive",
+    "url": "https://jobs.colgate.com/sitemap.xml",
+    "evidence": [
+      "https://jobs.colgate.com/sitemap.xml",
+      "https://jobs.colgate.com/job/Expert%2C-Data-Engineering/177795-en_GB/",
+      "https://jobs.colgate.com/job/Mumbai-Sr_-Technology-Associate-MH/177793-en_GB/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "godrej-consumer",
+    "company": "Godrej Consumer Products",
+    "url": "https://www.godrejcp.com/careers",
+    "evidence": [
+      "https://www.godrejcp.com/careers",
+      "https://careers.godrejindustries.com/in/en/job/GGXGGZINP101018ENIN/Senior-Executive-Data-Engineer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "codewave",
+    "company": "Codewave Technologies",
+    "url": "https://codewave.com/careers",
+    "evidence": [
+      "https://codewave.com/careers",
+      "https://codewave.com/apply?job_id=36817",
+      "https://codewave.com/apply?job_id=36709"
+    ]
+  },
+  {
+    "company": "DeepMind",
+    "provider": "static",
+    "slug": "google-deepmind",
+    "url": "https://www.google.com/about/careers/applications/jobs/results/?q=Google%20DeepMind",
+    "evidence": [
+      "https://www.google.com/about/careers/applications/jobs/results/?q=Google%20DeepMind",
+      "https://www.google.com/about/careers/applications/jobs/results/98620396202271430-product-marketing-manager-google-deepmind",
+      "https://www.google.com/about/careers/applications/jobs/results/139521816438678214-creative-technologist-google-deepmind"
+    ]
+  },
+  {
+    "company": "Firebase (Google)",
+    "provider": "static",
+    "slug": "google-firebase",
+    "url": "https://www.google.com/about/careers/applications/jobs/results/?q=Firebase",
+    "evidence": [
+      "https://www.google.com/about/careers/applications/jobs/results/?q=Firebase"
+    ]
+  },
+  {
+    "company": "Looker (Google)",
+    "provider": "static",
+    "slug": "google-looker",
+    "url": "https://www.google.com/about/careers/applications/jobs/results/?q=Looker",
+    "evidence": [
+      "https://www.google.com/about/careers/applications/jobs/results/?q=Looker"
+    ]
+  },
+  {
+    "company": "Saviant Consulting",
+    "provider": "static",
+    "slug": "saviant",
+    "url": "https://www.saviantconsulting.com/current-openings.aspx",
+    "evidence": [
+      "https://www.saviantconsulting.com/current-openings.aspx",
+      "https://www.saviantconsulting.com/current-openings/demand-generation-executive.aspx",
+      "https://www.saviantconsulting.com/current-openings/solution-engineer.aspx"
+    ]
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "Wise",
+    "company": "Wise Platform",
+    "evidence": [
+      "https://wise.jobs/jobs",
+      "https://api.smartrecruiters.com/v1/companies/Wise/postings?limit=100&q=Platform",
+      "https://jobs.smartrecruiters.com/Wise/744000167036220-senior-software-engineer-wise-platform",
+      "https://jobs.smartrecruiters.com/Wise/744000166482919-senior-software-developer-wise-platform"
+    ]
   }
 ]

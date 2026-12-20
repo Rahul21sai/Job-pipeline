@@ -1,0 +1,87 @@
+import pytest
+
+from jobfinder import employer_scopes as scopes
+from jobfinder.discover import ats_boards, product_cards, static_jobs
+
+
+def _field(identifier, name, value):
+    return dict(id=identifier, name=name, value_type="single_select", value=value)
+
+
+def test_only_reviewed_fields_of_a_single_approved_tenant():
+    def parse(token, fields):
+        one = dict(id=1, title="Engineer", metadata=fields)
+        return ats_boards.greenhouse(token, "Parent", get_json=lambda _: {"jobs": [one]})[0].department
+
+    unit = _field(5039617008, "Business Unit", "Square")
+    assert parse("block", [unit]) == "Square"
+    assert parse("other", [unit]) == ""
+    for invalid in [None, {}, [unit, unit], [dict(unit, value=["Square"])], [dict(unit, id=42)],
+                    [dict(unit, name="Brands")], [dict(unit, value_type="multi_select")]]:
+        assert parse("block", invalid) == ""
+    family = _field(174556, "Job Family", "Software Engineering")
+    umbrella = _field(40636812, "Umbrella Corp:", "Deliveroo")
+    assert parse("deliveroo", [family, umbrella]) == "Software Engineering"
+    wolt = dict(id=1, title="Engineer", metadata=[family, dict(umbrella, value="Wolt")])
+    assert not ats_boards.greenhouse("deliveroo", "Deliveroo", get_json=lambda _: {"jobs": [wolt]})
+    assert parse("deliveroo", [family]) == ""
+    assert parse("ocadogroup", [_field(6609916101, "Job Family", "Software")]) == "Software"
+
+
+@pytest.mark.parametrize("label,value,negative", [
+    ("Deliveroo Tech", "Software Engineering", "Sales"),
+    ("Square (Block Inc.)", "Square", "Cash"),
+    ("Elastic Security", "Senior Director, Endpoint Security & XDR", "US National Security"),
+    ("Elastic Cloud", "Product Manager, Self Service Cloud", "Salesforce Revenue Cloud"),
+    ("Duo Security (Cisco)", "Account Executive – Identity Security (Duo)", "Account Executive"),
+    ("Helpshift", "Helpshift", ""),
+    ("Coda", "Engineer, Superhuman Docs", "Engineer, Superhuman Mail"),
+    ("Crowe (Tech Services)", "Consultant, Technology Risk", "Tax Consultant"),
+    ("Deloitte (consulting & tech)", "USI-EH27-Consulting-EP-SAP", "Technology Sales"),
+    ("Acko Insurance", "Motor Claims", "Finance"),
+    ("Acko Tech", "Senior InfoSec Analyst", "Senior Manager"),
+    ("KPMG Advisory Services", "Manager Accounting advisory", "Audit Manager"),
+    ("Dell Technologies (Services)", "Advisor, Services Project/Program Management", "Sales"),
+    ("Grant Thornton (Tech & Consulting)", "Enterprise Technology M&A Director", "Audit Graduate"),
+    ("Saviant Tech", "Solution Engineer", "Demand Generation Executive"),
+])
+def test_scope_needs_a_current_board_and_matching_seed(label, value, negative):
+    source, rule = next((k, rule) for k, rules in scopes._RULES.items() for rule in rules if rule.label == label)
+    row = dict(source=source, company=rule.employer, url=rule.prefix + "123", title="", department="")
+    row[rule.field] = value
+    registry = {label: {"url": rule.seed}}
+    tenants = {source: rule.employer}
+    assert scopes.owners(row, registry, tenants) == {label}
+    assert not scopes.owners(row, registry, {})
+    assert not scopes.owners(row, {label: {"url": rule.seed + "/other"}}, tenants)
+    for changes in [{"url": "https://example.com"}, {"company": "Other"}, {rule.field: negative}]:
+        assert not scopes.owners({**row, **changes}, registry, tenants)
+
+
+def test_google_career_card_is_specific_to_product_and_matching_detail():
+    slug = "google-deepmind"
+    company, url, _ = product_cards.TARGETS[slug]
+    html = ('<h3>Engineer, DeepMind</h3><i>corporate_fare</i><span>Google</span>'
+            '<i>place</i><span>Bangalore, India</span><i>bar_chart</i><span>Mid</span>'
+            '<h4>Minimum qualifications</h4>'
+            '<a href="jobs/results/98620396202271430-engineer-deepmind?q=test" '
+            'aria-label="Learn more about Engineer, DeepMind"></a>')
+    job, = static_jobs.extract(html + html, url, company, slug)
+    assert job.location == "Bangalore, India"
+    assert job.url.endswith("/jobs/results/98620396202271430-engineer-deepmind")
+    uk = html.replace("Google", "DeepMind").replace("bar_chart", "DeepMind | Bangalore, India")
+    assert static_jobs.extract(uk, url, company, slug)[0].location == "Bangalore, India"
+    assert not static_jobs.extract(html, url, "Other", slug)
+    assert not static_jobs.extract(html, url + "&other=x", company, slug)
+    for old, new in [("DeepMind", "Search"), ("-deepmind?", "-other?"), ("Google", "Third Party"),
+                     ("jobs/results", "https://elsewhere"), ("Learn more about", "Apply now")]:
+        assert not static_jobs.extract(html.replace(old, new), url, company, slug)
+
+
+def test_saviant_uses_job_links_only():
+    slug = "saviant"
+    company, url, _ = product_cards.TARGETS[slug]
+    html = '<h4 class="job-title"><a href="/current-openings/solution-engineer.aspx">Solution Engineer</a></h4>'
+    assert product_cards.extract(html, url, company, slug)[0].title == "Solution Engineer"
+    for old, new in [("job-title", "menu"), ("solution-engineer", "closed"), ("/current", "//other/current")]:
+        assert not product_cards.extract(html.replace(old, new), url, company, slug)

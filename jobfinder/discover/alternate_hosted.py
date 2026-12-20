@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from html.parser import HTMLParser
 import json
 import re
@@ -24,6 +24,7 @@ _KULA = {
     "acko": ("ACKO", "ACKO", 1339),
     "slice": ("Slice", "slice", 1528),
     "digantara": ("Digantara", "Digantara", 1317),
+    "simform": ("Simform", "Simform - Product Engineering Company", 1468),
 }
 TARGETS = {
     **{key: (name, "https://careers.kula.ai/" + key) for key, (name, _, _) in _KULA.items()},
@@ -34,9 +35,18 @@ TARGETS = {
     "moengage": ("MoEngage", "https://moengage.hire.trakstar.com/"),
     "exotel": ("Exotel", "https://exotel.hire.trakstar.com/"),
     "peppercontent": ("Pepper Content", "https://peppercontent-talent.freshteam.com/jobs"),
+    "digitap": ("Digitap", "https://digitap.freshteam.com/jobs"),
+    "gonoise": ("Noise", "https://gonoise.freshteam.com/jobs"),
+    "housing": ("Housing.com", "https://housing.freshteam.com/jobs"),
     "growthx": ("GrowthX", "https://careers.growthx.club/"),
 }
-_FRESH = {"peppercontent", "ninjacart"}
+_FRESH_HEADINGS = {
+    "peppercontent": "Careers | Pepper Content",
+    "digitap": "Exciting Careers at Digitap.ai",
+    "gonoise": "Noise",
+    "housing": "Housing.com Careers",
+}
+_FRESH = {"ninjacart", *_FRESH_HEADINGS}
 _TRAKSTAR = re.compile(r"/jobs/([a-z0-9]{6,14})/")
 _FRESHTEAM = re.compile(r"/jobs/([a-zA-Z0-9_-]{12})/[a-z0-9]+(?:-[a-z0-9]+)*")
 _CLOSED = re.compile(r"\b(?:expired|filled|closed|no longer available|no longer accepting|"
@@ -294,11 +304,12 @@ class _Board(HTMLParser):
         if trak:
             start = tag == "div" and "js-careers-page-job-list-item" in classes
         else:
-            start = tag == ("a" if self.slug == "peppercontent" else "li") and "heading" in classes
+            start = tag == ("a" if self.slug in _FRESH_HEADINGS else "li") and "heading" in classes
         if start and self.card is None:
             self.card = dict(depth=len(self.stack), path=a.get("data-href"), links=[], body=[], fields=set())
-            if self.slug == "peppercontent":
-                self.card.update(label=a.get("data-portal-title"), place=a.get("data-portal-location", ""))
+            if self.slug in _FRESH_HEADINGS:
+                self.card.update(label=a.get("data-portal-title"), place=a.get("data-portal-location", ""),
+                                 remote=a.get("data-portal-remote-location"))
         elif tag == "title" and self.card is None:
             field = "head"
         if self.card is not None:
@@ -317,9 +328,9 @@ class _Board(HTMLParser):
                     c["place"] = a.get("title")
                 elif tag == "div" and "js-job-list-opening-meta" in classes:
                     key = "employment"
-            elif self.slug == "peppercontent":
+            elif self.slug in _FRESH_HEADINGS:
                 if tag == "div":
-                    if "pc-job-title" in classes:
+                    if ("pc-job-title" if self.slug == "peppercontent" else "job-title") in classes:
                         key = "title"
                     elif "location-info" in classes:
                         key = "location"
@@ -385,10 +396,20 @@ def _posting(card, slug):
         if (card.get("path") != path or title != static_jobs._text(card.get("label"))
                 or re.sub(r"\s+,", ",", text("location")) != location):
             return
-    elif slug == "peppercontent":
+    elif slug in _FRESH_HEADINGS:
         location = static_jobs._text(card.get("place"))
-        visible, separator, employment = text("location").rpartition(", ")
-        if (not separator or text("action") != "Learn More" or len(card["links"]) != 1
+        if slug == "peppercontent":
+            if text("action") != "Learn More":
+                return
+            visible, separator, employment = text("location").rpartition(", ")
+        else:
+            visible, separator, employment = map(str.strip, text("location").partition("|"))
+            if card["remote"] == "true" and visible == "Remote":
+                # The ATS routing office may disagree with both the title and workplace.
+                location = "Remote"
+            elif card["remote"] != "false" or visible == "Remote":
+                return
+        if (not separator or len(card["links"]) != 1
                 or card.get("label") != title.lower().replace(" ", "")
                 or visible.partition(",")[0].strip() != location.partition(",")[0].strip()
                 or employment not in {"Full Time", "Part Time", "Contract", "Internship"}):
@@ -419,7 +440,7 @@ def extract(html, url, company, slug):
     parser.close()
     label = {"moengage": "MoEngage Inc", "exotel": "Exotel Techcom Pvt Ltd"}.get(slug, company)
     heading = static_jobs._text(" ".join(parser.head))
-    if slug == "peppercontent" and heading != "Careers | Pepper Content":
+    if slug in _FRESH_HEADINGS and heading != _FRESH_HEADINGS[slug]:
         return []
     if slug not in _FRESH and heading != f"{label} jobs | {label} openings | {label} careers":
         return []
@@ -431,6 +452,35 @@ def extract(html, url, company, slug):
     return [job for key, job in result.items() if key not in conflicts]
 
 
+def _freshteam_dates(rows, base):
+    """Use recent detail evidence only to date an identical, still-listed card."""
+    try:
+        with (base / "freshteam-dates.json").open("rb") as handle:
+            payload = handle.read(1_048_577)
+        if len(payload) > 1_048_576:
+            return
+        data = json.loads(payload)
+        checked = date.fromisoformat(data["checked_on"])
+        items = data["items"]
+        if not isinstance(items, dict) or not 0 <= (datetime.now(timezone.utc).date() - checked).days <= 30:
+            return
+    except (OSError, KeyError, ValueError, TypeError, RecursionError):
+        return
+    for job in rows:
+        detail = items.get(job.url)
+        if job.posted_at or not isinstance(detail, dict):
+            continue
+        if any(detail.get(k) != getattr(job, k)
+               for k in ("company", "source", "title", "location", "board_posting_id")):
+            continue
+        try:
+            posted = date.fromisoformat(detail.get("posted_at"))
+        except (TypeError, ValueError):
+            continue
+        if posted <= checked:
+            job.posted_at = posted.isoformat()
+
+
 def jobs(url, company, slug):
     if config.hosted() or TARGETS.get(slug) != (company, url):
         raise static_jobs.ListingError("Expected a reviewed local employer board.")
@@ -440,4 +490,8 @@ def jobs(url, company, slug):
     rows = extract(html, url, company, slug)
     if not rows:
         raise static_jobs.ListingError("No verified listings found on this employer board.")
-    return observed_cards.eligible(rows, config.ROOT / "private/company-review")
+    base = config.ROOT / "private/company-review"
+    rows = observed_cards.eligible(rows, base)
+    if slug in _FRESH:
+        _freshteam_dates(rows, base)
+    return rows

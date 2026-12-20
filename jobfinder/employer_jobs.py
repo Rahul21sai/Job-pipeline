@@ -13,8 +13,8 @@ from functools import lru_cache
 from threading import Lock, Thread
 import time
 
-from . import config, market
-from .discover import extra_registry
+from . import config, employer_scopes, market
+from .discover import board_registry, extra_registry
 from .discover.base import JobPosting, canonical_job_url
 from .discover.page_feed import current_receipts
 
@@ -90,6 +90,8 @@ _INDIA_LOCATION = re.compile(
     r"(?: remote| - wfo| - work from office)?)", re.I)
 _UK_LOCATION = re.compile(r"(?:london(?:, (?:uk|united kingdom))?|uk|united kingdom)", re.I)
 _REGIONAL = {
+    "static:simform": ("Simform", "Simform India", "https://www.simform.com",
+                       re.compile(r"(?:[\w .()-]+, ){0,2}India", re.I)),
     "static:altimetrik": ("Altimetrik", "Altimetrik India", "https://www.altimetrik.com",
                           re.compile(r"(?:[\w .()-]+, ){0,2}India(?:, \d{6})?", re.I)),
     "workday:browserstack": ("BrowserStack", "BrowserStack India", "https://www.browserstack.com/careers", _INDIA_LOCATION),
@@ -112,7 +114,7 @@ _SERVICE_TEAMS = {
                       "https://www.icertis.com", ("Icertis (services & consulting)",)),
     "oracle:eeho": ("Oracle", "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/job/",
                     "title", re.compile(r"\b(?:Consulting|Professional Services)\b", re.I),
-                    "https://www.oracle.com", ("Oracle (services/consulting)",)),
+                    "https://www.oracle.com", ("Oracle (services/consulting)", "Oracle Corporation (Services)")),
 }
 _TEAMS = {
     "lever:meesho": ("Meesho", "https://jobs.lever.co/meesho/", "department", re.compile(r"^Tech$"),
@@ -227,9 +229,15 @@ def _index():
             by_board[key.casefold()].add(name)
         if not row.get("review_flags"):
             names[_label(name)].add(name)
-    tenants = {}
-    if any(key.startswith("himalayas:") for key in by_board):
-        tenants = {b.key: b.company for b in extra_registry.load() if b.provider == "himalayas"}
+    tenants = {b.key: b.company for b in extra_registry.load()}
+    # A stale company review must not bring back removed supplemental tenants.
+    for platform, tokens in board_registry.load().items():
+        for token in tokens:
+            key = f"{platform}:{token}"
+            if key in employer_scopes._RULES:
+                parent, reason = board_registry.board_info(platform, token)
+                if not reason:
+                    tenants.setdefault(key, parent)
     # Do not join on partial brand names or unreviewed aliases.
     verified = current_receipts(base)
     now = time.time()
@@ -273,6 +281,8 @@ def _index():
                 owner_key = (_himalayas_owner_key(row, url, tenants) if provider == "himalayas"
                              else source.casefold())
                 matches = by_board.get(owner_key) or names.get(_label(row["company"])) or set()
+                if source in employer_scopes._RULES:
+                    matches = matches | employer_scopes.owners(row, registry, tenants)
                 if source in _TEAMS:
                     matches = matches | _team_owners(row, registry)
                 if source in _SERVICE_TEAMS:

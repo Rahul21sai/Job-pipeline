@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import config, watch
 from . import alternate_cards, crawl_pages, employer_rss, india_cards, observed_cards, regional_cards
+from . import enterprise_cards, product_cards
 from .base import JobPosting, _normalise_key, canonical_job_url, html_to_text
 
 _SCHEMA = {"JobPosting", "https://schema.org/JobPosting", "http://schema.org/JobPosting"}
@@ -26,6 +27,7 @@ _NAMED_DETAIL = re.compile(r"/(?:jobs?|openings?|positions?|roles?)/([a-z0-9]+(?
                            r"-(?:[a-f0-9]{6,64}|[0-9]{3,})/?$", re.I)
 _UUID = r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}"
 _EMPLOYERS = {
+    **enterprise_cards.EMPLOYERS,
     **india_cards.EMPLOYERS,
     **alternate_cards.EMPLOYERS,
     **regional_cards.EMPLOYERS,
@@ -569,6 +571,10 @@ def extract(html, url, company, slug) -> list[JobPosting]:
         raise ListingError("Invalid or oversized employer page.")
     if host in india_cards.EMPLOYERS:
         return india_cards.extract(html, url, company, slug)
+    if host in enterprise_cards.EMPLOYERS:
+        return enterprise_cards.extract(html, url, company, slug)
+    if slug in product_cards.TARGETS:
+        return product_cards.extract(html, url, company, slug)
     if host in alternate_cards.EMPLOYERS:
         # Jobvite serves multiple employers. The parser verifies the tenant,
         # employer, URL and slug together before reading any rows.
@@ -640,11 +646,11 @@ def jobs(url, company, slug) -> list[JobPosting]:
     address = crawl_pages._resolve(crawl_pages._host(url))
     html = asyncio.run(crawl_pages._fetch(page, address))
     rows = extract(html, url, company, slug)
-    if not rows:
+    if not rows and slug not in product_cards.TARGETS:
         raise ListingError("No verified listings found. The page or listing format needs review.")
     host = crawl_pages._host(url)
     if host in observed_cards.EMPLOYERS:
         rows = observed_cards.eligible(rows, config.ROOT / "private/company-review")
-    elif host in _EMPLOYERS:
+    elif host in _EMPLOYERS or slug in product_cards.TARGETS:
         rows = _check_details(rows, config.ROOT / "private/company-review")
     return rows

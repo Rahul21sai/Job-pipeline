@@ -207,4 +207,60 @@ def test_conflicting_duplicate_ids_drop_all_copies_including_later_repeats():
         assert not source.extract(card() + conflict + card(), *GATEWAY)
     assert not source.extract(HEADING + table_row() + table_row(location="Delhi") + table_row(), *NESS)
     assert len(source.extract(HEADING + table_row() * 2, *NESS)) == 1
+
+
+TESTMU = ("https://www.testmuai.com/career/jobdetails/LT-0016/", "TestMu AI", "testmuai-lt-0016")
+
+
+def _testmu_page(**changes):
+    brand = "TestMu AI (Formerly LambdaTest)"
+    schema = {
+        "@type": "JobPosting", "title": "Security Engineer", "datePosted": "2026-01-04T14:05:00Z",
+        "hiringOrganization": {"name": brand, "sameAs": "https://www.testmuai.com"},
+        "identifier": {"name": brand, "value": "LT-0016"}, "employmentType": "Full time",
+        "description": "<p>Verify and document product changes with the team in our Noida office.</p>",
+        "jobLocation": [{"address": {"addressLocality": "Noida"}}],
+        **changes,
+    }
+    return f"""<title>Security Engineer | Careers at {brand}</title>
+        <link rel="canonical" href="https://www.testmuai.com/career/jobdetails/?id=LT-0016">
+        <h1>Security Engineer</h1><dl><dt>Openings</dt><dd>1</dd></dl>
+        <button data-nova-apply="LT-0016" data-nova-title="Security Engineer">Apply for this role</button>
+        <script type="application/ld+json">{json.dumps(schema)}</script>"""
+
+
+def test_testmu_job_number_visible_apply_and_full_employer_path_must_agree():
+    page = _testmu_page()
+    job, = source.extract(page, *TESTMU)
+    assert job.source == "static:testmuai-lt-0016" and job.company == "TestMu AI"
+    assert job.title == "Security Engineer" and job.location == "Noida" and job.posted_at == "2026-01-04"
+    assert job.url == TESTMU[0] and job.req_id == job.board_posting_id == job.requisition_id == "LT-0016"
+    assert "document product" in job.description and job.employment_type == "Full time"
+    assert not source.extract(page, TESTMU[0], "LambdaTest", TESTMU[2])
+    assert not source.extract(page, TESTMU[0], TESTMU[1], "testmuai-lt-0002")
+    assert not source.extract(page, TESTMU[0] + "?id=LT-0002", *TESTMU[1:])
+    assert not source.extract(page, TESTMU[0].replace("LT-0016/", "?id=LT-0016"), *TESTMU[1:])
+    assert not source.extract(page + page, *TESTMU)
+
+
+@pytest.mark.parametrize("before,after", [
+    ("<button", "<button disabled"), ("<button", "<div hidden><button"),
+    ("<button", "<button aria-disabled='true'"), ("<button", "<p>Role has been filled</p><button"),
+    ("<dd>1", "<dd>0"), ("Apply for this role", "Apply for others"),
+    ('data-nova-apply="LT-0016"', 'data-nova-apply="LT-0002"'),
+    ('data-nova-title="Security Engineer"', 'data-nova-title="Sales Executive"'),
+    ("?id=LT-0016", "?id=LT-0002"), ("<h1>Security", "<h1>Software"),
+    ("| Careers at TestMu AI", "| Careers at Other Company"),
+])
+def test_testmu_inactive_mismatched_or_expired_page_is_excluded(before, after):
+    assert not source.extract(_testmu_page().replace(before, after), *TESTMU)
+
+
+@pytest.mark.parametrize("changes", [
+    {"title": "Other"}, {"datePosted": "2099-12-12T00:00:00Z"}, {"datePosted": "2026-01-04"},
+    {"datePosted": None}, {"identifier": {"value": "LT-0002"}}, {"hiringOrganization": {}},
+    {"validThrough": "2026-01-04"}, {"jobLocation": []}, {"description": "<p>.</p>"},
+])
+def test_testmu_rejects_untrustworthy_structured_postings(changes):
+    assert not source.extract(_testmu_page(**changes), *TESTMU)
     assert len(source.extract(card() * 2, *GATEWAY)) == 1

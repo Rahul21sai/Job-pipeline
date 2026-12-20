@@ -130,6 +130,18 @@ def _results(postings, received):
     return list(unique.values())
 
 
+def _helpshift_role(title, location, text):
+    # Other Keywords Studios teams also mention using Helpshift software.
+    # Require a reviewed employer statement at the start of the Pune posting.
+    return (location == "Pune, Maharashtra, India"
+            and not re.search(r"\b(?:pooling|talent pool|expression of interest)\b", title, re.I)
+            and " ".join(text.split()).startswith((
+                "About the company Helpshift - A Keywords Studio,",
+                "About Us Helpshift - A Keywords Studio,",
+                "Company Overview Helpshift is a Keywords Studios company ",
+            )))
+
+
 def workable(slug: str, company: str) -> list[JobPosting]:
     _validate(slug, company, domain=True)
     # Workable's documented /api/accounts route redirects to this public
@@ -141,6 +153,8 @@ def workable(slug: str, company: str) -> list[JobPosting]:
         raise BoardError("Workable returned an invalid account")
     if re.sub(r"\W", "", data["name"].casefold()) != re.sub(r"\W", "", company.casefold()):
         raise BoardError("Workable employer name changed. Review the account.")
+    keywords = (slug, company, data["name"]) == ("keywords-intl1", "Keywords Studios", "Keywords Studios")
+    excluded = set()
     postings = []
     for row in rows:
         if not isinstance(row, dict):
@@ -156,13 +170,21 @@ def workable(slug: str, company: str) -> list[JobPosting]:
         mode = {"remote": "Remote", "on_site": "OnSite", "hybrid": "Hybrid"}.get(
             _text(row.get("workplace_type")).lower(), "Remote" if row.get("telecommuting") is True else "")
         text = html_to_text(_text(row.get("description")), limit=12001)
+        location = _location(row)
+        if keywords and not _helpshift_role(title, location, text):
+            excluded.add(code)
         postings.append(JobPosting(
             source=f"workable:{slug}", company=company, board_posting_id=code,
-            title=title, url=link, location=_location(row), workplace_type=mode,
+            title=title, url=link, location=location, workplace_type=mode,
             requisition_id=_text(row.get("code")),
             posted_at=_iso_day(row.get("published_on")), employment_type=_text(row.get("employment_type")),
             description=text[:12000], description_is_summary=not text or len(text) > 12000,
         ))
+    if keywords:
+        # Workable may repeat an ID by location. Every copy must agree.
+        for posting in postings:
+            if posting.board_posting_id not in excluded:
+                posting.department = "Helpshift"
     return _results(postings, len(rows))
 
 
@@ -233,25 +255,40 @@ def smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[J
             _client.reset(token)
 
 
+def _wise_platform(row, now):
+    """Wise's keyword endpoint also returns unrelated jobs mentioning the platform."""
+    employer = row.get("company")
+    posted = timestamp(row.get("releasedDate"))
+    return (isinstance(employer, dict) and employer.get("identifier") == "Wise"
+            and employer.get("name") == "Wise"
+            and posted is not None and now - 90 * 86400 <= posted <= now
+            and bool(re.search(r"\bWise Platform\b", _text(row.get("name")), re.I)))
+
+
 def _smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[JobPosting]:
     """Prefer India. Only a confirmed empty page can trigger a reviewed global fallback."""
     _validate(slug, company)
+    wise = (slug, company) == ("Wise", "Wise Platform")
+    if not wise and (slug.casefold() == "wise" or company.casefold() == "wise platform"):
+        raise BoardError("Only the reviewed Wise Platform scope is available on this tenant.")
+    now = time.time()
     base = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
     deadline = time.monotonic() + 40
     postings = []
     offset = details = 0
     expected_total = None
     seen = set()
-    country = "country=in&"
+    query = "q=Platform&" if wise else "country=in&"
+    scoped_total = 0
     try:
         for page in range(MAX_PAGES):
             if page:
                 time.sleep(.3)
-            data = _json(f"{base}?{country}limit=100&offset={offset}", deadline)
-            if (page == 0 and global_fallback and data.get("content") == []
+            data = _json(f"{base}?{query}limit=100&offset={offset}", deadline)
+            if (page == 0 and not wise and global_fallback and data.get("content") == []
                     and type(data.get("totalFound")) is int and data["totalFound"] == 0
                     and data.get("offset", 0) == 0):
-                country = ""
+                query = ""
                 time.sleep(.3)
                 data = _json(f"{base}?limit=100&offset=0", deadline)
             rows, total = data.get("content"), data.get("totalFound")
@@ -268,19 +305,20 @@ def _smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[
 
             current = {}
             for row in sorted(rows, key=released, reverse=True):
-                if not isinstance(row, dict):
+                if not isinstance(row, dict) or (wise and not _wise_platform(row, now)):
                     continue
                 key = str(row.get("id") or "")
                 if not re.fullmatch(r"[0-9]{1,30}", key) or key in seen:
                     continue
                 seen.add(key)
                 current[key] = row
+            scoped_total += len(current)
             prior = _smart_prior(slug, current)
             pending = []
             for key, row in current.items():
                 if key in prior:
                     row = dict(row, postingUrl=prior[key][0])
-                elif not row.get("postingUrl"):
+                elif wise or not row.get("postingUrl"):
                     pending.append(key)
                     continue
                 job = _smart_posting(row, slug, company)
@@ -297,9 +335,15 @@ def _smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[
                     detail = _json(f"{base}/{key}", deadline)
                 except requests.HTTPError as exc:
                     if getattr(exc.response, "status_code", None) in (404, 410):
+                        if wise:
+                            scoped_total -= 1
                         continue  # A role closed between the list and detail reads.
                     raise
                 if str(detail.get("id")) == key:
+                    if wise and (not _wise_platform(detail, now)
+                                 or _text(detail.get("name")) != _text(current[key].get("name"))):
+                        scoped_total -= 1
+                        continue
                     job = _smart_posting(detail, slug, company)
                     if job is not None:
                         postings.append(job)
@@ -310,6 +354,10 @@ def _smartrecruiters(slug: str, company: str, *, global_fallback=False) -> list[
         if postings:
             raise SearchError("SmartRecruiters check stopped early", postings) from exc
         raise
+    if wise:
+        if offset < total or (len(postings) < scoped_total and details >= MAX_DETAILS):
+            raise DetailLimit("Reached the Wise Platform page or detail limit", postings)
+        return _results(postings, scoped_total)
     if len(postings) < total and (details >= MAX_DETAILS or offset < total):
         raise DetailLimit("Reached the SmartRecruiters India page or detail limit", postings)
     return _results(postings, total)

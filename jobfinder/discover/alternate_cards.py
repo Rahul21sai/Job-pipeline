@@ -14,6 +14,7 @@ EMPLOYERS = {
     "jobs.jobvite.com": None,  # Shared host. Only the exact tenant tuples below are approved.
     "www.aegissofttech.com": "Aegis Soft Tech",
     "www.fibe.in": "Fibe",
+    "www.testmuai.com": "TestMu AI",
 }
 _GATEWAY = ("https://www.thegatewaycorp.com/careers", "gateway-group")
 _JOBVITE = {
@@ -39,8 +40,9 @@ _VOID = frozenset("area base br col embed hr img input link meta param source tr
 _INACTIVE = frozenset("hidden is-hidden d-none invisible disabled is-disabled template".split())
 
 
-def _inactive(tag, attrs):
-    if (tag in {"template", "script", "style", "noscript"} or {"hidden", "inert", "disabled"} & attrs.keys()
+def _inactive(tag, attrs, *, allow_schema=False):
+    if (tag in {"template", "style", "noscript"} or (tag == "script" and not allow_schema)
+            or {"hidden", "inert", "disabled"} & attrs.keys()
             or any((attrs.get(key) or "").strip().lower() == "true" for key in ("aria-hidden", "aria-disabled"))
             or _INACTIVE.intersection((attrs.get("class") or "").lower().split())):
         return True
@@ -225,6 +227,102 @@ def _aegis(html, url, company, slug):
     return []
 
 
+class _TestMuPage(HTMLParser):
+    """Only the server-rendered job page has both a schema and a live apply button."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.scripts = []
+        self.title, self.heading, self.text = [], [], []
+        self.buttons = []
+        self.canonical = []
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or "" for k, v in attrs}
+        parent = self.stack[-1][1] if self.stack else ""
+        if parent == "skip" or _inactive(tag, a, allow_schema=True):
+            field = "skip"
+        elif tag == "script":
+            field = "skip"
+            if a.get("type") == "application/ld+json" and "src" not in a:
+                self.scripts.append([])
+                field = "schema"
+        elif tag == "button":
+            self.buttons.append((a.get("data-nova-apply"), a.get("data-nova-title"), []))
+            field = "button"
+        else:
+            if tag == "link" and a.get("rel") == "canonical":
+                self.canonical.append(a.get("href"))
+            field = tag if tag in ("title", "h1") else parent
+        if tag not in _VOID:
+            self.stack.append((tag, field))
+
+    def handle_endtag(self, tag):
+        if self.stack and self.stack[-1][0] == tag:
+            self.stack.pop()
+
+    def handle_data(self, data):
+        field = self.stack[-1][1] if self.stack else ""
+        if field == "schema":
+            self.scripts[-1].append(data)
+        elif field != "skip":
+            self.text.append(data)
+            if field == "button":
+                self.buttons[-1][2].append(data)
+            elif field == "title":
+                self.title.append(data)
+            elif field == "h1":
+                self.heading.append(data)
+
+
+def _testmu(html, url, company, slug):
+    match = re.fullmatch(r"https://www\.testmuai\.com/career/jobdetails/(LT-\d{4})/", url)
+    if not match or slug != "testmuai-" + match[1].lower():
+        return []
+    code = match[1]
+    page = _TestMuPage()
+    page.feed(html)
+    page.close()
+    brand = "TestMu AI (Formerly LambdaTest)"
+    title = _text(page.heading)
+    status = " ".join(" ".join(page.text).split())
+    if (not 3 <= len(title) <= 200 or _CLOSED.search(title)
+            or _text(page.title) != f"{title} | Careers at {brand}"
+            or page.canonical not in ([url], [f"https://www.testmuai.com/career/jobdetails/?id={code}"])
+            or not any(token == code and name == title and _text(label) == "Apply for this role"
+                       for token, name, label in page.buttons)
+            or re.search(r"\b(?:applications?|job|role|position|opening) (?:is |has been |are )?"
+                         r"(?:closed|expired|filled|unavailable|removed)|no longer (?:available|open|accepting)"
+                         r"|not accepting applications|openings 0\b", status, re.I)):
+        return []
+    try:
+        items = [json.loads("".join(script)) for script in page.scripts]
+        job, = [j for j in items if isinstance(j, dict) and j.get("@type") == "JobPosting"]
+        org, ident = job["hiringOrganization"], job["identifier"]
+        if (org["name"] != brand or org["sameAs"] != "https://www.testmuai.com"
+                or ident["name"] != brand or ident["value"] != code or job["title"] != title
+                or job.get("validThrough") or not isinstance(job["description"], str)):
+            return []
+        posted = datetime.fromisoformat(job["datePosted"].replace("Z", "+00:00"))
+        if not posted.tzinfo or posted > datetime.now(timezone.utc):
+            return []
+        cities = [loc["address"]["addressLocality"] for loc in job["jobLocation"]]
+        if not cities or any(not isinstance(c, str) or not c.strip() or len(c) > 120 for c in cities):
+            return []
+        description = html_to_text(job["description"], limit=12001)
+        if len(description) < 60:
+            return []
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
+        return []
+    return [JobPosting(
+        source="static:" + slug, company=company, title=title, location="; ".join(dict.fromkeys(cities)),
+        url=url, board_posting_id=code, req_id=code, requisition_id=code, posted_at=posted.date().isoformat(),
+        description=description[:12000], description_is_summary=len(description) > 12000,
+        employment_type=job.get("employmentType") if isinstance(job.get("employmentType"), str) else "",
+    )]
+
+
 def extract(html: str, url: str, company: str, slug: str) -> list[JobPosting]:
     host = urlsplit(url).hostname
     tenant, heading = _JOBVITE.get((url, company, slug), ("", ""))
@@ -232,6 +330,8 @@ def extract(html: str, url: str, company: str, slug: str) -> list[JobPosting]:
         return []
     if host == "www.fibe.in":
         return _fibe(html, url, company, slug)
+    if host == "www.testmuai.com":
+        return _testmu(html, url, company, slug)
     if host == "www.aegissofttech.com":
         return _aegis(html, url, company, slug)
     if not tenant and (url, slug) != _GATEWAY:

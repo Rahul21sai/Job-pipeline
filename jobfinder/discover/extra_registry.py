@@ -47,7 +47,9 @@ class Board:
             return oracle_hcm.jobs(f"{self.slug}.fa.{self.region}.oraclecloud.com", self.site,
                                    self.company, limit=100)
         if self.provider == "static":
-            from . import alternate_hosted, globant, hosted_careers, phenom, static_jobs
+            from . import alternate_hosted, enterprise_cards, globant, hosted_careers, phenom, static_jobs
+            if self.slug in enterprise_cards.TARGETS:
+                return enterprise_cards.jobs(self.url, self.company, self.slug)
             if self.slug == "globant":
                 return globant.jobs(self.url, self.company, self.slug)
             if self.slug in phenom.TARGETS:

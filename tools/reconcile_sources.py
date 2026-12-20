@@ -15,6 +15,9 @@ from tools.review_company_sources import sources, supplied
 # A reviewed public hiring link can lead to the parent company's board.
 # Shared domains and similar brand names are insufficient on their own.
 REVIEWED_LINKS = {
+    ("Simform", "https://www.simform.com"): "static:simform",
+    ("Saviant Consulting", "https://www.saviantconsulting.com"): "static:saviant",
+    ("Wise Platform", "https://www.wise.jobs"): "smartrecruiters:Wise",
     # Exact supplied names and domains only. The current name stays on the card.
     ("CSS Corp", "https://www.csscorp.com"): "static:movate",
     ("Instabase", "https://www.instabase.com/careers"): "greenhouse:superapp",

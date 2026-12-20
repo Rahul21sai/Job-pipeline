@@ -154,6 +154,35 @@ def _greenhouse_link(token, job):
     return listing
 
 
+def _greenhouse_department(token, job):
+    """Only consume reviewed, single-valued fields from the named tenant."""
+    metadata = job.get("metadata")
+    if token not in ("block", "deliveroo", "ocadogroup") or not isinstance(metadata, list):
+        return ""
+
+    def field(identifier, name):
+        rows = [m for m in metadata if isinstance(m, dict)
+                and (m.get("id") == identifier or m.get("name") == name)]
+        if len(rows) != 1:
+            return ""
+        row = rows[0]
+        value = row.get("value")
+        if (row.get("id") != identifier or row.get("name") != name
+                or row.get("value_type") != "single_select"
+                or not isinstance(value, str) or len(value) > 150):
+            return ""
+        return value.strip()
+
+    if token == "block":
+        return field(5039617008, "Business Unit")
+    if token == "ocadogroup":
+        return field(6609916101, "Job Family")
+    # This board also carries Wolt positions.
+    if field(40636812, "Umbrella Corp:") == "Deliveroo":
+        return field(174556, "Job Family")
+    return ""
+
+
 def greenhouse(token: str, company: str | None = None,
                with_content: bool = False, *, get_json=None) -> list[JobPosting]:
     """Postings from a Greenhouse board.
@@ -171,6 +200,10 @@ def greenhouse(token: str, company: str | None = None,
     payload = (get_json or _json)(url)
     out: list[JobPosting] = []
     for job in _jobs(payload, "Greenhouse", "jobs"):
+        if token == "deliveroo" and isinstance(job.get("metadata"), list) and any(
+                isinstance(m, dict) and m.get("id") == 40636812 and m.get("name") == "Umbrella Corp:"
+                and m.get("value") != "Deliveroo" for m in job["metadata"]):
+            continue
         location = (job.get("location") or {}).get("name", "")
         description, incomplete = _description(job.get("content"))
         out.append(JobPosting(
@@ -180,6 +213,7 @@ def greenhouse(token: str, company: str | None = None,
             title=job.get("title", ""),
             location=location,
             url=_greenhouse_link(token, job),
+            department=_greenhouse_department(token, job),
             description=description, description_is_summary=incomplete,
             posted_at=_iso_day(job.get("updated_at")),
             first_published=_iso_day(job.get("first_published")),

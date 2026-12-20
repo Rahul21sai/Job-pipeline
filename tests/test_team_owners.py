@@ -40,7 +40,8 @@ def test_team_requires_parent_posting_and_supplied_domain(source, role, dept, ex
 def test_narrow_service_labels_only_follow_specific_job_function(source, role):
     rules = employer_jobs._SERVICE_TEAMS
     parent, prefix, _, _, seed, labels = rules[source]
-    registry = {labels[0]: dict(url=seed), parent: dict(targets=[source])}
+    registry = {label: dict(url=seed) for label in labels}
+    registry[parent] = dict(targets=[source])
     row = dict(source=source, company=parent, title=role, url=prefix + "123")
     assert employer_jobs._team_owners(row, registry, rules) == set(labels)
     assert not employer_jobs._team_owners(dict(row, title="Platform Engineer"), registry, rules)
