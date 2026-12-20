@@ -44,6 +44,75 @@ def job(provider, slug, company, code="123"):
                       f"https://example.org/{provider}/{slug}/{code}", board_posting_id=code)
 
 
+def test_regional_oracle_sites_share_host_with_board_search(monkeypatch):
+    from jobfinder import universal_search
+    from jobfinder.discover import oracle_hcm
+
+    configure(board("oracle", "original", site="CX_1"))
+    path = config.DATA_DIR / "targets/regional_boards.json"
+    path.write_text(json.dumps([board("oracle", "east", site="CX_3", region="ap2"),
+                                board("oracle", "west", site="CX_1", region="ap2.other"),
+                                board("oracle", "bad", site="CX_1", region=None)]), encoding="utf8")
+    monkeypatch.setattr(oracle_hcm, "jobs", lambda host, site, *_args, **_kw: (host, site))
+    assert [b.fetch() for b in extra_registry.load()] == [
+        ("original.fa.ocs.oraclecloud.com", "CX_1"), ("east.fa.ap2.oraclecloud.com", "CX_3")]
+    assert universal_search._board_urls()["oracle:east"] == (
+        "https://east.fa.ap2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3/jobs")
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_workday_india_filters_regular_and_partial_results(monkeypatch, partial):
+    from jobfinder import discover
+
+    configure(board("workday", "one", shard="wd1", site="Jobs", india_wide=True),
+              board("workday", "two", shard="wd1", site="Jobs", india_wide="false", include_global=True))
+
+    def fake(tenant, shard, site, company, place, *, configured_board):
+        assert (tenant, shard, site, place, configured_board) == ("one", "wd1", "Jobs", "India", True)
+        rows = [JobPosting("workday:one", company, "Developer", city, f"https://example.org/{i}")
+                for i, city in enumerate(("Mumbai", "Indiana - Indianapolis", "Remote, India", "US"))]
+        if partial:
+            raise workday.SearchError(RuntimeError("Page failed"), rows)
+        return rows
+
+    monkeypatch.setattr(workday, "jobs", fake)
+    tasks = dict(discover.employer_tasks(None, config, []))
+    assert "workday:one:Bengaluru" in tasks
+    assert "workday:two:India" not in tasks
+    assert "workday:two:global" in tasks and "workday:one:global" not in tasks
+    monkeypatch.setattr(workday, "jobs", lambda *args, **kw: (args, kw))
+    assert tasks["workday:two:global"]() == (("two", "wd1", "Jobs", "Example", ""), {"configured_board": True})
+    monkeypatch.setattr(workday, "jobs", fake)
+    fetch = tasks["workday:one:India"]
+    if partial:
+        with pytest.raises(workday.SearchError) as error:
+            fetch()
+        rows = error.value.postings
+    else:
+        rows = fetch()
+    assert [row.location for row in rows] == ["Mumbai", "Remote, India"]
+
+
+def test_only_reviewed_block_links_are_upgraded():
+    def payload(url):
+        return {"jobs": [{"id": 1, "absolute_url": "http://block.xyz/careers/jobs/123?gh_jid=123"},
+                         {"id": 2, "absolute_url": "http://block.xyz.example.org/careers/jobs/123"}]}
+
+    assert [j.url for j in ats_boards.greenhouse("block", "Block", get_json=payload)] == [
+        "https://block.xyz/careers/jobs/123?gh_jid=123", "http://block.xyz.example.org/careers/jobs/123"]
+    assert ats_boards.greenhouse("other", "Other", get_json=payload)[0].url.startswith("http://")
+
+
+def test_hackerearth_detail_links_are_scoped_to_the_reviewed_host():
+    html = ('<a href="/apply/jobs/details/AaYbkktepJ?&">Application Engineer</a>'
+            '<a href="/apply/jobs/">Other roles</a>'
+            '<a href="/apply/jobs/details/short">Developer</a>')
+    for host in ("hackerearth.applytojob.com", "other.applytojob.com"):
+        url = f"https://{host}/apply/jobs/"
+        roles = static_jobs.extract(html, url, "HackerEarth", "hackerearth")
+        assert [r.title for r in roles] == (["Application Engineer"] if host.startswith("hackerearth.") else [])
+
+
 def test_hourly_inventory_and_ingestion_share_verified_sources(monkeypatch):
     configure(board("workday", "north", shard="wd3", site="Career_Site"),
               board("greenhouse", "fancy", company="Display Name"),

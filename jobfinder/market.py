@@ -50,6 +50,7 @@ _OFFICIAL = frozenset(
         "breezy",
         "bamboohr",
         "keka",
+        "darwinbox",
         "zoho",
         "static",
         "workday",

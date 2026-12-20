@@ -81,6 +81,16 @@ def workday_search_terms(profile) -> list[str]:
 SEARCH_QUERIES = ("software engineer", "ai engineer")
 
 
+def _workday_india(tenant, shard, site, company):
+    """Workday matches 'India' inside 'Indiana' and job descriptions too."""
+    try:
+        rows = workday.jobs(tenant, shard, site, company, "India", configured_board=True)
+    except workday.SearchError as exc:
+        matches = [job for job in exc.postings if internal_boards._is_india(job.location)]
+        raise workday.SearchError(exc, matches) from exc
+    return [job for job in rows if internal_boards._is_india(job.location)]
+
+
 def employer_tasks(profile, config_module, notes):
     """Public employer requests for both the full sweep and the coverage audit."""
     tasks = []
@@ -124,8 +134,14 @@ def employer_tasks(profile, config_module, notes):
     # place puts the India requisitions inside that budget instead of behind it.
     # Only reviewed, public boards join the same sweep as the original targets.
     seeds = list(workday.SEEDS)
+    india_wide = set()
+    global_boards = set()
     for board in extra_registry.load(config_module):
         if board.provider == "workday":
+            if board.include_global:
+                global_boards.add(board.slug)
+            if board.india_wide:
+                india_wide.add(board.slug)
             seeds.append((board.slug, board.shard, board.site, board.company))
             seeds.extend((board.slug, board.shard, site, board.company)
                          for site in board.additional_sites)
@@ -137,6 +153,16 @@ def employer_tasks(profile, config_module, notes):
             tasks.append((f"workday:{tenant}:{place}",
                           lambda t=tenant, s=shard, si=site, c=company, p=place:
                           workday.jobs(t, s, si, c, p, configured_board=True)))
+        if tenant in india_wide:
+            tasks.append((f"workday:{tenant}:India",
+                          lambda t=tenant, s=shard, si=site, c=company:
+                          _workday_india(t, s, si, c)))
+        # Some tenants publish internal site codes instead of country names.
+        # Preserve the location they provided without guessing eligibility.
+        if tenant in global_boards:
+            tasks.append((f"workday:{tenant}:global",
+                          lambda t=tenant, s=shard, si=site, c=company:
+                          workday.jobs(t, s, si, c, "", configured_board=True)))
     for host, site_number, company in oracle_hcm.SEEDS:
         # limit=100 rather than the adapter's default 20: JPMorgan alone has
         # 1,666 requisitions, and sortBy=POSTING_DATES_DESC means a narrow page

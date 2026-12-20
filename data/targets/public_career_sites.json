@@ -6,6 +6,9 @@
     "Aegis Soft Tech": [
       "https://www.aegissofttech.com/careers"
     ],
+    "Agora": [
+      "https://www.agora.io/en/careers/"
+    ],
     "Airbnb": [
       "https://airbnb.com"
     ],
@@ -19,19 +22,23 @@
       "https://www.altoros.com/careers"
     ],
     "Aspire Systems": [
-      "https://www.aspiresys.com/ie/careers"
+      "https://www.aspiresys.com/ie/careers",
+      "https://www.aspiresys.com/openings"
     ],
     "Aurora Innovation": [
       "https://aurora.tech/jobs"
     ],
     "Avalara (Consulting & Tax Services)": [
-      "https://www.avalara.com/careers"
+      "https://www.avalara.com/careers",
+      "https://careers.avalara.com/jobs/page/2",
+      "https://careers.avalara.com/engineering-product-customer-operations"
     ],
     "Azilen Technologies": [
       "https://www.azilen.com/careers"
     ],
     "Bajaj Auto": [
-      "https://www.bajajauto.com/careers/offroad"
+      "https://www.bajajauto.com/careers/offroad",
+      "https://careers.bajajauto.com/search/"
     ],
     "Barclays": [
       "https://home.barclays/careers"
@@ -45,32 +52,46 @@
     "BlueStacks": [
       "https://www.bluestacks.com/careers"
     ],
-    "BookMyShow": [
-      "https://bookmyshow.com"
+    "BNP Paribas": [
+      "https://www.bnpparibas.bank.in/en/work-with-us/apply-now/"
+    ],
+    "Bolt": [
+      "https://bolt.eu/en/careers/positions/?location=Latvia",
+      "https://bolt.eu/en/careers/positions/?location=Malta",
+      "https://bolt.eu/en/careers/positions/?location=France"
     ],
     "Booking.com": [
       "https://careers.booking.com/"
     ],
+    "BookMyShow": [
+      "https://bookmyshow.com"
+    ],
     "Booz Allen Hamilton (Consulting/Services)": [
       "https://careers.boozallen.com/locations/europe"
+    ],
+    "Boston Consulting Group (BCG) – Technology Services": [
+      "https://careers.bcg.com/global/en/search-results?from=10&s=1"
     ],
     "Britannia": [
       "https://www.britannia.co.in/careers"
     ],
-    "CGI": [
-      "https://www.cgi.com/en/careers/top-roles"
-    ],
     "Capgemini": [
-      "https://www.capgemini.com/careers/career-paths/"
+      "https://www.capgemini.com/careers/career-paths/",
+      "https://careers.capgemini.com/search/",
+      "https://www.capgemini.com/in-en/careers/join-capgemini/job-search/"
     ],
     "Capita PLC": [
-      "https://www.capita.com/careers/our-locations/uk"
+      "https://www.capita.com/careers/our-locations/uk",
+      "https://www.capita.com/careers/our-locations/india"
     ],
     "Cashify": [
       "https://www.cashify.in/career"
     ],
     "Castellum Inc": [
       "https://www.castellum.com/career/job-vacancies/"
+    ],
+    "CGI": [
+      "https://www.cgi.com/en/careers/top-roles"
     ],
     "Chargebee": [
       "https://www.chargebee.com/jobs"
@@ -82,7 +103,10 @@
       "https://www.chef.io/whitepapers/job-orchestration--a-powerful-way-to-optimize-your-devops-workflows"
     ],
     "Citibank": [
-      "https://jobs.citi.com/location/india/27866/1269750/2/1"
+      "https://jobs.citi.com/location/india/27866/1269750/2/1",
+      "https://jobs.citi.com/location/india-jobs/287/1269750/2/2",
+      "https://jobs.citi.com/location/india-jobs/287/1269750/2/1",
+      "https://jobs.citi.com/location/india-jobs/287/1269750/2/3"
     ],
     "Cleartrip": [
       "https://cleartrip.com"
@@ -91,19 +115,28 @@
       "https://codewave.com/de/careers"
     ],
     "Cohesity": [
-      "https://www.cohesity.com/careers/belonging/"
+      "https://www.cohesity.com/careers/belonging/",
+      "https://www.cohesity.com/careers/open-positions/"
     ],
     "Colgate-Palmolive": [
-      "https://jobs.colgate.com/?locale=es_MX"
+      "https://jobs.colgate.com/?locale=es_MX",
+      "https://jobs.colgate.com/go/View-All-Jobs-en_GB/8506500/"
     ],
     "CometChat": [
-      "https://careers.cometchat.com/careers"
+      "https://careers.cometchat.com/careers",
+      "https://careers.cometchat.com/jobs/Careers"
     ],
     "Compass": [
-      "https://www.compass.com/jobs"
+      "https://www.compass.com/jobs",
+      "https://www.compass.com/careers/departments/escrow",
+      "https://www.compass.com/careers/departments/executive",
+      "https://www.compass.com/careers/departments/title"
     ],
     "Computools": [
       "https://computools.com/careers/"
+    ],
+    "Coursera": [
+      "https://careers.coursera.com/jobs/search"
     ],
     "Cred": [
       "https://cred.club"
@@ -117,23 +150,41 @@
     "Curve": [
       "https://www.curve.com/jobs"
     ],
-    "DLF": [
-      "https://www.dlf.in/career-page.php"
-    ],
     "Dabur": [
       "https://www.dabur.com/join-us/explore-opportunities"
     ],
     "Deliveroo": [
       "https://deliveroo.com"
     ],
+    "Deloitte": [
+      "https://applyglobal.deloitte.com/go/View-All-Jobs/9515855/",
+      "https://apply.deloitte.com/en_US/careers/SearchJobs",
+      "https://usijobs.deloitte.com/en_US/careersUSI/SearchJobs",
+      "https://job.deloitte.com/"
+    ],
     "Deutsche Bank": [
       "https://careers.db.com/data-privacy?language_id=1"
+    ],
+    "DLF": [
+      "https://www.dlf.in/career-page.php"
     ],
     "DuckDuckGo": [
       "https://duckduckgo.com/careers"
     ],
+    "EaseMyTrip": [
+      "https://www.easemytrip.com/career.html"
+    ],
+    "Elastic Cloud": [
+      "https://www.elastic.co/careers/benefits"
+    ],
     "ELEKS – Global Services & Solutions": [
       "https://careers.eleks.com/site-map/"
+    ],
+    "Exotel": [
+      "https://exotel.com/careers"
+    ],
+    "Expedia": [
+      "https://lifeatexpediagroup.com"
     ],
     "EY": [
       "https://www.ey.com/en_gl/careers/tax"
@@ -144,32 +195,24 @@
     "EY (Ernst & Young) Global Services": [
       "https://www.ey.com/en_gl/careers/tax"
     ],
-    "EaseMyTrip": [
-      "https://www.easemytrip.com/career.html"
-    ],
-    "Elastic Cloud": [
-      "https://www.elastic.co/careers/benefits"
-    ],
-    "Exotel": [
-      "https://exotel.com/careers"
-    ],
-    "Expedia": [
-      "https://lifeatexpediagroup.com"
-    ],
     "Fingent": [
-      "https://www.fingent.com/careers/member/forgot-password/"
+      "https://www.fingent.com/careers/member/forgot-password/",
+      "https://www.fingent.com/careers/career-openings/"
     ],
     "Firstsource Solutions": [
-      "https://www.firstsource.com/careers/our-values"
+      "https://www.firstsource.com/careers/our-values",
+      "https://careers.firstsource.com/search/",
+      "https://careers.firstsource.com/USAAllJobs/go/US-All-Jobs/655544/",
+      "https://careers.firstsource.com/India/go/India-Jobs/655444/"
+    ],
+    "flytbase": [
+      "https://lifeatflytbase.com/careers"
     ],
     "FreshBooks": [
       "https://www.freshbooks.com/jobs"
     ],
     "FunPlus": [
       "https://funplus.com/jobs"
-    ],
-    "GSK India": [
-      "https://india-pharma.gsk.com/en-in/careers/how-we-hire/frequently-asked-questions/"
     ],
     "Games24x7": [
       "https://www.games24x7.com/life"
@@ -179,6 +222,12 @@
     ],
     "GitHub": [
       "https://www.github.careers/careers-home/categories"
+    ],
+    "Globant": [
+      "https://career.globant.com/"
+    ],
+    "Gnani.ai": [
+      "https://careers.gnani.ai/"
     ],
     "Gong": [
       "https://www.gong.io/careers?location=London"
@@ -190,7 +239,17 @@
       "https://www.grantthornton.global/en/Careers/faqs/"
     ],
     "Grid Dynamics Holdings Inc": [
-      "https://www.griddynamics.com/careers/work-perks"
+      "https://www.griddynamics.com/careers/work-perks",
+      "https://www.griddynamics.com/careers/discover-openings"
+    ],
+    "GSK India": [
+      "https://india-pharma.gsk.com/en-in/careers/how-we-hire/frequently-asked-questions/"
+    ],
+    "HackerEarth": [
+      "https://www.hackerearth.com/recruit/sourcing/job"
+    ],
+    "HackerRank India": [
+      "https://www.hackerrank.com/solutions/remote-hiring"
     ],
     "HCL Technologies": [
       "https://careers.hcltech.com/?locale=en_US"
@@ -201,15 +260,6 @@
     "HDFC Life": [
       "https://www.hdfclife.com/hdfc-careers/"
     ],
-    "HSBC": [
-      "https://www.hsbc.com/careers/careers-faqs"
-    ],
-    "HackerEarth": [
-      "https://www.hackerearth.com/recruit/sourcing/job"
-    ],
-    "HackerRank India": [
-      "https://www.hackerrank.com/solutions/remote-hiring"
-    ],
     "HealthifyMe": [
       "https://www.healthifyme.com/careers"
     ],
@@ -217,16 +267,33 @@
       "https://www.heap.io/careers/departments/engineering-product-and-design/team"
     ],
     "Hewlett Packard Enterprise (Services)": [
-      "https://careers.hpe.com/us/en/students"
+      "https://careers.hpe.com/us/en/students",
+      "https://careers.hpe.com/us/en/search-results",
+      "https://careers.hpe.com/us/en/locations-india",
+      "https://careers.hpe.com/us/en/india-early-careers"
+    ],
+    "HSBC": [
+      "https://www.hsbc.com/careers/careers-faqs",
+      "https://apply.careers.hsbc.com/search/",
+      "https://portal.careers.hsbc.com/careers?location=India"
+    ],
+    "Hyperlink InfoSystem": [
+      "https://www.hyperlinkinfosystem.com/career.html"
+    ],
+    "i2k2 Networks": [
+      "https://www.i2k2.com/careers"
     ],
     "IBM": [
-      "https://www.ibm.com/careers"
+      "https://www.ibm.com/careers",
+      "https://www.ibm.com/careers/career-opportunities",
+      "https://www.ibm.com/careers/search"
+    ],
+    "iGate": [
+      "https://www.capgemini.com/careers/career-paths/"
     ],
     "IHCL (Taj Hotels)": [
-      "https://careers.ihcltata.com/careers"
-    ],
-    "ITC": [
-      "https://itcportal.com/careers"
+      "https://careers.ihcltata.com/careers",
+      "https://careers.ihcltata.com/IHCL/search/"
     ],
     "InData Labs": [
       "https://indatalabs.com/careers"
@@ -235,7 +302,8 @@
       "https://www.inetum.com/global/en/careers/why-join-us.html"
     ],
     "Infosys": [
-      "https://www.infosys.com/careers/culture.html"
+      "https://www.infosys.com/careers/culture.html",
+      "https://digitalcareers.infosys.com/infosys/global-careers"
     ],
     "Infra.Market": [
       "https://infra.market/careers/careers/careers/careers/"
@@ -245,6 +313,12 @@
     ],
     "Intellect Design Arena": [
       "https://intellectdesign.com/jobs"
+    ],
+    "ITC": [
+      "https://itcportal.com/careers"
+    ],
+    "iTech US": [
+      "https://itechus.com/jobs"
     ],
     "Itransition": [
       "https://www.itransition.com/careers/vacancies"
@@ -283,13 +357,17 @@
       "https://lucid.co/careers"
     ],
     "Lupin": [
-      "https://careers.lupin.com/"
+      "https://careers.lupin.com/",
+      "https://careers.lupin.com/search/"
     ],
     "Magicpin": [
       "https://magicpin.in/careers"
     ],
     "Mailchimp": [
       "https://mailchimp.com/careers"
+    ],
+    "MailerLite": [
+      "https://www.mailerlite.com/jobs"
     ],
     "MamaEarth": [
       "https://honasa.in/pages/careers",
@@ -331,6 +409,9 @@
     "Netflix": [
       "https://netflix.com"
     ],
+    "NNIT": [
+      "https://www.nnit.com/careers"
+    ],
     "Nykaa": [
       "https://nykaa.com"
     ],
@@ -340,17 +421,23 @@
     "Ocado Technology": [
       "https://careers.ocadogroup.com/teams/early-careers/graduates"
     ],
-    "OpenXcell": [
-      "https://www.openxcell.com/careers"
+    "Opal Security": [
+      "https://www.opal.dev/careers"
     ],
     "Opendoor": [
       "https://www.opendoor.com/jobs"
+    ],
+    "OpenXcell": [
+      "https://www.openxcell.com/careers"
     ],
     "Optimizely Consulting Services": [
       "https://careers.optimizely.com/"
     ],
     "OutSystems": [
       "https://www.outsystems.com/careers"
+    ],
+    "Pepper Square": [
+      "https://www.peppersquare.com/careers"
     ],
     "Perplexity AI": [
       "https://www.perplexity.ai/hub/careers/austin"
@@ -371,19 +458,32 @@
       "https://www.protiviti.com/careers"
     ],
     "Publicis Sapient": [
-      "https://careers.publicissapient.com/"
+      "https://careers.publicissapient.com/",
+      "https://careers.publicissapient.com/early-career",
+      "https://careers.publicissapient.com/job-search"
     ],
     "PwC (consulting & tech)": [
-      "https://www.pwc.com/jobs"
+      "https://www.pwc.com/jobs",
+      "https://careers.pwc.com/search/",
+      "https://jobs-au.pwc.com/experiencedhires/au/en/search-results",
+      "https://jobs-ca.pwc.com/ca/en/search-results",
+      "https://jobs-cee.pwc.com/ce/en/search-results"
+    ],
+    "Qburst Technologies": [
+      "https://www.qburst.com/en-sg/company/career/"
     ],
     "Qlik": [
-      "https://www.qlik.com/es-es/careers"
+      "https://www.qlik.com/es-es/careers",
+      "https://careerhub.qlik.com/careers"
     ],
     "Quikr": [
       "https://www.quikr.com/html/jobs.php"
     ],
     "Railyatri": [
       "https://www.railyatri.in/career?position=Other+Roles"
+    ],
+    "Raphe mPhibr": [
+      "https://www.raphe.com/careers"
     ],
     "RapidValue Solutions": [
       "https://www.rapidvaluesolutions.com/careers"
@@ -406,17 +506,28 @@
     "Rivian Software": [
       "https://careers.rivian.com/careers"
     ],
+    "Rupeek": [
+      "https://rupeek.com/careers"
+    ],
     "Rupeezy": [
       "https://rupeezy.in/career"
     ],
     "Sarvam AI": [
       "https://www.sarvam.ai/careers"
     ],
+    "Sasken Technologies": [
+      "https://www.sasken.com/careers"
+    ],
     "ServiceNow": [
       "https://www.servicenow.com/careers"
     ],
+    "Shadowfax": [
+      "https://www.shadowfax.in/careers"
+    ],
     "ShipBob": [
-      "https://www.shipbob.com/careers/culture/"
+      "https://www.shipbob.com/careers/culture/",
+      "https://www.shipbob.com/uk/careers/jobs/",
+      "https://www.shipbob.com/au/careers/jobs/"
     ],
     "Shiprocket": [
       "https://shiprocket.in"
@@ -425,7 +536,8 @@
       "https://www.shipsy.ai/careers"
     ],
     "Siemens AG (Digital Services)": [
-      "https://www.siemens.com/careers"
+      "https://www.siemens.com/careers",
+      "https://jobs.siemens.com/en_US/externaljobs/SearchJobs"
     ],
     "Sketch": [
       "https://www.sketch.com/jobs"
@@ -435,16 +547,34 @@
     ],
     "Skyscanner": [
       "https://www.skyscanner.net/jobs/current-jobs",
-      "https://skyscanner.com"
+      "https://skyscanner.com",
+      "https://www.skyscanner.net/be/nl-nl/eur/jobs/current-jobs"
+    ],
+    "Slack": [
+      "https://slack.com/intl/en-in/careers"
+    ],
+    "Slack Technologies": [
+      "https://slack.com/intl/en-in/careers"
     ],
     "Slalom Consulting": [
-      "https://www.slalom.com/au/en/careers"
+      "https://www.slalom.com/au/en/careers",
+      "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs"
     ],
     "Snap Inc.": [
-      "https://careers.snap.com/jobs?lang=ta-IN&location=Mumbai"
+      "https://careers.snap.com/jobs?lang=ta-IN&location=Mumbai",
+      "https://careers.snap.com/jobs"
+    ],
+    "Sonata Software": [
+      "https://www.sonata-software.com/careers/explore"
+    ],
+    "Sony Interactive Entertainment": [
+      "https://careers.playstation.com/jobs"
     ],
     "SourceFuse": [
       "https://www.sourcefuse.com/careers/?location=USA"
+    ],
+    "SPEC India": [
+      "https://www.spec-india.com/current-opening"
     ],
     "Spinny": [
       "https://www.spinny.com/jobs"
@@ -454,6 +584,9 @@
     ],
     "Square (Block Inc.)": [
       "https://squareup.com/careers"
+    ],
+    "Stripe India": [
+      "https://stripe.com/careers/search"
     ],
     "Sutherland": [
       "https://www.jobs.sutherlandglobal.com/bg/job-results"
@@ -470,9 +603,6 @@
     "T-Systems": [
       "https://www.t-systems.com/de/en/company/careers/your-entry/pupils"
     ],
-    "TVS Motor": [
-      "https://www.tvsmotor.com/about-us/careers/overview"
-    ],
     "Tata Consultancy Services": [
       "https://www.tcs.com/careers/peru"
     ],
@@ -485,17 +615,23 @@
     "Tata Motors": [
       "https://www.tatamotors.com/careers/faqs"
     ],
+    "TeamViewer": [
+      "https://www.teamviewer.com/apac/global/company/careers/"
+    ],
     "Teamwork": [
       "https://www.teamwork.com/jobs"
     ],
     "Tech Mahindra": [
-      "https://www.techmahindra.com/careers/techm-way/"
+      "https://www.techmahindra.com/careers/techm-way/",
+      "https://careers.techmahindra.com/BPSOpportunity.aspx",
+      "https://careers.techmahindra.com/CurrentOpportunity.aspx"
     ],
     "Techwave Consulting": [
       "https://www.techwave.com/join-us/"
     ],
     "Teleperformance": [
-      "https://www.tp.com/en-us/careers/choose-tp/"
+      "https://www.tp.com/en-us/careers/choose-tp/",
+      "https://www.tp.com/en-us/careers/job-opportunities/"
     ],
     "TestMu AI": [
       "https://www.testmuai.com/careers"
@@ -506,11 +642,17 @@
     "Tismo Technology Solutions": [
       "https://www.tismotech.com/careers"
     ],
+    "Titan Company": [
+      "https://careers.titan.in/in/en/search-results?from=10&s=1"
+    ],
     "Trent (Westside / Zudio)": [
       "https://careers.trentlimited.com/?locale=en_GB"
     ],
     "Truecaller": [
       "https://truecaller.com"
+    ],
+    "TVS Motor": [
+      "https://www.tvsmotor.com/about-us/careers/overview"
     ],
     "U-blox": [
       "https://www.u-blox.com/careers"
@@ -524,9 +666,6 @@
     "Urban Company": [
       "https://urbancompany.com"
     ],
-    "VVDN Technologies": [
-      "https://www.vvdntech.com/jobs"
-    ],
     "ValueCoders": [
       "https://www.valuecoders.com/careers"
     ],
@@ -534,7 +673,19 @@
       "https://www.vantagecircle.com/jobs"
     ],
     "Virtusa": [
-      "https://www.virtusa.com/careers/why-virtusa"
+      "https://www.virtusa.com/careers/why-virtusa",
+      "https://www.virtusa.com/careers/job-search/global/en?from=10&s=1",
+      "https://www.virtusa.com/careers/job-search/global/en/search-results"
+    ],
+    "Vodafone Idea": [
+      "https://careers.vodafoneidea.com/go/All-Current-Job-Opportunities/4268701/"
+    ],
+    "VVDN Technologies": [
+      "https://www.vvdntech.com/jobs"
+    ],
+    "Wavestone": [
+      "https://www.wavestone.com/en/careers/our-offers/?expertise=ai-digital-foundations&sort=desc",
+      "https://www.wavestone.com/en/careers/our-offers/?expertise=ai-business-transformation&sort=desc"
     ],
     "Wayfair": [
       "https://www.aboutwayfair.com/careers"
@@ -546,19 +697,28 @@
       "https://wiingy.com/online-tutoring-jobs/math/canada/"
     ],
     "Wipro": [
-      "https://careers.wipro.com/search?locale=ar_SA"
+      "https://careers.wipro.com/search?locale=ar_SA",
+      "https://careers.wipro.com/viewalljobs/"
     ],
     "Wix": [
-      "https://careers.wix.com/"
+      "https://careers.wix.com/",
+      "https://careers.wix.com/positions"
     ],
     "Xoriant": [
-      "https://careers.xoriant.com/careers"
+      "https://careers.xoriant.com/careers",
+      "https://careers.xoriant.com/in/en/search-results"
     ],
     "YASH Technologies": [
-      "https://careers.yash.com/viewalljobs/"
+      "https://careers.yash.com/viewalljobs/",
+      "https://careers.yash.com/search",
+      "https://careers.yash.com/go/Digital/4641610/",
+      "https://careers.yash.com/go/ERP/4641710/?locale=en_US",
+      "https://careers.yash.com/go/IT-Infrastructure/4641810/",
+      "https://careers.yash.com/go/Software-Development/4641910/"
     ],
     "Yethi Consulting": [
-      "https://www.yethi.in/careers/?utm_source=organic&utm_medium=interlink&utm_campaign=website_marketing&utm_content=careers-index-html__careers__47-96"
+      "https://www.yethi.in/careers/?utm_source=organic&utm_medium=interlink&utm_campaign=website_marketing&utm_content=careers-index-html__careers__47-96",
+      "https://www.yethi.in/careers/"
     ],
     "Zendesk": [
       "https://www.zendesk.com/company/careers"
@@ -573,19 +733,10 @@
       "https://www.zopper.com/about-us/careers"
     ],
     "Zycus": [
-      "https://www.zycus.com/careers"
-    ],
-    "flytbase": [
-      "https://lifeatflytbase.com/careers"
-    ],
-    "i2k2 Networks": [
-      "https://www.i2k2.com/careers"
-    ],
-    "iGate": [
-      "https://www.capgemini.com/careers/career-paths/"
-    ],
-    "iTech US": [
-      "https://itechus.com/jobs"
+      "https://www.zycus.com/careers",
+      "https://www.zycus.com/company/careers/india-careers",
+      "https://www.zycus.com/company/careers/apac-careers",
+      "https://www.zycus.com/company/careers/europe-careers"
     ]
   },
   "startup": {

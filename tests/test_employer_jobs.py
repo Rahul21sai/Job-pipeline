@@ -24,7 +24,7 @@ def test_readers_share_refresh_and_keep_current_results(tmp_path, monkeypatch):
         return fresh
 
     monkeypatch.setattr(jobs, "_index", rebuild)
-    jobs._cache.update(identity=(tmp_path, None, None), result=previous, expires=jobs.time.monotonic()+20)
+    jobs._cache.update(identity=jobs._revision(), result=previous, expires=jobs.time.monotonic()+20)
     try:
         current, pending = jobs._request_snapshot()
         assert current is previous and started.wait(3)
@@ -39,6 +39,45 @@ def test_readers_share_refresh_and_keep_current_results(tmp_path, monkeypatch):
         release.set()
     assert pending.result(timeout=3) is fresh
     assert jobs.snapshot() is fresh
+
+
+def test_cold_dashboard_uses_only_current_safe_cards_until_index_is_ready(tmp_path, monkeypatch):
+    from concurrent.futures import Future
+    import sqlite3
+
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "data/jobfinder.db")
+    monkeypatch.setattr(config, "hosted", lambda: False)
+    config.DB_PATH.parent.mkdir()
+    with sqlite3.connect(config.DB_PATH) as db:
+        db.executescript("""
+            CREATE TABLE market_catalog(fingerprint TEXT PRIMARY KEY,delisted_at TEXT,source_expires_at INTEGER);
+            CREATE TABLE jobs(fingerprint TEXT PRIMARY KEY,status TEXT,delisted_at TEXT);
+            INSERT INTO market_catalog VALUES('one',NULL,NULL),('two',NULL,NULL);
+            INSERT INTO jobs VALUES('two','withdrawn',NULL);
+        """)
+    base = tmp_path / "private/company-review"
+    base.mkdir(parents=True)
+    registry = base / "companies.jsonl"
+    registry.write_text('{"company":"Acme","targets":["lever:acme"]}\n')
+    now = datetime.now(timezone.utc)
+    job = dict(company="Acme", title="Engineer", source="lever:acme", location="Mumbai",
+               last_seen=now.isoformat(), first_seen=now.isoformat(), url="https://example.org/job/1")
+    cards = [(dict(j, fingerprint="one"), {"Acme"}) for j in (job, dict(job, url="javascript:void(0)"),
+                                                              dict(job, source_expires_at=now.timestamp() - 1))]
+    cards.append((dict(job, fingerprint="two"), {"Acme"}))
+    jobs._save_sample(jobs._revision(), ({"Acme": {}}, cards, Counter()))
+    pending = Future()
+    pending.set_exception(TimeoutError())
+    monkeypatch.setattr(jobs, "_request_snapshot", lambda **kw: (None, pending))
+    data = jobs.search(preview=True, employer="Acme")
+    assert data["sample"] and data["refreshing"] and data["items"] == [job]
+    assert jobs.search(preview=True, employer="Other")["count"] == 0
+    with pytest.raises(TimeoutError):
+        jobs.search()
+    registry.write_text("{}\n")
+    with pytest.raises(TimeoutError):
+        jobs.search(preview=True)
 
 
 def test_external_board_receipt_invalidates_a_warm_index(tmp_path, monkeypatch):

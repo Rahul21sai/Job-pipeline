@@ -165,8 +165,9 @@ def _board_urls():
         if b.provider == "workday":
             urls[b.key] = f"https://{b.slug}.{b.shard}.myworkdayjobs.com/{b.site}"
         elif b.provider == "oracle":
-            urls[b.key] = f"https://{b.slug}.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/{b.site}/jobs"
-        elif b.provider == "static":
+            urls[b.key] = (f"https://{b.slug}.fa.{b.region}.oraclecloud.com"
+                           f"/hcmUI/CandidateExperience/en/sites/{b.site}/jobs")
+        elif b.provider in ("static", "darwinbox"):
             urls[b.key] = b.url
     return urls
 

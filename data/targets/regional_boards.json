@@ -1,0 +1,42 @@
+[
+  {
+    "company": "Apollo Hospitals",
+    "provider": "oracle",
+    "slug": "cgs",
+    "evidence": "https://cgs.fa.ap2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/jobs",
+    "site": "CX_2",
+    "region": "ap2"
+  },
+  {
+    "company": "Fortinet",
+    "provider": "oracle",
+    "slug": "edel",
+    "evidence": "https://edel.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/job/25072",
+    "site": "CX_2001",
+    "region": "us2"
+  },
+  {
+    "company": "Oracle",
+    "provider": "oracle",
+    "slug": "eeho",
+    "evidence": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/job/352946",
+    "site": "CX_45001",
+    "region": "us2"
+  },
+  {
+    "company": "KPMG",
+    "provider": "oracle",
+    "slug": "ejgk",
+    "evidence": "https://ejgk.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3/job/30052434/",
+    "site": "CX_3",
+    "region": "em2"
+  },
+  {
+    "company": "Kotak Mahindra Bank",
+    "provider": "oracle",
+    "slug": "hcbt",
+    "evidence": "https://hcbt.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
+    "site": "CX_1001",
+    "region": "em2"
+  }
+]

@@ -28,6 +28,7 @@ _UUID = r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}"
 _SAP_JOB = re.compile(r"/job/[^/?#]{1,350}/([0-9]{4,})/?$")
 _SAP_PLACE = re.compile(r"job-([0-9]+)-(?:desktop|tablet|mobile)-section-(city|location)-value")
 _TITLE_LINK = {
+    "hackerearth.applytojob.com": r"/apply/jobs/details/[A-Za-z0-9]{10}",
     "www.girikon.com": r"/blog/jobopenings/[\w-]+-girik[0-9]+/",
     "www.openenvoy.com": r"/job/[\w-]+",
     "sentry.io": "/careers/" + _UUID + "/",

@@ -1186,6 +1186,7 @@
     "provider": "workday",
     "slug": "cloudera",
     "company": "Cloudera",
+    "india_wide": true,
     "evidence": "https://www.cloudera.com/careers.html",
     "shard": "wd5",
     "site": "External_Career"

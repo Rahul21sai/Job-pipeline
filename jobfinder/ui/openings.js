@@ -117,9 +117,14 @@
         find('#total').textContent += ' · Saved results. Refreshing automatically…';
         retryLater(10000);
       }
+      if (data.sample) {
+        find('#reach').textContent = 'Showing a sample of recent listings while the full catalog loads.';
+        find('#total').textContent = data.count ? 'Recent listings · Loading all results…' : 'Checking the full catalog…';
+        for (const badge of find('.choices').querySelectorAll('span')) badge.hidden = true;
+      }
       results.replaceChildren(...cards);
-      find('.empty').hidden=!!data.count;
-      find('.pager').hidden=data.count<=data.limit;
+      find('.empty').hidden=!!data.count || !!data.sample;
+      find('.pager').hidden=!!data.sample || data.count<=data.limit;
       for (const [selector,delta] of [['#next',data.limit],['#previous',-data.limit]]) {
         const button=find(selector), target=data.offset+delta;
         button.disabled=target<0||target>=data.count;

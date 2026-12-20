@@ -80,5 +80,476 @@
     "shard": "wd108",
     "site": "TechWave_Careers",
     "evidence": "https://www.techwave.com/join-us/"
+  },
+  {
+    "company": "DuckDuckGo",
+    "provider": "ashby",
+    "slug": "duck-duck-go",
+    "evidence": "https://jobs.ashbyhq.com/duck-duck-go/53022b02-da3d-4fda-8273-c897d27ed50d"
+  },
+  {
+    "company": "Opal Security",
+    "provider": "ashby",
+    "slug": "Opal",
+    "evidence": "https://jobs.ashbyhq.com/Opal/d2beff94-0445-4a4b-af58-30ef33eea2c8/"
+  },
+  {
+    "company": "Perplexity AI",
+    "provider": "ashby",
+    "slug": "Perplexity",
+    "evidence": "https://jobs.ashbyhq.com/Perplexity/5a4cec8b-5688-497c-a5ec-884f75d09511"
+  },
+  {
+    "provider": "ashby",
+    "slug": "redis",
+    "company": "Redis Labs",
+    "evidence": "https://jobs.ashbyhq.com/redis"
+  },
+  {
+    "company": "Runway ML",
+    "provider": "ashby",
+    "slug": "runway-ml",
+    "evidence": "https://jobs.ashbyhq.com/runway-ml/f7c8903e-7b20-49cc-824f-502524ee29fb/"
+  },
+  {
+    "company": "Lendingkart",
+    "provider": "darwinbox",
+    "slug": "hrlendingkart",
+    "evidence": "https://www.lendingkart.com/job"
+  },
+  {
+    "company": "Scripbox",
+    "provider": "darwinbox",
+    "slug": "scripbox",
+    "evidence": "https://scripbox.com/pages/careers"
+  },
+  {
+    "company": "Sonata Software",
+    "provider": "darwinbox",
+    "slug": "sonataone",
+    "evidence": "https://www.sonata-software.com/careers/explore"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "adjustjobs",
+    "company": "Adjust",
+    "evidence": "https://job-boards.greenhouse.io/adjustjobs"
+  },
+  {
+    "company": "Square (Block)",
+    "provider": "greenhouse",
+    "slug": "block",
+    "evidence": "https://block.xyz/careers/jobs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "digitalocean98",
+    "company": "DigitalOcean",
+    "evidence": "https://boards.greenhouse.io/digitalocean98"
+  },
+  {
+    "company": "Gong",
+    "provider": "greenhouse",
+    "slug": "gongio",
+    "evidence": "https://job-boards.greenhouse.io/gongio"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "ocadogroup",
+    "company": "Ocado Group",
+    "evidence": "https://boards.greenhouse.io/ocadogroup"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "sentinellabs",
+    "company": "SentinelOne",
+    "evidence": "https://boards.greenhouse.io/sentinellabs"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "shipbobinc",
+    "company": "ShipBob",
+    "evidence": "https://job-boards.greenhouse.io/shipbobinc"
+  },
+  {
+    "company": "Sony Interactive Entertainment",
+    "provider": "greenhouse",
+    "slug": "siei",
+    "evidence": "https://careers.playstation.com/"
+  },
+  {
+    "company": "Sony Interactive Entertainment",
+    "provider": "greenhouse",
+    "slug": "sonyinteractiveentertainmentglobal",
+    "evidence": "https://job-boards.greenhouse.io/sonyinteractiveentertainmentglobal"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "tracelinkinc",
+    "company": "TraceLink",
+    "evidence": "https://boards.greenhouse.io/tracelinkinc"
+  },
+  {
+    "provider": "greenhouse",
+    "slug": "urbancompass",
+    "company": "Compass",
+    "evidence": "https://boards.greenhouse.io/urbancompass"
+  },
+  {
+    "company": "Mintifi",
+    "provider": "keka",
+    "slug": "mintifi",
+    "evidence": "https://mintifi.com/careers"
+  },
+  {
+    "provider": "lever",
+    "slug": "brillio-2",
+    "company": "Brillio Technologies",
+    "evidence": "https://jobs.lever.co/brillio-2"
+  },
+  {
+    "company": "PayU",
+    "provider": "lever",
+    "slug": "payugpo",
+    "evidence": "https://jobs.lever.co/payugpo/9fd1577f-e107-4624-b8ee-51836e1775e2"
+  },
+  {
+    "provider": "lever",
+    "slug": "stable-money1",
+    "company": "Stable Money",
+    "evidence": "https://jobs.lever.co/stable-money1"
+  },
+  {
+    "provider": "lever",
+    "slug": "wavicledata",
+    "company": "Wavicle Data Solutions",
+    "evidence": "https://jobs.lever.co/wavicledata"
+  },
+  {
+    "provider": "oracle",
+    "slug": "fa-emad-saasfaprod1",
+    "site": "CX_6001",
+    "company": "Majesco",
+    "evidence": "https://fa-emad-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6001/job/5535"
+  },
+  {
+    "company": "Hexaware Technologies",
+    "provider": "oracle",
+    "slug": "fa-etqo-saasfaprod1",
+    "evidence": "https://fa-etqo-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/716060",
+    "site": "CX_1"
+  },
+  {
+    "company": "Akamai",
+    "provider": "oracle",
+    "slug": "fa-extu-saasfaprod1",
+    "evidence": "https://fa-extu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/4807",
+    "site": "CX_1"
+  },
+  {
+    "provider": "recruitee",
+    "slug": "lenskartcareers",
+    "company": "Lenskart",
+    "evidence": "https://lenskartcareers.recruitee.com/"
+  },
+  {
+    "provider": "recruitee",
+    "slug": "mailerlite",
+    "company": "MailerLite",
+    "evidence": "https://mailerlite.recruitee.com/"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "DrReddysLaboratoriesLimited",
+    "company": "Dr. Reddy's Laboratories",
+    "evidence": "https://jobs.smartrecruiters.com/DrReddysLaboratoriesLimited"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "ixigo",
+    "company": "Ixigo",
+    "evidence": "https://jobs.smartrecruiters.com/ixigo"
+  },
+  {
+    "company": "Nagarro",
+    "provider": "smartrecruiters",
+    "slug": "Nagarro1",
+    "evidence": "https://www.nagarro.com/en/careers/uae"
+  },
+  {
+    "company": "Sutherland",
+    "provider": "smartrecruiters",
+    "slug": "Sutherland",
+    "evidence": "https://jobs.smartrecruiters.com/Sutherland/744000139206989"
+  },
+  {
+    "provider": "smartrecruiters",
+    "slug": "T-SystemsICTIndiaPvtLtd1",
+    "company": "T-Systems",
+    "evidence": "https://careers.smartrecruiters.com/T-SystemsICTIndiaPvtLtd1"
+  },
+  {
+    "company": "TietoEVRY",
+    "provider": "smartrecruiters",
+    "slug": "Tieto2",
+    "evidence": "https://jobs.smartrecruiters.com/Tieto2/744000066806181"
+  },
+  {
+    "company": "WNS",
+    "provider": "smartrecruiters",
+    "slug": "WNSGlobalServices144",
+    "evidence": "https://jobs.smartrecruiters.com/WNSGlobalServices144/743999903984093-associate-sr-associate-operations"
+  },
+  {
+    "company": "Hugging Face",
+    "provider": "workable",
+    "slug": "huggingface",
+    "evidence": "https://apply.workable.com/huggingface"
+  },
+  {
+    "provider": "workable",
+    "slug": "starling-bank",
+    "company": "Starling",
+    "evidence": "https://apply.workable.com/starling-bank/"
+  },
+  {
+    "company": "Alight Solutions",
+    "provider": "workday",
+    "slug": "alight",
+    "evidence": "https://alight.wd504.myworkdayjobs.com/Careers/job/IN-HR-Gurgaon-Candor-TechSpace-Tower-8/Solutions-Delivery-Analyst_R-38495",
+    "shard": "wd504",
+    "site": "Careers",
+    "india_wide": true
+  },
+  {
+    "company": "Alteryx",
+    "provider": "workday",
+    "slug": "alteryx",
+    "evidence": "https://alteryx.wd108.myworkdayjobs.com/AlteryxCareers/job/Bangalore-India/Customer-Success-Manager_R12611",
+    "shard": "wd108",
+    "site": "AlteryxCareers",
+    "india_wide": true
+  },
+  {
+    "company": "Avalara (Consulting & Tax Services)",
+    "provider": "workday",
+    "slug": "avalara",
+    "include_global": true,
+    "evidence": "https://careers.avalara.com/",
+    "shard": "wd1",
+    "site": "avalara_careers",
+    "india_wide": true
+  },
+  {
+    "company": "Barclays",
+    "provider": "workday",
+    "slug": "barclays",
+    "evidence": "https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays/job/Pune-Gera-Commerzone-SEZ/DDA-Engineer_JR-0000093267-1",
+    "shard": "wd3",
+    "site": "External_Career_Site_Barclays",
+    "india_wide": true
+  },
+  {
+    "company": "Bentley Systems",
+    "provider": "workday",
+    "slug": "bentleysystems",
+    "evidence": "https://www.bentley.com/en/company/careers/",
+    "shard": "wd5",
+    "site": "bentley",
+    "india_wide": true
+  },
+  {
+    "company": "Capita PLC",
+    "provider": "workday",
+    "slug": "capita",
+    "evidence": "https://capita.wd3.myworkdayjobs.com/en-US/CapitaGlobal/job/Mumbai/Executive---Insurance_10121117",
+    "shard": "wd3",
+    "site": "CapitaGlobal",
+    "india_wide": true
+  },
+  {
+    "company": "Citibank",
+    "provider": "workday",
+    "slug": "citi",
+    "evidence": "https://jobs.citi.com/early-career-programs",
+    "shard": "wd5",
+    "site": "2",
+    "india_wide": true
+  },
+  {
+    "company": "Concentrix",
+    "provider": "workday",
+    "slug": "cnx",
+    "evidence": "https://cnx.wd1.myworkdayjobs.com/en-US/external_global/job/IND-Gurugram---2nd-3rd-and-4th-Flrs-RMZ-Infinity/Analyst--Real-Time-Management_R1772590",
+    "shard": "wd1",
+    "site": "external_global",
+    "india_wide": true
+  },
+  {
+    "company": "CoreLogic",
+    "provider": "workday",
+    "slug": "cotality",
+    "evidence": "https://cotality.wd115.myworkdayjobs.com/en-US/global/job/Noida-Uttar-Pradesh/Manager--Software-Engineering_REQ19082",
+    "shard": "wd115",
+    "site": "global",
+    "india_wide": true
+  },
+  {
+    "company": "Crowe",
+    "provider": "workday",
+    "slug": "crowe",
+    "evidence": "https://crowe.wd12.myworkdayjobs.com/External_Careers/job/Hyderabad-Telangana-India/Business-Operations-Apprentice_R-52662",
+    "shard": "wd12",
+    "site": "External_Careers",
+    "india_wide": true
+  },
+  {
+    "provider": "workday",
+    "slug": "db",
+    "company": "Deutsche Bank",
+    "shard": "wd3",
+    "site": "DBWebsite",
+    "evidence": "https://db.wd3.myworkdayjobs.com/en-US/DBWebsite/job/XMLNAME-2027-India-Campus-Hire_R0445605",
+    "india_wide": true
+  },
+  {
+    "company": "Fractal Analytics",
+    "provider": "workday",
+    "slug": "fractal",
+    "evidence": "https://fractal.wd1.myworkdayjobs.com/Careers/job/Bengaluru/Full-Stack-Developer--WD_SR-45696-1",
+    "shard": "wd1",
+    "site": "Careers",
+    "india_wide": true
+  },
+  {
+    "company": "Bank of America",
+    "provider": "workday",
+    "slug": "ghr",
+    "evidence": "https://ghr.wd1.myworkdayjobs.com/lateral-ba_continuum/job/Chennai-Tamil-Nadu/Data-Scientist-I-A---GBS-IND_26038301",
+    "shard": "wd1",
+    "site": "lateral-ba_continuum",
+    "india_wide": true
+  },
+  {
+    "company": "GSK India",
+    "provider": "workday",
+    "slug": "gsk",
+    "evidence": "https://gsk.wd5.myworkdayjobs.com/en-US/GSKCareers/job/Engineer-I--Platform-Engineer_453430",
+    "site": "GSKCareers",
+    "shard": "wd5",
+    "india_wide": true
+  },
+  {
+    "company": "Hitachi",
+    "provider": "workday",
+    "slug": "hitachi",
+    "evidence": "https://hitachi.wd1.myworkdayjobs.com/en-US/hitachi/job/Maneja-Gujarat-India/HUB-Continuous-Improvement-Engineer_R0152436",
+    "shard": "wd1",
+    "site": "hitachi",
+    "india_wide": true
+  },
+  {
+    "company": "Hewlett Packard Enterprise (Services)",
+    "provider": "workday",
+    "slug": "hpe",
+    "evidence": "https://hpe.wd5.myworkdayjobs.com/en-US/Jobsathpe/job/Chennai-Tamil-Nadu-India/Enterprise-Architect_1219582-2",
+    "shard": "wd5",
+    "site": "Jobsathpe",
+    "india_wide": true
+  },
+  {
+    "company": "Leidos (USA)",
+    "provider": "workday",
+    "slug": "leidos",
+    "evidence": "https://leidos.wd5.myworkdayjobs.com/en-US/External/job/Pune-India/Substation-Physical-Design-Engineer_R-00199304",
+    "shard": "wd5",
+    "site": "External",
+    "india_wide": true
+  },
+  {
+    "company": "Pfizer India",
+    "provider": "workday",
+    "slug": "pfizer",
+    "evidence": "https://pfizer.wd1.myworkdayjobs.com/PfizerCareers/job/India---Chennai/Area-Medical-Advisor-Vaccines_4960235",
+    "site": "PfizerCareers",
+    "shard": "wd1",
+    "india_wide": true
+  },
+  {
+    "company": "PwC (consulting & tech)",
+    "provider": "workday",
+    "slug": "pwc",
+    "evidence": "https://pwc.wd3.myworkdayjobs.com/Global_Experienced_Careers/job/Gurugram-8-B/Entry-Level-Careers---Intern---Specialist---CS---G_DB_007473",
+    "shard": "wd3",
+    "site": "Global_Experienced_Careers",
+    "india_wide": true
+  },
+  {
+    "company": "Protiviti (Consulting/Tech Services)",
+    "provider": "workday",
+    "slug": "roberthalf",
+    "include_global": true,
+    "evidence": "https://www.protiviti.com/us-en/careers",
+    "shard": "wd1",
+    "site": "ProtivitiNA",
+    "india_wide": true
+  },
+  {
+    "company": "Snap Inc.",
+    "provider": "workday",
+    "slug": "snapchat",
+    "evidence": "https://snapchat.wd1.myworkdayjobs.com/snap/job/Mumbai-India/Sales-Operations-Lead_R0047515-1",
+    "shard": "wd1",
+    "site": "snap",
+    "india_wide": true
+  },
+  {
+    "company": "Uniphore",
+    "provider": "workday",
+    "slug": "uniphore",
+    "evidence": "https://uniphore.wd503.myworkdayjobs.com/uniphore/job/senior-security-engineer--identity---machine-access_jr101110",
+    "shard": "wd503",
+    "site": "uniphore",
+    "india_wide": true
+  },
+  {
+    "company": "Unity",
+    "provider": "workday",
+    "slug": "unitytech",
+    "evidence": "https://unity.com/careers/positions",
+    "shard": "wd1",
+    "site": "Unity",
+    "india_wide": true
+  },
+  {
+    "company": "Wells Fargo",
+    "provider": "workday",
+    "slug": "wf",
+    "evidence": "https://wf.wd1.myworkdayjobs.com/en-US/WellsFargoJobs/job/Bengaluru-India/Loan-Servicing-Representative_R-593095",
+    "shard": "wd1",
+    "site": "WellsFargoJobs",
+    "india_wide": true
+  },
+  {
+    "company": "Zendesk",
+    "provider": "workday",
+    "slug": "zendesk",
+    "evidence": "https://zendesk.wd1.myworkdayjobs.com/en-US/zendesk/job/Services-Consultant_R35622",
+    "shard": "wd1",
+    "site": "zendesk",
+    "india_wide": true
+  },
+  {
+    "company": "Mobisoft Infotech",
+    "provider": "zoho",
+    "slug": "mobisoftinfotech",
+    "evidence": "https://mobisoftinfotech.com/jobs-at-mobisoft"
+  },
+  {
+    "provider": "static",
+    "slug": "hackerearth",
+    "company": "HackerEarth",
+    "url": "https://hackerearth.applytojob.com/apply/jobs/",
+    "evidence": "https://hackerearth.applytojob.com/apply/jobs/"
   }
 ]

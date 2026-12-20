@@ -428,11 +428,46 @@ class _Detail(HTMLParser):
         self.body = []
         self.heading = self.action = None
         self.form = self.upload = self.ld = False
+        self.micro_count = 0
+        self.scopes = []
+        self.dates = {}
+        self.addresses = []
+
+    def _microdata(self, tag, attrs):
+        """Keep employer JobPosting fields separate from the site's other addresses."""
+        prop = attrs.get("itemprop")
+        if (attrs.get("itemtype") or "").rstrip("/") in (
+                "http://schema.org/JobPosting", "https://schema.org/JobPosting"):
+            self.micro_count += 1
+            self.scopes = [(tag, "job")]
+        elif self.scopes:
+            scope = self.scopes[-1][1]
+            if tag == "meta":
+                value = clean(attrs.get("content") or "")
+                if scope == "job" and prop in {"datePosted", "validThrough"}:
+                    # Conflicting or malformed deadlines cannot certify an active role.
+                    if self.dates.setdefault(prop, value) != value:
+                        self.dates[prop] = "conflicting dates"
+                elif scope == "address" and prop in {
+                        "addressLocality", "addressRegion", "addressCountry", "streetAddress"}:
+                    self.addresses[-1][prop] = value
+            elif tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input",
+                             "link", "param", "source", "track", "wbr"}:
+                if scope == "job" and prop == "jobLocation":
+                    scope = "location"
+                elif scope == "location" and prop == "address":
+                    scope = "address"
+                    self.addresses.append({})
+                elif "itemscope" in attrs:
+                    scope = ""
+                self.scopes.append((tag, scope))
 
     def handle_starttag(self, tag, attrs):
         if self.skip:
             return
         attrs = dict(attrs)
+        if self.scopes or "itemtype" in attrs:
+            self._microdata(tag, attrs)
         if tag in {"script", "style", "svg", "noscript", "template", "iframe", "footer", "nav"}:
             self.skip = tag
             self.ld = tag == "script" and (attrs.get("type") or "").lower().strip() == "application/ld+json"
@@ -467,6 +502,8 @@ class _Detail(HTMLParser):
             self.body.append(data)
 
     def handle_endtag(self, tag):
+        if self.scopes and self.scopes[-1][0] == tag:
+            self.scopes.pop()
         if self.skip:
             if tag == self.skip:
                 self.skip = ""
@@ -478,6 +515,30 @@ class _Detail(HTMLParser):
         if self.action and self.action[0] == tag:
             self.controls.append(clean(" ".join(self.action[1])))
             self.action = None
+
+
+def _micro_date(value):
+    """SuccessFactors publishes UTC dates in Java's Date.toString format."""
+    if " UTC " in value:
+        return datetime.strptime(value, "%a %b %d %H:%M:%S UTC %Y").replace(tzinfo=timezone.utc).isoformat()
+    return value
+
+
+def _micro_location(addresses):
+    places = []
+    for address in addresses[:6]:
+        city = address.get("addressLocality", "")
+        region = address.get("addressRegion", "")
+        country = address.get("addressCountry", "")
+        if region and city.endswith(", " + region):
+            region = ""
+        if country == "IN":
+            country = "India"
+        # Some sites publish only streetAddress, e.g. "Pune, IN".
+        place = ", ".join(filter(None, (city, region, country))) or address.get("streetAddress")
+        if place and place not in places:
+            places.append(place)
+    return "; ".join(places)[:230]
 
 
 def _location(job):
@@ -525,10 +586,22 @@ def _job(lead, html, stamp):
     if company == "Vantage Circle" and re.search(
             r"\bOpen to current Vantage Circle employees only\b", body[:3500], re.I):
         return None
-    if _CLOSED.search(body[:3500]) or len(parser.schema) > 1:
+    if _CLOSED.search(body[:3500]) or len(parser.schema) > 1 or parser.micro_count > 1:
         return None
     row = dict(company=company, title=title, url=lead["url"], source_url=lead["source_url"],
                checked_at=stamp, posted_at="", valid_through="", location=lead.get("location", ""))
+    if parser.micro_count:
+        try:
+            posted = _micro_date(parser.dates.get("datePosted", ""))
+            deadline = _micro_date(parser.dates.get("validThrough", ""))
+            if posted and datetime.fromisoformat(posted).date() > datetime.now(timezone.utc).date():
+                return None
+            if deadline and posting_deadline(deadline).timestamp() <= time.time():
+                return None
+        except (ValueError, OverflowError):
+            return None
+        row.update(posted_at=posted[:10], valid_through=deadline,
+                   location=_micro_location(parser.addresses) or row["location"])
     if parser.schema:
         job = parser.schema[0]
         if not _title_matches(title, job.get("title")):
@@ -552,11 +625,13 @@ def _job(lead, html, stamp):
                     "slack" in _words(title).split() and urlsplit(lead["url"]).path.startswith("/Slack/")):
                 return None
             row["company"] = "Salesforce"
-        posted = job.get("datePosted") or ""
-        deadline = job.get("validThrough") or ""
+        posted = job.get("datePosted") or row["posted_at"]
+        deadline = job.get("validThrough") or row["valid_through"]
         if not isinstance(posted, str) or not isinstance(deadline, str):
             return None
         try:
+            if deadline and row["valid_through"]:
+                deadline = min(deadline, row["valid_through"], key=posting_deadline)
             if deadline and posting_deadline(deadline).timestamp() <= time.time():
                 return None
             if posted and datetime.fromisoformat(posted).date() > datetime.now(timezone.utc).date():
@@ -642,8 +717,7 @@ def _publish(base, inventory, cache, stop=None):
             restricted = reason == "Restricted"
             if reason == "Read":
                 reason = "Unconfirmed details"
-                version = 4 if lead["company"] in {"Mahindra & Mahindra", "Vodafone Idea", "Opendoor",
-                                                    "Incedo Inc", "Vantage Circle"} else 3
+                version = 5  # Recheck cached detail metadata and deadlines without another request.
                 fingerprint = [version, stamp, lead["company"], lead["title"], lead["source_url"],
                                lead.get("location", ""), lead.get("portal", False)]
                 prior = old.get(url, {})

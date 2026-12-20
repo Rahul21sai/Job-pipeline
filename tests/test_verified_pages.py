@@ -100,6 +100,55 @@ def test_non_schema_needs_matching_title_and_application_control():
     assert pages._job(lead(), html + '<a href="#apply">Apply for this job</a>', STAMP)
 
 
+def microdata(posted="Mon Jan 01 02:00:00 UTC 2024", end="2099-01-01"):
+    return f"""
+        <div itemscope itemtype="http://schema.org/JobPosting">
+          <span itemprop="jobLocation" itemscope itemtype="http://schema.org/Place">
+            <span itemprop="address" itemscope>
+              <meta itemprop="addressLocality" content="Mumbai">
+              <meta itemprop="addressRegion" content="MH">
+              <meta itemprop="addressCountry" content="IN">
+            </span>
+            <span itemprop="address" itemscope>
+              <meta itemprop="streetAddress" content="Hyderabad, IN">
+            </span>
+          </span>
+          <meta itemprop="datePosted" content="{posted}">
+          <meta itemprop="validThrough" content="{end}">
+          <h1>{TITLE}</h1><p>{BODY}</p><button>Apply</button>
+        </div>
+        <meta itemprop="validThrough" content="2018-01-01">
+        <span itemprop="address"><meta itemprop="addressLocality" content="HQ"></span>
+    """
+
+
+def test_job_microdata_supplements_only_a_verified_detail():
+    html = microdata(end="Thu Jan 01 18:30:00 UTC 2099")
+    row = pages._job(lead(), html, STAMP)
+    assert row["posted_at"] == "2024-01-01"
+    assert row["valid_through"] == "2099-01-01T18:30:00+00:00"
+    assert row["location"] == "Mumbai, MH, India; Hyderabad, IN"
+    assert not pages._job(lead(), html * 2, STAMP)
+    assert not pages._job(lead(), html.replace("<button>Apply</button>", ""), STAMP)
+    assert not pages._job(lead(title="Unrelated role"), html, STAMP)
+    assert not pages._job(lead(portal=True), html, STAMP)
+    combined = pages._job(lead(), schema(validThrough="2100-01-01") + html, STAMP)
+    assert combined["valid_through"] == row["valid_through"]
+    assert combined["location"] == "Bengaluru, IN"
+    conflicting = html.replace("<h1>", '<meta itemprop="validThrough" content="2100-01-01"><h1>')
+    assert not pages._job(lead(), conflicting, STAMP)
+
+
+@pytest.mark.parametrize("changes", [
+    dict(end="Wed Jan 01 18:30:00 UTC 2020"), dict(end="invalid"),
+    dict(end="2099-01-01T12:00:00"), dict(posted="2999-01-01"),
+])
+def test_invalid_or_expired_microdata_is_not_a_current_job(changes):
+    html = microdata(**changes)
+    assert not pages._job(lead(), html, STAMP)
+    assert not pages._job(lead(), schema() + html, STAMP)
+
+
 def test_portal_does_not_invent_employer():
     item = lead(portal=True, company="FindJobs")
     assert pages._job(item, schema(), STAMP)["company"] == "Example Inc."

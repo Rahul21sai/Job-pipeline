@@ -1,7 +1,7 @@
 """Only explicitly reviewed employer sources join the local discovery inventory.
 
 A company homepage, scraped link or inferred token is not itself approval to
-poll. Only the maintained extra_boards.json registry is accepted here.
+poll. Only maintained registries under data/targets are accepted here.
 """
 from __future__ import annotations
 
@@ -24,14 +24,20 @@ class Board:
     site: str = ""
     url: str = ""
     additional_sites: tuple[str, ...] = ()
+    india_wide: bool = False
+    include_global: bool = False
+    region: str = "ocs"
 
     @property
     def key(self):
         return f"{self.provider}:{self.slug}"
 
     def fetch(self):
+        if self.provider == "darwinbox":
+            from . import darwinbox
+            return darwinbox.jobs(self.slug, self.company)
         if self.provider == "oracle":
-            return oracle_hcm.jobs(self.slug + ".fa.ocs.oraclecloud.com", self.site,
+            return oracle_hcm.jobs(f"{self.slug}.fa.{self.region}.oraclecloud.com", self.site,
                                    self.company, limit=100)
         if self.provider == "static":
             from . import static_jobs
@@ -58,11 +64,20 @@ def _board(raw):
         r"[A-Za-z0-9][A-Za-z0-9_.-]*(?: [A-Za-z0-9][A-Za-z0-9_.-]*)+", slug)
     if not company or not (spaced or re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}", slug)):
         return None
+    if provider == "darwinbox":
+        from . import darwinbox
+        target = darwinbox.TARGETS.get(slug)
+        if not target or target[0] != company:
+            return None
+        return Board(provider, slug, company, url=target[1])
     if provider == "oracle":
         site = field("site")
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", slug) or not re.fullmatch(r"CX_\d+", site):
             return None
-        return Board(provider, slug, company, site=site)
+        region = raw.get("region", "ocs")
+        if region not in ("ocs", "us2", "em2", "ap2"):
+            return None
+        return Board(provider, slug, company, site=site, region=region)
     if provider == "workday":
         shard, site = field("shard"), field("site")
         if (not re.fullmatch(r"[A-Za-z0-9-]{1,63}", slug)
@@ -75,6 +90,8 @@ def _board(raw):
                 for s in more):
             return None
         return Board(provider, slug, company, shard=shard, site=site,
+                     india_wide=raw.get("india_wide") is True,
+                     include_global=raw.get("include_global") is True,
                      additional_sites=tuple(dict.fromkeys(s for s in more if s != site)))
     if provider == "static":
         url = field("url")
@@ -103,7 +120,7 @@ def load(config_module=config):
         return []
     if not isinstance(raw, list):
         return []
-    for filename in ("alternate_boards.json", "social_boards.json"):
+    for filename in ("alternate_boards.json", "social_boards.json", "regional_boards.json"):
         try:
             extra = json.loads((Path(data) / "targets" / filename).read_text(encoding="utf-8-sig"))
             if isinstance(extra, list):

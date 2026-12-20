@@ -159,13 +159,17 @@ def greenhouse(token: str, company: str | None = None,
     for job in _jobs(payload, "Greenhouse", "jobs"):
         location = (job.get("location") or {}).get("name", "")
         description, incomplete = _description(job.get("content"))
+        listing = job.get("absolute_url") or ""
+        # Block still publishes HTTP links for its HTTPS careers site.
+        if token == "block" and listing.startswith("http://block.xyz/careers/jobs/"):
+            listing = "https:" + listing[5:]
         out.append(JobPosting(
             source=f"greenhouse:{token}",
             board_posting_id=str(job.get("id") or ""),
             company=company,
             title=job.get("title", ""),
             location=location,
-            url=job.get("absolute_url", ""),
+            url=listing,
             description=description, description_is_summary=incomplete,
             posted_at=_iso_day(job.get("updated_at")),
             first_published=_iso_day(job.get("first_published")),

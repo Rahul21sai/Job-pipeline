@@ -26,6 +26,8 @@ REVIEWED_LINKS = {
     ("Hyland Software", "https://www.hyland.com"): "static:hyland",
     ("Netcompany Group", "https://www.netcompany.com"): "smartrecruiters:Netcompany1",
     ("NTT DATA", "https://www.nttdata.com"): "workday:nttglobaldatacenters",
+    ("WNS Global Services", "https://www.wns.com"): "smartrecruiters:WNSGlobalServices144",
+    ("Starling Bank", "https://www.starlingbank.com/careers"): "workable:starling-bank",
 }
 
 

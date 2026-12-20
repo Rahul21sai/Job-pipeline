@@ -4,8 +4,11 @@ from concurrent.futures import Future
 from contextlib import closing
 import csv
 from datetime import date, datetime, timedelta, timezone
+import json
+import os
 import re
 import sqlite3
+import tempfile
 from functools import lru_cache
 from threading import Lock, Thread
 import time
@@ -113,7 +116,10 @@ def _index():
                 AND datetime(c.last_seen) <= datetime('now','+5 minutes')
                 AND (c.source_expires_at IS NULL OR c.source_expires_at>CAST(strftime('%s','now') AS INTEGER))"""
             if "jobs" in tables:
-                query += """ AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.fingerprint=c.fingerprint AND
+                # Read the small exclusion list once. A correlated lookup into
+                # jobs for every catalog row is costly on a cold Windows cache.
+                query += """ AND c.fingerprint NOT IN (SELECT j.fingerprint FROM jobs j
+                      WHERE j.fingerprint IS NOT NULL AND
                       (j.delisted_at IS NOT NULL OR j.status IN ('archived','closed','expired','withdrawn')))"""
             query += " ORDER BY c.first_seen DESC, c.id DESC"
             for row in conn.execute(query):
@@ -147,6 +153,77 @@ def invalidate():
         _cache.clear()
 
 
+def _revision():
+    private = config.ROOT / "private"
+    paths = (private / "company-review/verified-jobs.jsonl", private / "coverage.json",
+             private / "company-review/companies.jsonl")
+    return (config.ROOT, *(p.stat().st_mtime_ns if p.is_file() else None for p in paths))
+
+
+def _save_sample(identity, result):
+    """Keep real cards available on a cold dashboard while the full index warms."""
+    registry, postings, _ = result
+    if not registry or not postings or config.hosted():
+        return
+    seen, cards = set(), []
+    for job, owners in postings:
+        if len(cards) < 150 or not seen.issuperset(owners):
+            cards.append((job, sorted(owners)))
+            seen.update(owners)
+        if len(cards) >= 2000:
+            break
+    path = identity[0] / "private/openings-preview.json"
+    data = dict(revision=[str(identity[0]), *identity[1:]], cards=cards)
+    temp = tempfile.NamedTemporaryFile("w", encoding="utf8", dir=path.parent, delete=False)
+    try:
+        with temp as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(temp.name, path)
+    finally:
+        if os.path.exists(temp.name):
+            os.unlink(temp.name)
+
+
+def _saved_sample():
+    if config.hosted() or config.DB_PATH != config.ROOT / "data/jobfinder.db" or not config.DB_PATH.is_file():
+        return None
+    path = config.ROOT / "private/openings-preview.json"
+    try:
+        if not 0 <= time.time() - path.stat().st_mtime <= 3600 or path.stat().st_size > 8_000_000:
+            return None
+        data = json.loads(path.read_text(encoding="utf8"))
+        identity = _revision()
+        if data["revision"] != [str(identity[0]), *identity[1:]]:
+            return None
+        registry = _review(config.ROOT / "private/company-review")
+        cards = data["cards"]
+        if not isinstance(cards, list) or len(cards) > 2000:
+            return None
+        # A local archive or withdrawal need not change a source receipt.
+        # Check just the saved IDs against the live catalog before displaying them.
+        active = set()
+        with closing(sqlite3.connect(config.DB_PATH.as_uri() + "?mode=ro", uri=True, timeout=.2)) as conn:
+            for start in range(0, len(cards), 400):
+                ids = [job["fingerprint"] for job, _ in cards[start:start + 400]]
+                marks = ",".join("?" for _ in ids)
+                sql = f"""SELECT c.fingerprint FROM market_catalog c LEFT JOIN jobs j
+                    ON j.fingerprint = c.fingerprint WHERE c.fingerprint IN ({marks})
+                    AND c.delisted_at IS NULL AND j.delisted_at IS NULL
+                    AND COALESCE(j.status, '') NOT IN ('archived','closed','expired','withdrawn')
+                    AND (c.source_expires_at IS NULL OR c.source_expires_at > unixepoch())"""
+                active.update(row[0] for row in conn.execute(sql, ids))
+        postings = [(job, set(names) & registry.keys()) for job, names in cards
+                    if job["fingerprint"] in active and _posting_key(job["url"])
+                    and (job["location"] is None or isinstance(job["location"], str))
+                    and all(isinstance(job[k], str) for k in
+                            ("company", "title", "source", "last_seen", "first_seen"))]
+        if postings:
+            return _current((registry, postings, Counter(n for _, names in postings for n in names)))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error):
+        pass
+    return None
+
+
 def _build(future, identity):
     """Only one builder per catalog generation. Never hold the mutex during SQLite or URL work."""
     try:
@@ -161,17 +238,20 @@ def _build(future, identity):
         if _cache.get("pending") is future:
             _cache.update(identity=identity, result=result, expires=time.monotonic()+90)
             _cache.pop("pending")
-    future.set_result(result)
+    try:
+        _save_sample(identity, result)
+    except (OSError, ValueError, TypeError, KeyError):
+        pass  # A preview is optional. The complete index is already available.
+    finally:
+        future.set_result(result)
 
 
 def _request_snapshot(*, preview=False):
     if config.hosted() or config.DB_PATH != config.ROOT / "data/jobfinder.db":
         return ({}, [], Counter()), None
     # A dedicated Windows collector cannot clear the dashboard's in-memory
-    # index. Both receipts are atomically replaced after a successful sweep.
-    private = config.ROOT / "private"
-    paths = (private / "company-review/verified-jobs.jsonl", private / "coverage.json")
-    identity = (config.ROOT, *(p.stat().st_mtime_ns if p.is_file() else None for p in paths))
+    # index. Each receipt is atomically replaced after a successful update.
+    identity = _revision()
     with _lock:
         remaining = _cache.get("expires", 0) - time.monotonic()
         # The dashboard can explicitly display a marked preview while rebuilding.
@@ -250,10 +330,17 @@ def _recent_date(value, today, days):
 
 def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0, early=False, *, preview=False):
     refreshing = False
+    sample = False
     if preview:
         current, pending = _request_snapshot(preview=True)
         if current is None:
-            current = pending.result(timeout=2)
+            try:
+                current = pending.result(timeout=2)
+            except (OSError, sqlite3.Error):
+                current = _saved_sample()
+                if not current or not current[1]:
+                    raise
+                sample = refreshing = True
         else:
             refreshing = pending is not None
         registry, postings, counts = _current(current)
@@ -306,6 +393,8 @@ def search(q="", scope="all", employer="", offset=0, india=False, posted_days=0,
                 employers=len(registry), with_jobs=len(counts))
     if refreshing:
         data["refreshing"] = True
+    if sample:
+        data["sample"] = True
     if pilot:
         data["pilot_size"] = len(pilot)
     return data
