@@ -167,3 +167,74 @@ def test_coinswitch_requires_current_same_employer_visibility_and_role():
     assert not check(entry, dict(schema, validThrough="2024-02-20"))
     assert not check(entry, dict(schema, description="About PeepalCo " + DETAIL))
     assert not check(entry, dict(schema, title="Other title"))
+
+
+def test_mckinsey_needs_active_technology_record_with_its_own_application(monkeypatch):
+    slug = "mckinsey-tech"
+    company, url = cards.TARGETS[slug]
+    title = "Data Engineer II"
+    record = dict(jobID="114115", title=title, friendlyURL=url.rsplit("/", 1)[1],
+                  recordTypeName=["Job"], status="Active", interest="Tech & AI",
+                  jobApplyURL="https://mckinsey.avature.net/en_US/careers/ApplicationMethods?folderId=114115",
+                  hiringLocations=["Toronto (Canada)"], whatYouWillDo=DETAIL, yourBackground=DETAIL)
+
+    def body(**changes):
+        component = {"props": {"jobDetails": dict(record, **changes)}}
+        data = json.dumps({"props": {"pageProps": {"componentProps": {"1": component}}}})
+        return (f"<title>Jobs | Careers | McKinsey &amp; Company</title>{title} 114115 Toronto"
+                f'<script id="__NEXT_DATA__">{data}</script>')
+
+    role, = cards.extract(body(), url, company, slug)
+    assert role.requisition_id == "114115" and role.location == "Toronto (Canada)"
+    assert not role.posted_at
+    for bad in [body(jobID="115286"), body(status="Closed"), body(jobApplyURL="https://example.org"),
+                body(interest="Finance"), body(hiringLocations=[]), body(title="Another role")]:
+        assert not cards.extract(bad, url, company, slug)
+    assert not cards.extract(body(), cards._FIXED[slug][1], company, slug)
+    read = AsyncMock(side_effect=[body(), watch.WatchError("Unexpected HTTP status 410.")])
+    monkeypatch.setattr(cards.enterprise_cards, "_reader", AsyncMock(return_value=read))
+    monkeypatch.setattr(cards.config, "hosted", lambda: False)
+    with pytest.raises(extra_boards.DetailLimit) as limit:
+        cards.jobs(url, company, slug)
+    assert [job.url for job in limit.value.postings] == [url]
+
+
+def test_mailchimp_needs_team_specific_description_and_matching_apply_button():
+    slug = "intuit-mailchimp"
+    company, url = cards.TARGETS[slug]
+    ident = url.rsplit("/", 1)[1]
+    apply = "https://intuit.avature.net/externalCareers/JobApplication?pipelineId=24259"
+    data = {"@type": "JobPosting", "url": url, "identifier": {"value": "24259"},
+            "title": "Engineer", "hiringOrganization": {"name": "Intuit"}, "datePosted": "2026-01-01",
+            "description": "Intuit Mailchimp " + DETAIL,
+            "jobLocation": [{"address": {"addressLocality": "New York", "addressRegion": "New York",
+                                         "addressCountry": "United States"}}]}
+
+    def body(**changes):
+        return (f'<title>Engineer at Intuit</title>Engineer Location New York, New York Job ID 24259 '
+                f'<a href="{apply}" data-apply-url="{apply}" data-job-id="{ident}" data-job-id="{ident}" '
+                'data-job-title="Engineer" data-selector-name="job-apply-link" data-job-organization-id="27595">'
+                'Apply Now</a> Job Overview Intuit Mailchimp work '
+                f'<script type="application/ld+json">{json.dumps(dict(data, **changes))}</script>')
+
+    role, = cards.extract(body(), url, company, slug)
+    assert role.location == "New York, New York, United States" and role.requisition_id == "24259"
+    for bad in [body(description="Intuit TurboTax " + DETAIL + " and Mailchimp"),
+                body(validThrough="2020-02-01"), body(jobLocation=[]), body(url=url + "?redirect"),
+                body().replace(ident, "999", 1), body().replace("<a ", '<a href="/other" '),
+                body().replace("<a ", "<a hidden "), body().replace("24259", "77777", 1)]:
+        assert not cards.extract(bad, url, company, slug)
+
+
+def test_indiamart_requires_both_applications_to_match_the_current_role():
+    slug = "indiamart"
+    company, url = cards.TARGETS[slug]
+    title = "Tele Sales and Servicing | B2B Sales"
+    link = '<a href="https://imerp.intermesh.net/im-job-application/auth/jobid/MjIy">Apply Now</a>'
+    html = (f"<title>{title} | IndiaMART InterMESH Ltd</title><h1>{title}</h1>{link}"
+            f"Job Description : Key Responsibilities {DETAIL}{link} IndiaMART InterMESH Ltd.")
+    job, = cards.extract(html, url, company, slug)
+    assert job.title == title and job.requisition_id == "MjIy" and not job.location
+    assert not cards.extract(html, cards._FIXED[slug][1], company, slug)
+    assert not cards.extract(html.replace("MjIy", "MjIx", 1), url, company, slug)
+    assert not cards.extract(html + " Position closed", url, company, slug)

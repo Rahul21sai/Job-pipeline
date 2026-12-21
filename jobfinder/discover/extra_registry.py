@@ -54,7 +54,11 @@ class Board:
             return roles
         if self.provider == "static":
             from . import alternate_hosted, enterprise_cards, globant, hosted_careers, phenom, static_jobs
-            from . import reviewed_careers
+            from . import kpit_careers, reviewed_careers, vahan_careers
+            if self.slug in kpit_careers.TARGETS:
+                return kpit_careers.jobs(self.url, self.company, self.slug)
+            if self.slug in vahan_careers.TARGETS:
+                return vahan_careers.jobs(self.url, self.company, self.slug)
             if self.slug in reviewed_careers.TARGETS:
                 return reviewed_careers.jobs(self.url, self.company, self.slug)
             if self.slug in enterprise_cards.TARGETS:

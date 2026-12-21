@@ -21,7 +21,21 @@ from . import enterprise_cards, extra_boards
 from .base import JobPosting, html_to_text
 from .page_feed import deadline
 
+# These specific employer details publish active job IDs even when the
+# generic search UI has no results. Never infer a division from boilerplate.
+_FIXED = {
+    "indiamart": ("https://careers.indiamart.com/tele-sales-and-servicing.html",
+                  "https://careers.indiamart.com/field-sales-and-servicing.html"),
+    "mckinsey-tech": (
+        "https://www.mckinsey.com/careers/search-jobs/jobs/dataengineerii-quantumblackaibymckinsey-114115",
+        "https://www.mckinsey.com/careers/search-jobs/jobs/dataengineer-quantumblackaibymckinsey-115286",
+    ),
+    "intuit-mailchimp": ("https://jobs.intuit.com/job/new-york/staff-software-engineer-fe/27595/101619853136",),
+}
 TARGETS = {
+    "indiamart": ("Indiamart", _FIXED["indiamart"][0]),
+    "mckinsey-tech": ("McKinsey & Company (Technology Services)", _FIXED["mckinsey-tech"][0]),
+    "intuit-mailchimp": ("Mailchimp", _FIXED["intuit-mailchimp"][0]),
     "gnani-ai": ("Gnani.ai", "https://careers.gnani.ai/"),
     "bytedance": ("ByteDance", "https://joinbytedance.com/search"),
     "coinswitch": ("CoinSwitch", "https://recruiterflow.com/CoinSwitch/jobs"),
@@ -47,6 +61,12 @@ _BATCH = 7
 
 
 def _code(slug, url):
+    if slug in _FIXED:
+        if url not in _FIXED[slug]:
+            return ""
+        if slug == "indiamart":
+            return "MjIy" if url == _FIXED[slug][0] else "MjIx"
+        return url.rsplit("/", 1)[1].rsplit("-", 1)[-1]
     if url.startswith(_PREFIX[slug]):
         code = url[len(_PREFIX[slug]):]
         if _CODE[slug].fullmatch(code):
@@ -59,9 +79,11 @@ class _Page(HTMLParser):
 
     def __init__(self, page, slug):
         super().__init__()
+        self.slug = slug
         self.stack = []
         self.text = []
         self.links = []
+        self.intuit_apply = []
         self.titles = []
         self.scripts = []
         self.schema = []
@@ -84,6 +106,11 @@ class _Page(HTMLParser):
         _, field, href, form = self.stack[-1] if self.stack else ("", "", "", False)
         if len(self.stack) > 180:
             raise ValueError("Ambiguous or oversized employer detail.")
+        # Intuit emits data-job-id twice on both apply links. Accept only
+        # that identical repetition, never conflicting IDs or duplicate hrefs.
+        if (self.slug == "intuit-mailchimp" and tag == "a" and len(attrs) == len(a) + 1
+                and attrs.count(("data-job-id", a.get("data-job-id"))) == 2):
+            attrs = list(a.items())
         if len(a) != len(attrs) and tag in ("a", "button", "input"):
             field = "skip"
         # Gnani's branded resume picker hides the native file input.
@@ -106,6 +133,9 @@ class _Page(HTMLParser):
         elif tag == "a":
             href = a.get("href", "")
             self.links.append(href)
+            if (self.slug == "intuit-mailchimp" and a.get("data-selector-name") == "job-apply-link"
+                    and a.get("data-apply-url") == href and a.get("data-job-organization-id") == "27595"):
+                self.intuit_apply.append((a.get("data-job-id"), a.get("data-job-title"), href))
         elif tag == "button":
             if a.get("data-tracking") == "job-apply-button":
                 self.buttons.append((href, a.get("tracking-value"), []))
@@ -259,6 +289,85 @@ def _coin(page, row, text):
     return row
 
 
+def _indiamart(page, row, text):
+    ident = row.board_posting_id
+    title = ("Tele" if ident == "MjIy" else "Field") + " Sales and Servicing | B2B Sales"
+    apply = "https://imerp.intermesh.net/im-job-application/auth/jobid/"
+    if (len(page.titles) != 1 or not page.titles[0].startswith(title + " | IndiaMART InterMESH Ltd")
+            or f"{title} Apply Now Job Description :" not in text or "Key Responsibilities" not in text
+            or "IndiaMART InterMESH Ltd." not in text or page.text.count("Apply Now") != 2
+            or [v for v in page.links if v.startswith(apply)] != [apply + ident] * 2):
+        return
+    row.title, row.requisition_id = title, ident
+    # Neither detail supplies a job location. The company address is not a work site.
+    row.description = text.partition("Job Description :")[2].partition("Apply Now")[0].strip()[:12000]
+    return row
+
+
+def _mckinsey(page, row, text):
+    if page.titles != ["Jobs | Careers | McKinsey & Company"]:
+        return
+    details = []
+    for raw in page.scripts:
+        if '"jobDetails"' not in raw or not raw.lstrip().startswith("{"):
+            continue
+        parts = json.loads(raw)["props"]["pageProps"]["componentProps"]
+        for component in parts.values():
+            data = component.get("props", {}) if isinstance(component, dict) else {}
+            if isinstance(data, dict) and isinstance(data.get("jobDetails"), dict):
+                details.append(data["jobDetails"])
+    if len(details) != 1:
+        return
+    job = details[0]
+    code, title, locations = row.board_posting_id, job["title"], job["hiringLocations"]
+    if (job["jobID"] != code or job["status"] != "Active" or job["recordTypeName"] != ["Job"]
+            or job["interest"] != "Tech & AI" or job["friendlyURL"] != row.url.rsplit("/", 1)[1]
+            or job["jobApplyURL"] != "https://mckinsey.avature.net/en_US/careers/ApplicationMethods?folderId=" + code
+            or not isinstance(title, str) or not 3 <= len(title) <= 180 or f"{title} {code} " not in text
+            or not isinstance(locations, list) or not 1 <= len(locations) <= 10
+            or not all(isinstance(x, str) and 1 <= len(x) <= 100 for x in locations)
+            or not isinstance(job["whatYouWillDo"], str) or not isinstance(job["yourBackground"], str)):
+        return
+    row.title, row.requisition_id, row.location = title, code, "; ".join(locations)
+    # Job order creation and LinkedIn syndication dates are not posting dates.
+    row.description = html_to_text(job["whatYouWillDo"] + "\n" + job["yourBackground"])[:12000]
+    return row
+
+
+def _mailchimp(page, row, text):
+    if len(page.schema) != 1:
+        return
+    job = json.loads(page.schema[0])
+    if not isinstance(job, dict) or job.get("@type") != "JobPosting":
+        return
+    code, title = job["identifier"]["value"], job["title"]
+    address = job["jobLocation"][0]["address"]
+    location = ", ".join([address["addressLocality"], address["addressRegion"]])
+    apply = "https://intuit.avature.net/externalCareers/JobApplication?pipelineId="
+    if (job["url"] != row.url or job["hiringOrganization"]["name"] != "Intuit"
+            or not isinstance(code, str) or not re.fullmatch(r"[0-9]{4,10}", code)
+            or not isinstance(title, str) or not 3 <= len(title) <= 180
+            or page.titles != [title + " at Intuit"] or title not in text
+            or f"Location {location} Job ID {code} " not in text
+            or set(page.intuit_apply) != {(row.board_posting_id, title, apply + code)}
+            or "Apply Now" not in text or not isinstance(job["description"], str)):
+        return
+    body = html_to_text(job["description"])
+    if not body.startswith("Intuit Mailchimp ") or "Job Overview Intuit Mailchimp " not in text:
+        return
+    now = datetime.now(timezone.utc)
+    if datetime.strptime(job["datePosted"], "%Y-%m-%d").date() > now.date():
+        return
+    if "validThrough" in job:
+        cutoff = deadline(job["validThrough"])
+        if cutoff <= now:
+            return
+        row.source_expires_at = int(cutoff.timestamp())
+    row.title, row.requisition_id, row.location = title, code, location + ", " + address["addressCountry"]
+    row.posted_at, row.description = job["datePosted"], body[:12000]
+    return row
+
+
 def extract(html, url, company, slug):
     if slug not in TARGETS or TARGETS[slug][0] != company or not (code := _code(slug, url)):
         return []
@@ -268,35 +377,43 @@ def extract(html, url, company, slug):
         if (_INACTIVE.search(text) or any(re.fullmatch("closed", s, re.I) for s in page.text)
                 or any(re.search(r"\bclosed\b", title, re.I) for title in page.titles)):
             return []
-        parser = {"gnani-ai": _gnani, "bytedance": _bytedance, "coinswitch": _coin}[slug]
+        parser = {"gnani-ai": _gnani, "bytedance": _bytedance, "coinswitch": _coin,
+                  "mckinsey-tech": _mckinsey, "intuit-mailchimp": _mailchimp, "indiamart": _indiamart}[slug]
         row = parser(page, JobPosting(source="static:" + slug, company=company, url=url,
                                      board_posting_id=code, title="", description_is_summary=True), text)
         return [row] if row and len(row.description) >= 100 else []
-    except (ValueError, RecursionError, OverflowError, KeyError, TypeError):
+    except (ValueError, RecursionError, OverflowError, KeyError, TypeError, IndexError, AttributeError):
         return []
 
 
 async def _check(url, company, slug, rows):
     read = await enterprise_cards._reader(url)
-    page = _Page(await read(url), slug)
-    codes = []
-    for href in page.links:
-        try:
-            code = _code(slug, urljoin(url, href))
-        except ValueError:
-            continue
-        if code:
-            codes.append(code)
-    index = _coin_index(page) if slug == "coinswitch" else {}
-    codes = list(index) if slug == "coinswitch" else list(dict.fromkeys([*codes, *_SEEDS[slug]]))
-    if not codes:
-        raise watch.WatchError("No reviewed job IDs on employer index.")
-    start = int(time.time() // 3600) * _BATCH % len(codes)
-    for code in (codes[start:] + codes[:start])[:_BATCH]:
-        link = _PREFIX[slug] + code
+    if slug in _FIXED:
+        links = _FIXED[slug]
+        total = len(links)
+        index = {}
+    else:
+        page = _Page(await read(url), slug)
+        codes = []
+        for href in page.links:
+            try:
+                code = _code(slug, urljoin(url, href))
+            except ValueError:
+                continue
+            if code:
+                codes.append(code)
+        index = _coin_index(page) if slug == "coinswitch" else {}
+        codes = list(index) if slug == "coinswitch" else list(dict.fromkeys([*codes, *_SEEDS[slug]]))
+        if not codes:
+            raise watch.WatchError("No reviewed job IDs on employer index.")
+        start = int(time.time() // 3600) * _BATCH % len(codes)
+        total = len(codes)
+        links = [_PREFIX[slug] + code for code in (codes[start:] + codes[:start])[:_BATCH]]
+    for link in links:
         try:
             found = extract(await read(link), link, company, slug)
             if index and found:
+                code = _code(slug, link)
                 if index[code][0] != found[0].title:
                     continue
                 found[0].department = index[code][1]
@@ -308,7 +425,7 @@ async def _check(url, company, slug, rows):
                 raise
     if not rows:
         raise watch.WatchError("No current employer details verified in this batch.")
-    if len(codes) > _BATCH or (not index and len(rows) < len(codes)):
+    if total > _BATCH or (not index and len(rows) < total):
         raise extra_boards.DetailLimit("Only a subset of public job details was verified.", rows)
     return rows
 

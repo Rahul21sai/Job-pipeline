@@ -1944,5 +1944,59 @@
       "https://www.oxagile.com",
       "https://apply.workable.com/oxagile/?lng=en"
     ]
+  },
+  {
+    "provider": "static",
+    "slug": "indiamart",
+    "company": "Indiamart",
+    "url": "https://careers.indiamart.com/tele-sales-and-servicing.html",
+    "evidence": [
+      "https://careers.indiamart.com/tele-sales-and-servicing.html",
+      "https://careers.indiamart.com/field-sales-and-servicing.html"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "mckinsey-tech",
+    "company": "McKinsey & Company (Technology Services)",
+    "url": "https://www.mckinsey.com/careers/search-jobs/jobs/dataengineerii-quantumblackaibymckinsey-114115",
+    "evidence": [
+      "https://www.mckinsey.com/careers/search-jobs/jobs/dataengineerii-quantumblackaibymckinsey-114115",
+      "https://www.mckinsey.com/careers/search-jobs/jobs/dataengineer-quantumblackaibymckinsey-115286"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "intuit-mailchimp",
+    "company": "Mailchimp",
+    "url": "https://jobs.intuit.com/job/new-york/staff-software-engineer-fe/27595/101619853136",
+    "evidence": [
+      "https://jobs.intuit.com/job/new-york/staff-software-engineer-fe/27595/101619853136"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "vahan-ai",
+    "company": "Vahan.ai",
+    "url": "https://www.vahan.ai/careers/",
+    "evidence": [
+      "https://www.vahan.ai/careers/",
+      "https://www.vahan.ai/careers/lead-human-data/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "kpit-tech",
+    "company": "KPIT Technologies",
+    "url": "https://www.kpit.com/job-listing/",
+    "evidence": [
+      "https://www.kpit.com/job-listing/",
+      "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85887",
+      "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85344",
+      "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85566",
+      "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85883",
+      "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85346",
+      "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85064"
+    ]
   }
 ]
