@@ -55,6 +55,12 @@ class Board:
         if self.provider == "static":
             from . import alternate_hosted, enterprise_cards, globant, hosted_careers, phenom, static_jobs
             from . import kpit_careers, reviewed_careers, vahan_careers
+            from . import additional_careers, india_careers, public_job_links
+            from . import regional_indexes, vacancy_cards, verified_tenants
+            for source in (additional_careers, india_careers, public_job_links,
+                           regional_indexes, vacancy_cards, verified_tenants):
+                if self.slug in source.TARGETS:
+                    return source.jobs(self.url, self.company, self.slug)
             if self.slug in kpit_careers.TARGETS:
                 return kpit_careers.jobs(self.url, self.company, self.slug)
             if self.slug in vahan_careers.TARGETS:

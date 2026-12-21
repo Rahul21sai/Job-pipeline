@@ -1998,5 +1998,404 @@
       "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85346",
       "https://talentojo.kpit.com/tojo/app/job-apply/#/Career%20Portal/85064"
     ]
+  },
+  {
+    "provider": "static",
+    "slug": "appinventiv",
+    "company": "AppInventiv",
+    "url": "https://appinventiv.com/career/",
+    "evidence": [
+      "https://appinventiv.com/career/",
+      "https://appinventiv.com/career/#:~:text=Content%20Writer",
+      "https://appinventiv.com/career/#:~:text=AI%20Engineer%20And%20Reseracher"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "appstrail",
+    "company": "Appstrail Technology",
+    "url": "https://www.appstrail.com/careers",
+    "evidence": [
+      "https://www.appstrail.com/careers",
+      "https://www.appstrail.com/careers#:~:text=Mulesoft%20Technical%20Lead"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "arya-ai",
+    "company": "Arya.ai",
+    "url": "https://arya.ai/careers",
+    "evidence": [
+      "https://arya.ai/careers",
+      "https://arya.ai/careers#:~:text=Senior%20Data%20Scientist"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "aye-finance",
+    "company": "Aye Finance",
+    "url": "https://www.ayefin.com/careers/join-us",
+    "evidence": [
+      "https://www.ayefin.com/careers/join-us",
+      "https://www.ayefin.com/careers/join-us#:~:text=Tele%20Sales%20Executive"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "bluepi",
+    "company": "BluePi Consulting",
+    "url": "https://www.bluepiit.com/careers/open-roles",
+    "evidence": [
+      "https://www.bluepiit.com/careers/open-roles",
+      "https://www.bluepiit.com/careers/open-roles#fde:~:text=Forward%20Deployed%20Engineer",
+      "https://www.bluepiit.com/careers/open-roles#sdr:~:text=Sales%20Development%20Representative"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "brainvire",
+    "company": "Brainvire Infotech",
+    "url": "https://www.brainvire.com/careers/",
+    "evidence": [
+      "https://www.brainvire.com/careers/",
+      "https://www.brainvire.com/careers/#:~:text=Business%20Analyst%20%28Presales%29%20Odoo",
+      "https://www.brainvire.com/careers/#:~:text=Account%20Based%20Marketing%20Specialist"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "cashkaro",
+    "company": "Cashkaro",
+    "url": "https://cashkaro.com/page/careers",
+    "evidence": [
+      "https://cashkaro.com/page/careers",
+      "https://cashkaro.com/page/careers#:~:text=React%20Native%20Developer",
+      "https://cashkaro.com/page/careers#:~:text=Android%20Developer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "concetto-labs",
+    "company": "Concetto Labs",
+    "url": "https://www.concettolabs.com/careers",
+    "evidence": [
+      "https://www.concettolabs.com/careers",
+      "https://www.concettolabs.com/careers#accordian-21:~:text=Senior%20QA%20Engineer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "dmart",
+    "company": "DMart",
+    "url": "https://careers.dmartindia.com/search/",
+    "evidence": [
+      "https://careers.dmartindia.com/search/",
+      "https://careers.dmartindia.com/ASL/job/Navi-Mumbai-EXECUTIVE-FLOOR_CORE-FMCG-FOOD-Navi/1371924166/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "easemytrip",
+    "company": "EaseMyTrip",
+    "url": "https://www.easemytrip.com/careernew.html",
+    "evidence": [
+      "https://www.easemytrip.com/careernew.html",
+      "https://www.easemytrip.com/careernew.html#:~:text=International%20Ticketing",
+      "https://www.easemytrip.com/careernew.html#:~:text=International%20Holiday%20Packages%20Sales"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "excellent-webworld",
+    "company": "Excellent WebWorld",
+    "url": "https://www.excellentwebworld.com/career/",
+    "evidence": [
+      "https://www.excellentwebworld.com/career/",
+      "https://www.excellentwebworld.com/career/#business-analyst:~:text=Business%20Analyst"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "ey-gds",
+    "company": "EY (Ernst & Young) Global Services",
+    "url": "https://careers.ey.com/ey/search/?q=GDS&locationsearch=India",
+    "evidence": [
+      "https://careers.ey.com/ey/search/?q=GDS&locationsearch=India",
+      "https://careers.ey.com/ey/job/Bengaluru-GDS-Data-Protection-Counsel-KA-560016/1429170133/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "finoit",
+    "company": "Finoit",
+    "url": "https://www.finoit.com/careers/",
+    "evidence": [
+      "https://www.finoit.com/careers/",
+      "https://www.finoit.com/careers/#:~:text=Senior%20PHP%20Engineer%20%28Work%20From%20Home%29"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "flipspaces",
+    "company": "Flipspaces",
+    "url": "https://flipspaces-design-labs-inc.careerplug.com/jobs",
+    "evidence": [
+      "https://flipspaces-design-labs-inc.careerplug.com/jobs",
+      "https://flipspaces-design-labs-inc.careerplug.com/jobs/3131764"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "fyllo",
+    "company": "Fyllo",
+    "url": "https://www.fyllo.in/careers",
+    "evidence": [
+      "https://www.fyllo.in/careers",
+      "https://www.fyllo.in/careers#job-product-marketing-executive:~:text=Product%20Marketing%20Executive",
+      "https://www.fyllo.in/careers#job-tsm-kutch:~:text=Territory%20Sales%20Manager"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "hyperverge",
+    "company": "HyperVerge",
+    "url": "https://hyperverge.co/careers/",
+    "evidence": [
+      "https://hyperverge.co/careers/",
+      "https://www.linkedin.com/jobs/view/4412659818/",
+      "https://hyperverge.co/careers/#:~:text=Lead%20%2D%20Machine%20Learning%20%28NLP%29"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "indifi",
+    "company": "Indifi",
+    "url": "https://www.indifi.com/careers",
+    "evidence": [
+      "https://www.indifi.com/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "invideo",
+    "company": "InVideo",
+    "url": "https://careers.invideo.io/",
+    "evidence": [
+      "https://careers.invideo.io/",
+      "https://careers.invideo.io/roles/elixir-rust-full-stack-engineer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "kreditbee-nurture",
+    "company": "KreditBee",
+    "url": "https://www.kreditbee.in/careers/nurture",
+    "evidence": [
+      "https://www.kreditbee.in/careers/nurture"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "motherson-embedded",
+    "company": "Motherson Technology",
+    "url": "https://www.mothersontechnology.com/embedded-engineering-hiring/",
+    "evidence": [
+      "https://www.mothersontechnology.com/embedded-engineering-hiring/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "motherson-it",
+    "company": "Motherson Technology",
+    "url": "https://www.mothersontechnology.com/it-services-hiring/",
+    "evidence": [
+      "https://www.mothersontechnology.com/it-services-hiring/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "motherson-mechanical",
+    "company": "Motherson Technology",
+    "url": "https://www.mothersontechnology.com/mechanical-hiring/",
+    "evidence": [
+      "https://www.mothersontechnology.com/mechanical-hiring/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "motherson-sap",
+    "company": "Motherson Technology",
+    "url": "https://www.mothersontechnology.com/sap/",
+    "evidence": [
+      "https://www.mothersontechnology.com/sap/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "pepperfry",
+    "company": "Pepperfry",
+    "url": "https://www.pepperfry.com/pages/careers.html",
+    "evidence": [
+      "https://www.pepperfry.com/pages/careers.html",
+      "https://trendsys.darwinbox.in/ms/candidate/careers/a6690d8c6351c2",
+      "https://trendsys.darwinbox.in/ms/candidate/careers/a695b99381bd79"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "pixelcrayons",
+    "company": "PixelCrayons",
+    "url": "https://www.pixelcrayons.com/company/careers/",
+    "evidence": [
+      "https://www.pixelcrayons.com/company/careers/",
+      "https://www.pixelcrayons.com/company/careers/#:~:text=Growth%20Marketing%20Manager",
+      "https://www.pixelcrayons.com/company/careers/#:~:text=UI%2FUX%20Designer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "policybazaar",
+    "company": "PolicyBazaar",
+    "url": "https://www.policybazaar.com/careers/",
+    "evidence": [
+      "https://www.policybazaar.com/careers/"
+    ]
+  },
+  {
+    "company": "Proofhub",
+    "url": "https://www.proofhub.com/about/careers",
+    "provider": "static",
+    "slug": "proofhub",
+    "evidence": [
+      "https://www.proofhub.com/about/careers",
+      "https://www.proofhub.com/about/careers/apply-now"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "remotecom",
+    "company": "Remote",
+    "url": "https://remote.com/openings",
+    "evidence": [
+      "https://remote.com/openings",
+      "https://apply.remote.com/jobs/49ea1105-965f-4136-b8b2-bc37ac468525"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "rentomojo",
+    "company": "Rentomojo",
+    "url": "https://jobs.pyjamahr.com/rentomojo/customer-experience-executive-9",
+    "evidence": [
+      "https://jobs.pyjamahr.com/rentomojo/customer-experience-executive-9",
+      "https://jobs.pyjamahr.com/rentomojo/customer-experience-executive-9"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "rupeek",
+    "company": "Rupeek",
+    "url": "https://rupeek.com/careers",
+    "evidence": [
+      "https://rupeek.com/careers",
+      "https://www.linkedin.com/jobs/view/mis-executive-at-rupeek-4502362940"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "scaler",
+    "company": "Scaler",
+    "url": "https://www.scaler.com/careers",
+    "evidence": [
+      "https://www.scaler.com/careers",
+      "https://www.scaler.com/careers/entrepreneur-in-residence-eir-gtm"
+    ]
+  },
+  {
+    "slug": "searce",
+    "provider": "static",
+    "url": "https://www.searce.com/join-us",
+    "company": "Searce",
+    "evidence": [
+      "https://www.searce.com/join-us",
+      "https://sg.linkedin.com/jobs/view/technical-project-manager-at-searce-inc-4498385897"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "sourcefuse",
+    "company": "SourceFuse",
+    "url": "https://www.sourcefuse.com/careers/?location=India",
+    "evidence": [
+      "https://www.sourcefuse.com/careers/?location=India",
+      "https://www.sourcefuse.com/careers/?location=India#:~:text=L1%20Support%20Engineer%20with%20Japanese%20Proficiency",
+      "https://www.sourcefuse.com/careers/?location=India#:~:text=Angular%20%2B%20Python%20Developer"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "sourcefuse-uk",
+    "company": "SourceFuse",
+    "url": "https://www.sourcefuse.com/careers/?location=UK",
+    "evidence": [
+      "https://www.sourcefuse.com/careers/?location=UK",
+      "https://www.sourcefuse.com/careers/?location=UK#:~:text=Senior%20Full%2DStack%20Java%20Engineer",
+      "https://www.sourcefuse.com/careers/?location=UK#:~:text=Google%20Cloud%20Platform%20Architect"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "tcs",
+    "company": "Tata Consultancy Services",
+    "url": "https://www.tcs.com/careers/peru",
+    "evidence": [
+      "https://www.tcs.com/careers/peru",
+      "https://www.linkedin.com/jobs/view/4464360480/",
+      "https://www.linkedin.com/jobs/view/4464370217/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "trucksuvidha",
+    "company": "TruckSuvidha",
+    "url": "https://trucksuvidha.com/Career.aspx",
+    "evidence": [
+      "https://trucksuvidha.com/Career.aspx",
+      "https://trucksuvidha.com/Career.aspx#:~:text=Intern%20Developer",
+      "https://trucksuvidha.com/Career.aspx#:~:text=SEO%20Executive"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "weboccult",
+    "company": "WebOccult Technologies",
+    "url": "https://weboccult.com/career/",
+    "evidence": [
+      "https://weboccult.com/career/",
+      "https://weboccult.com/career/#:~:text=Business%20Analyst",
+      "https://weboccult.com/career/#:~:text=Sales%20Executive"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "zerodha",
+    "company": "Zerodha",
+    "url": "https://careers.zerodha.com/",
+    "evidence": [
+      "https://careers.zerodha.com/",
+      "https://careers.zerodha.com/api/jobs",
+      "https://careers.zerodha.com/#:~:text=Legal%20Manager%20%2D%20Investments%2FTransactions"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "zetwerk",
+    "company": "Zetwerk",
+    "url": "https://www.zetwerk.com/careers/",
+    "evidence": [
+      "https://www.zetwerk.com/careers/",
+      "https://zetwerk.sensehq.com/careers/jobs/56539",
+      "https://zetwerk.sensehq.com/careers/jobs/56520"
+    ]
   }
 ]

@@ -70,7 +70,9 @@
   const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   function entry(job) {
     const li=make('li'), body=make('div'), actions=make('div','','actions');
-    const posting = make('a', 'View posting ↗');
+    const inlineRole = (job.url || '').includes(':~:text=');
+    const posting = make('a', inlineRole ? 'View on careers page ↗' : 'View posting ↗');
+    if (inlineRole) posting.title = 'If your browser opens at the top of the careers page, search for the job title.';
     if (/^https:\/\//.test(job.url)) posting.href = job.url;
     posting.target = '_blank';
     posting.rel = 'noopener noreferrer';

@@ -135,3 +135,15 @@ def test_aufait_requires_public_card_and_location():
     for value in [html.replace(".com", ".org"), html.replace("card-desc-text", "other"),
                   html + html.replace("Calicut", "Bangalore"), "<template>" + html + "</template>"]:
         assert not static_jobs.extract(value, *args)
+
+
+def test_hoteltonight_requires_reviewed_requisition_and_active_airbnb_tenant():
+    url = "https://careers.airbnb.com/positions/8502033?gh_jid=8502033"
+    row = dict(source="greenhouse:airbnb", company="Airbnb", url=url, title="Market Manager, Hotels")
+    registry = {"HotelTonight": {"url": "https://hoteltonight.com"}}
+    tenants = {"greenhouse:airbnb": "Airbnb"}
+    assert scopes.owners(row, registry, tenants) == {"HotelTonight"}
+    assert not scopes.owners(row, registry, {})
+    for change in [dict(title="Market Manager"), dict(url=url.replace("8502033", "8501288")),
+                   dict(url=url+"9"), dict(company="Other")]:
+        assert not scopes.owners({**row, **change}, registry, tenants)

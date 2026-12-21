@@ -18,13 +18,14 @@ class Scope:
     seed: str
     field: str
     match: re.Pattern
+    exact_url: bool = False
 
 
 _RULES = defaultdict(list)
 
 
-def _add(source, employer, prefix, label, seed, expression, field="title"):
-    _RULES[source].append(Scope(employer, prefix, label, seed, field, re.compile(expression, re.I)))
+def _add(source, employer, prefix, label, seed, expression, field="title", *, exact_url=False):
+    _RULES[source].append(Scope(employer, prefix, label, seed, field, re.compile(expression, re.I), exact_url))
 
 
 # Business unit is distinct from Block's multi-brand and job-family fields.
@@ -120,11 +121,21 @@ for _detail in ("IFS-Cloud-Solution-Architect/350292", "Workday-HCM-Functional-S
          "Deloitte Consulting LLP (Services)", "https://www.deloitte.com", r"^US E-Consulting Services\b")
 
 
+# These seven Airbnb Hotels descriptions explicitly assign work on HotelTonight
+# accounts. Other Hotels roles merely mention the organization in the introduction.
+for _id, _title in (
+        ("8260061", "Market Manager"), ("8502033", "Market Manager, Hotels"),
+        *((key, "Senior Key Accounts Manager")
+          for key in ("8382875", "8383026", "8383084", "8383070", "8383090"))):
+    _add("greenhouse:airbnb", "Airbnb", f"https://careers.airbnb.com/positions/{_id}?gh_jid={_id}",
+         "HotelTonight", "https://hoteltonight.com", "^" + re.escape(_title) + "$", exact_url=True)
+
+
 def owners(row, registry, tenants):
     """Require the approved parent tenant, literal job URL prefix and original company seed."""
     source = row["source"]
     return {rule.label for rule in _RULES.get(source, ())
             if row["company"] == rule.employer and tenants.get(source) == rule.employer
-            and (row["url"] or "").startswith(rule.prefix)
+            and (row["url"] == rule.prefix if rule.exact_url else (row["url"] or "").startswith(rule.prefix))
             and registry.get(rule.label, {}).get("url") == rule.seed
             and rule.match.search((row[rule.field] or "").strip())}

@@ -40,3 +40,22 @@ Use Source health to compare the page scan, crawler, detail verification, board 
 - `.venv\Scripts\python.exe -m tools.retry_career_pages` rechecks eligible transport failures. Access restrictions still apply.
 
 Keep the register, page snapshots, browser runtime, reports and local database outside Git.
+
+## From a public page to an hourly board
+
+A page read, a browser render and an extracted link are separate from a job. The public source review can use Crawl4AI and sanitized browser captures for investigation. Reverse API Engineer is optional and runs outside the dashboard environment. The review used its local session and HAR utilities with a deterministic analysis backend. The scheduled collector needs no agent, browser session, Firecrawl key or hosted model for these adapters.
+
+The workflow for a newly verified source is as follows.
+
+1. Match the original employer record to its public site. Keep subsidiary, product and referral listings separate. Skip access restrictions, expired events and closed roles. Verify the employer, exact URL and listing fields before registering a source.
+2. Add the approved URL and evidence to `data/targets/regional_boards.json`. The `static` registry routes reviewed hosts to the adapters in `jobfinder/discover/`. Each adapter checks its exact company, slug and URL, respects the employer's public access rules and reads the current listing data every run.
+3. Preserve employer detail URLs whenever they exist. A role on a shared page requires a specific title and application evidence. For these postings, **View on careers page** uses a visible title text fragment or section anchor. If a browser ignores the text fragment, find the displayed title on that page. A general application form never becomes a job URL. The collector does not submit forms.
+4. Run `.venv\Scripts\python.exe -m tools.reconcile_sources`. When collection is idle, run a targeted import such as `.venv\Scripts\python.exe -m jobfinder.coverage --target static:bluepi --target static:zerodha`. Reconcile again after the receipt. A selected import preserves the full-sweep schedule.
+5. Compare the receipt in Source health against the actual employer filter in Fresh openings, including subsequent pages. The counts can differ after deduplication, expiry and source checks. One employer can have several boards, and a reviewed team assignment can be searchable under an additional company without creating another posting.
+
+### Maintenance
+
+- The DMart adapter follows the public search tiles. EY GDS follows a bounded number of next-page links and preserves confirmed openings when the result set is partial.
+- Zerodha's public listings response is read through the same host and robots checks as the browser worker. Partner roles are excluded.
+- Rentomojo uses specific reviewed PyjamaHR postings. Review additional URLs as they become available. Expired details drop out.
+- An employer can leave an old role on an undated page. Confirm availability on the employer site before applying. An hourly check updates **last seen**, never the publication date.
