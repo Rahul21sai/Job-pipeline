@@ -77,7 +77,8 @@ _PUBLISHERS = {
 
 _IN = re.compile(
     r"\b(india|bengaluru|bangalore|hyderabad|gurugram|gurgaon|"
-    r"mumbai|pune|chennai|delhi|noida|kolkata|ahmedabad|kochi|guwahati)\b"
+    r"mumbai|pune|chennai|delhi|noida|kolkata|ahmedabad|kochi|guwahati|jaipur|"
+    r"thane|nagpur|coimbatore|chandigarh|bhubaneswar|ghaziabad|patna|trivandrum|thiruvananthapuram)\b"
 )
 _US = re.compile(
     r"\b(united states(?: of america)?|u\.?s\.?a?\b|california|"

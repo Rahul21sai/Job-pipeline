@@ -14,7 +14,7 @@ from threading import Lock, Thread
 import time
 
 from . import config, employer_scopes, market
-from .discover import board_registry, extra_registry
+from .discover import board_registry, extra_registry, workday
 from .discover.base import JobPosting, canonical_job_url
 from .discover.page_feed import current_receipts
 
@@ -219,6 +219,49 @@ def _himalayas_owner_key(row, url, tenants):
     return key if posted.fingerprint == row["fingerprint"] else ""
 
 
+_SHARED_SF = {
+    "workday:salesforce": ("Salesforce", "External_Career_Site"),
+    "workday:salesforce.mulesoft": ("MuleSoft", "Mulesoft_Careersite"),
+}
+
+
+def _shared_requisition(job):
+    """One Salesforce requisition can have a different public suffix on the MuleSoft site."""
+    company, site = _SHARED_SF.get(job["source"], ("", ""))
+    if not site or job["company"] != company:
+        return None
+    prefix = f"https://salesforce.wd12.myworkdayjobs.com/{site}/job/"
+    if not (job["url"] or "").startswith(prefix):
+        return None
+    match = re.fullmatch(r"[^?#]+_(JR\d{5,10})(?:-\d+)?", job["url"][len(prefix):])
+    if match and job["location"] and job["title"]:
+        return (match[1], _label(job["title"]), _label(job["location"]))
+    return None
+
+
+def _combine_shared(postings, counts):
+    """Keep the original job and both verified filters, never count paired URLs twice."""
+    paired = {}
+    remove = set()
+    for index, (job, owners) in enumerate(postings):
+        if job["source"] not in _SHARED_SF:
+            continue
+        key = _shared_requisition(job)
+        if not key:
+            continue
+        first = paired.setdefault(key, index)
+        winner, labels = postings[first]
+        if winner["source"] == job["source"]:
+            continue
+        # Prefer the corporate URL, but retain the existing discovery order.
+        if job["source"] == "workday:salesforce":
+            winner = job
+        postings[first] = (winner, labels | owners)
+        counts.subtract(labels & owners)
+        remove.add(index)
+    return [pair for i, pair in enumerate(postings) if i not in remove] if remove else postings
+
+
 def _index():
     db = config.DB_PATH
     base = config.ROOT / "private/company-review"
@@ -230,6 +273,8 @@ def _index():
         if not row.get("review_flags"):
             names[_label(name)].add(name)
     tenants = {b.key: b.company for b in extra_registry.load()}
+    for tenant, shard, site, company in workday.SEEDS:
+        tenants.setdefault(workday.board_key(tenant, shard, site, company), company)
     # A stale company review must not bring back removed supplemental tenants.
     for platform, tokens in board_registry.load().items():
         for token in tokens:
@@ -281,7 +326,11 @@ def _index():
                 owner_key = (_himalayas_owner_key(row, url, tenants) if provider == "himalayas"
                              else source.casefold())
                 matches = by_board.get(owner_key) or names.get(_label(row["company"])) or set()
-                if source in employer_scopes._RULES:
+                if (owner_key == "himalayas:pythian" and "Pythian" in matches
+                        and registry.get("Pythian", {}).get("url") == "https://www.pythian.com"
+                        and registry.get("Pythian Group Inc.", {}).get("url") == "https://www.pythian.com"):
+                    matches = matches | {"Pythian Group Inc."}
+                if source in employer_scopes._RULES and (provider != "himalayas" or owner_key == source):
                     matches = matches | employer_scopes.owners(row, registry, tenants)
                 if source in _TEAMS:
                     matches = matches | _team_owners(row, registry)
@@ -314,7 +363,7 @@ def _index():
                 if same and receipt.get("rendered") is True:
                     job["via_crawl4ai"] = True
                 postings.append((job, matches))
-    return registry, postings, counts
+    return registry, _combine_shared(postings, counts), counts
 
 
 def invalidate():

@@ -80,6 +80,10 @@ class BoardError(RuntimeError):
 # Most tenants have one employer even across multiple sites. Keep their existing
 # IDs, and scope only reviewed exceptions to a specific site on a shared tenant.
 _SHARED_SITES = {
+    "salesforce": {
+        ("wd12", "External_Career_Site"): ("Salesforce", "workday:salesforce"),
+        ("wd12", "Mulesoft_Careersite"): ("MuleSoft", "workday:salesforce.mulesoft"),
+    },
     "priceline": {
         ("wd1", "Priceline"): ("Priceline", "workday:priceline"),
         ("wd1", "BookingHoldings"): ("Booking Holdings", "workday:priceline.bookingholdings"),

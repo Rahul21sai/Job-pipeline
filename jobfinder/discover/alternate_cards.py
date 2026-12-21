@@ -18,6 +18,7 @@ EMPLOYERS = {
     "inshorts.zohorecruit.com": "Inshorts",
     "indusnet.freshteam.com": "Indus Net Technologies",
     "www.crestdata.ai": "Crest Data Systems",
+    "sentinel.homelane.com": "Homelane",
 }
 _GATEWAY = ("https://www.thegatewaycorp.com/careers", "gateway-group")
 _JOBVITE = {
@@ -508,6 +509,88 @@ def _testmu(html, url, company, slug):
     )]
 
 
+class _HomeLane(HTMLParser):
+    """Only an individual, visible HomeLane role with a location marker qualifies."""
+
+    def __init__(self):
+        super().__init__()
+        self.head = []
+        self.stack = []
+        self.card = None
+        self.rows = {}
+        self.rejected = set()
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _VOID:
+            return
+        a = dict(attrs)
+        field = self.stack[-1][1] if self.stack else ""
+        classes = (a.get("class") or "").split()
+        # The icon itself is decorative (aria-hidden), but identifies the location span.
+        if (tag == "svg" and "lucide-map-pin" in classes and field == "span"
+                and self.card and self.stack[-1][0] == "span"):
+            self.stack[-1] = ("span", "place")
+        if field == "skip" or _inactive(tag, a) or tag == "svg":
+            field = "skip"
+        elif tag == "title":
+            field = "head"
+        elif tag == "a":
+            match = re.fullmatch(r"/jobs/(HL_[1-9][0-9]{0,7})", a.get("href") or "")
+            if self.card:
+                self.card["bad"] = True
+            elif match and len(a) == len(attrs):
+                self.card = dict(code=match[1], depth=len(self.stack), body=[], place=[])
+        elif self.card:
+            if tag == "article":
+                self.card["article"] = True
+            elif tag == "h3" and self.card.get("article"):
+                if "title" in self.card:
+                    self.card["bad"] = True
+                field = "title"
+                self.card["title"] = []
+            elif tag == "span" and field not in ("title", "place"):
+                field = "span"
+        if self.card and {"closed", "expired", "job-closed", "job-expired"}.intersection(classes):
+            self.card["bad"] = True
+        self.stack.append((tag, field))
+
+    def handle_data(self, data):
+        field = self.stack[-1][1] if self.stack else ""
+        if field == "head":
+            self.head.append(data)
+        if self.card and field != "skip":
+            self.card["body"].append(data)
+            if field in ("title", "place"):
+                self.card[field].append(data)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack[-1][0] != tag:
+            return
+        self.stack.pop()
+        if tag != "a" or not self.card or self.card["depth"] != len(self.stack):
+            return
+        c, self.card = self.card, None
+        code, title, place = c["code"], _text(c.get("title", [])), _text(c["place"])
+        if (c.get("bad") or _CLOSED.search(_text(c["body"])) or _CLOSED.search(title)
+                or not 3 <= len(title) <= 220 or not 2 <= len(place) <= 180
+                or title.lower() in {"apply now", "apply", "view job", "view role", "see details"}
+                or self.rows.setdefault(code, (title, place)) != (title, place)):
+            self.rejected.add(code)
+
+
+def _homelane(html, url, company, slug):
+    if (url, slug) != ("https://sentinel.homelane.com/jobs", "homelane"):
+        return []
+    parser = _HomeLane()
+    parser.feed(html)
+    parser.close()
+    if not _text(parser.head).startswith("Open Positions at HomeLane | ") or len(parser.rows) > 500:
+        return []
+    return [JobPosting(source="static:" + slug, company=company, title=title, location=place,
+                       url=url + "/" + code, board_posting_id=code, description_is_summary=True)
+            for code, (title, place) in parser.rows.items() if code not in parser.rejected]
+
+
 def extract(html: str, url: str, company: str, slug: str) -> list[JobPosting]:
     host = urlsplit(url).hostname
     tenant, heading = _JOBVITE.get((url, company, slug), ("", ""))
@@ -523,6 +606,8 @@ def extract(html: str, url: str, company: str, slug: str) -> list[JobPosting]:
         return _indusnet(html, url, company, slug)
     if host == "www.crestdata.ai":
         return _crest(html, url, company, slug)
+    if host == "sentinel.homelane.com":
+        return _homelane(html, url, company, slug)
     if host == "www.aegissofttech.com":
         return _aegis(html, url, company, slug)
     if not tenant and (url, slug) != _GATEWAY:

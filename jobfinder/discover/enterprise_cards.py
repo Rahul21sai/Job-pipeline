@@ -14,7 +14,7 @@ import zlib
 import httpx
 
 from .. import config, watch
-from . import crawl_pages, extra_boards
+from . import crawl_pages, extra_boards, rotating_cards
 from .base import JobPosting
 from .page_feed import deadline
 
@@ -272,6 +272,8 @@ _GOOGLE = "{http://base.google.com/ns/1.0}"
 _GODREJ = "https://careers.godrejindustries.com"
 _GCPL_ROUTE = re.compile(re.escape(_GODREJ) + r"/in/en/job/(GGXGGZINP[0-9]{5,9}ENIN)/[\w-]{2,200}")
 TARGETS["godrej-consumer"] = "Godrej Consumer Products", "https://www.godrejcp.com/careers"
+TARGETS["wayfair"] = "Wayfair", rotating_cards.INDEX
+TARGETS["traveloka"] = "Traveloka", rotating_cards.TRAVEL
 
 
 def _xml(text):
@@ -498,7 +500,11 @@ async def _reader(origin):
 
 async def _check(url, company, slug, results):
     read = await _reader(url)
-    if slug == "qapitol-qa":
+    if slug == "traveloka":
+        links = rotating_cards.travel_starts(int(time.time() // 3600))
+    elif slug == "wayfair":
+        links = rotating_cards.links(_xml(await read(url, xml=True)))
+    elif slug == "qapitol-qa":
         titles = _qa_links(await read(url))
         links = list(titles)
     elif slug == "godrej-consumer":
@@ -517,11 +523,27 @@ async def _check(url, company, slug, results):
         links = _sitemap(xml, slug)
     if not links:
         raise watch.WatchError("No individual employer job links.")
-    size = 10 if slug == "qapitol-qa" else 6
+    size = {"qapitol-qa": 10, "wayfair": 18}.get(slug, 6)
     start = int(time.time() // 3600) * (size - 1) % max(1, len(links) - 1)
     batch = links[:1] + (links[1 + start:] + links[1:1 + start])[:size - 1]
+    if slug == "traveloka":
+        batch = links.copy()
+        server_errors = 0
     for link in batch:
         try:
+            if slug == "traveloka":
+                row, related = rotating_cards.travel_detail(await read(link), link)
+                if row and all(job.board_posting_id != row.board_posting_id for job in results):
+                    results.append(row)
+                    for other in related:
+                        if len(batch) < 12 and other not in batch:
+                            batch.append(other)
+                continue
+            if slug == "wayfair":
+                row = rotating_cards.detail(await read(link), link)
+                if row:
+                    results.append(row)
+                continue
             if slug == "qapitol-qa":
                 row = _qa_detail(await read(link), link, titles[link])
                 if row:
@@ -546,11 +568,16 @@ async def _check(url, company, slug, results):
         except httpx.TimeoutException:
             continue
         except watch.WatchError as exc:
+            # An old Traveloka link can return 500 while newer listings work.
+            # Never retry that URL here or continue through a site-wide failure.
+            if slug == "traveloka" and str(exc) == "Unexpected HTTP status 500." and server_errors < 1:
+                server_errors += 1
+                continue
             if str(exc) not in {"Unexpected HTTP status 404.", "Unexpected HTTP status 410."}:
                 raise
     if not results:
         raise watch.WatchError("No current employer details verified in this batch.")
-    if len(results) < len(links):
+    if slug == "traveloka" or len(results) < len(links):
         raise extra_boards.DetailLimit("Rotating through employer job details.", results)
     return results
 

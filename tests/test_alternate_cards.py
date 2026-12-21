@@ -8,6 +8,45 @@ from jobfinder.discover import alternate_cards as source
 NESS = ("https://jobs.jobvite.com/ness/jobs/", "Ness Digital Engineering", "ness-digital")
 GATEWAY = ("https://www.thegatewaycorp.com/careers", "Gateway Group", "gateway-group")
 AEGIS = ("https://www.aegissofttech.com/careers/snowflake-jobs", "Aegis Soft Tech", "aegis-snowflake")
+HOME = ("https://sentinel.homelane.com/jobs", "Homelane", "homelane")
+HOME_TITLE = "<title>Open Positions at HomeLane | Design &amp; Sales Careers</title>"
+HOME_CARD = """<a class="block group" href="/jobs/HL_40"><article>
+<h3>Design <strong>Consultant</strong></h3><span><svg class="lucide lucide-map-pin" aria-hidden="true">
+<path d="M20 10"></path></svg>Ahmedabad<!-- -->, <!-- -->Gujarat</span>
+<span>1–5 years exp</span></article></a>"""
+
+
+def test_homelane_place_and_title_belong_to_the_individual_listing():
+    first, second = source.extract(HOME_TITLE + HOME_CARD * 2 + HOME_CARD.replace("HL_40", "HL_41"), *HOME)
+    assert (first.title, first.location) == ("Design Consultant", "Ahmedabad, Gujarat")
+    assert first.url == HOME[0] + "/HL_40" and first.board_posting_id == "HL_40"
+    assert second.board_posting_id == "HL_41" and not first.posted_at
+    assert not source.extract(HOME_CARD, *HOME)
+    assert not source.extract(HOME_TITLE + HOME_CARD, HOME[0], "Other", HOME[2])
+    assert not source.extract(HOME_TITLE + HOME_CARD, HOME[0] + "?x", *HOME[1:])
+
+
+@pytest.mark.parametrize("body", [
+    HOME_CARD.replace("/jobs/", "//other.test/jobs/"), HOME_CARD.replace("HL_40", "HL_40?x"),
+    HOME_CARD.replace("map-pin", "clock"), HOME_CARD.replace("1–5 years exp", "Job closed"),
+    "<template>" + HOME_CARD + "</template>", "<div hidden>" + HOME_CARD + "</div>",
+    HOME_CARD + HOME_CARD.replace("Ahmedabad", "Mumbai"), HOME_CARD.replace("<h3>", "<h3 hidden>"),
+])
+def test_homelane_rejects_invalid_and_conflicting_cards(body):
+    assert not source.extract(HOME_TITLE + body, *HOME)
+
+
+def test_ntt_services_uses_only_the_reviewed_successfactors_employer():
+    from jobfinder.discover import static_jobs
+    url = "https://careers-inc.nttdata.com/search/?q=&locationsearch=India"
+    body = """<tr class="data-row"><td class="colTitle">
+    <a class="jobTitle-link" href="/job/PAN-India-Oracle-Developer-KA/1446667400/">Oracle Developer</a>
+    </td><td><span class="jobLocation">Bengaluru, KA, IN</span></td>
+    <td><span class="jobDate">Dec 1, 2026</span></td></tr>"""
+    job, = static_jobs.extract(body, url, "NTT DATA Services", "ntt-data-services")
+    assert job.source == "static:ntt-data-services" and job.location == "Bengaluru, KA, India"
+    assert job.posted_at == "2026-12-01" and job.url.endswith("/1446667400/")
+    assert not static_jobs.extract(body, url, "NTT DATA", "ntt-data-services")
 
 
 def card(code="1234", title="AI/ML", city="Ahmedabad"):

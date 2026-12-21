@@ -1712,5 +1712,237 @@
       "https://aufaittechnologies.com/job/business-development-executive/",
       "https://aufaittechnologies.com/job/junior-seo-analyst/"
     ]
+  },
+  {
+    "provider": "static",
+    "slug": "epam",
+    "company": "EPAM Systems",
+    "url": "https://careers.epam.com/en/vacancy/blts0ecqfv0tmxb9wso_en",
+    "evidence": [
+      "https://www.epam.com",
+      "https://careers.epam.com/en/vacancy/blts0ecqfv0tmxb9wso_en",
+      "https://careers.epam.com/en/vacancy/senior-full-stack-engineer-java-and-react-bltfddla5788gx1a89v_en",
+      "https://careers.epam.com/en/vacancy/lead-data-software-engineer-python-blt1hdqvgfkbj2jb30l_en",
+      "https://careers.epam.com/en/vacancy/bltx0hrh59v5q87stlq",
+      "https://careers.epam.com/en/vacancy/python-software-engineer-web-bltmzn6dr8ah8wv73li_en",
+      "https://careers.epam.com/en/vacancy/blt4aa36d4f6889d808",
+      "https://careers.epam.com/en/vacancy/senior-software-engineer-java-fs-angular-17-bltty9dtmnv1f1bd6i5_en",
+      "https://careers.epam.com/en/vacancy/lead-forward-deployed-engineer-gcp-bltzanggbbsul4qstgh_en",
+      "https://careers.epam.com/en/vacancy/bltug1hr79m8492g116",
+      "https://careers.epam.com/en/vacancy/blt3c95b5bb35a02a25",
+      "https://careers.epam.com/en/vacancy/senior-python-software-engineer-bltljema9bw9lcxp0me_en",
+      "https://careers.epam.com/en/vacancy/software-engineer-java-full-stack-reactjs-blt26ms27isi9x39gka_en",
+      "https://careers.epam.com/en/vacancy/lead-senior-ai-native-engineer-python-bltlqny0i6watpft9iw_en"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "cgi",
+    "company": "CGI",
+    "url": "https://cgi.njoyn.com/CORP/xweb/xweb.asp?page=JobListing&CLID=21001&lang=1",
+    "evidence": [
+      "https://www.cgi.com",
+      "https://cgi.njoyn.com/CORP/xweb/xweb.asp?page=JobListing&CLID=21001&lang=1",
+      "https://cgi.njoyn.com/CORP/xweb/xweb.asp?NTKN=c&clid=21001&Page=JobDetails&Jobid=J1226-1179&BRID=1358859&lang=1"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "mtoag",
+    "company": "MTOAG Technologies",
+    "url": "https://www.mtoag.com/career.htm",
+    "evidence": [
+      "https://www.mtoag.com",
+      "https://www.mtoag.com/career.htm"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "teamgantt",
+    "company": "TeamGantt",
+    "url": "https://www.teamgantt.com/who-we-are/careers",
+    "evidence": [
+      "https://www.teamgantt.com",
+      "https://www.teamgantt.com/who-we-are/careers"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "openxcell",
+    "company": "OpenXcell",
+    "url": "https://www.openxcell.com/company/career-and-culture",
+    "evidence": [
+      "https://www.openxcell.com",
+      "https://www.openxcell.com/company/career-and-culture"
+    ]
+  },
+  {
+    "provider": "ashby",
+    "slug": "gmi-cloud",
+    "company": "GMI Cloud",
+    "evidence": [
+      "https://www.gmicloud.ai/en/company/career",
+      "https://jobs.ashbyhq.com/gmi-cloud/88300c3e-8597-4d13-9714-964d2032b77c"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Gnani.ai",
+    "slug": "gnani-ai",
+    "url": "https://careers.gnani.ai/",
+    "evidence": [
+      "https://careers.gnani.ai/",
+      "https://careers.gnani.ai/apply/Sol-Ben-2026-11-18-164",
+      "https://careers.gnani.ai/apply/Sen-Ben-2026-11-16-161",
+      "https://careers.gnani.ai/apply/L2-Del-Ben-2026-11-20-165",
+      "https://careers.gnani.ai/apply/Sol-Mum-2026-11-16-162",
+      "https://careers.gnani.ai/apply/Sup--2026-11-12-160",
+      "https://careers.gnani.ai/apply/Gov-Ben-2026-10-12-152",
+      "https://careers.gnani.ai/apply/AI--2026-11-17-163"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "ByteDance",
+    "slug": "bytedance",
+    "url": "https://joinbytedance.com/search",
+    "evidence": [
+      "https://joinbytedance.com/search",
+      "https://joinbytedance.com/search/7698417877964130613",
+      "https://joinbytedance.com/search/7696554354963581189",
+      "https://joinbytedance.com/search/7667852388070377733",
+      "https://joinbytedance.com/search/7699086930365729029",
+      "https://joinbytedance.com/search/7671148355447343365",
+      "https://joinbytedance.com/search/7668799020705679669"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "coinswitch",
+    "company": "CoinSwitch",
+    "url": "https://recruiterflow.com/CoinSwitch/jobs",
+    "evidence": [
+      "https://recruiterflow.com/CoinSwitch/jobs",
+      "https://recruiterflow.com/CoinSwitch/jobs/662"
+    ]
+  },
+  {
+    "company": "MuleSoft",
+    "slug": "salesforce",
+    "provider": "workday",
+    "evidence": [
+      "https://www.mulesoft.com/",
+      "https://salesforce.wd12.myworkdayjobs.com/robots.txt",
+      "https://salesforce.wd12.myworkdayjobs.com/en-US/Mulesoft_Careersite/job/California---San-Francisco/Software-Engineering-LMTS_JR371298-1",
+      "https://salesforce.wd12.myworkdayjobs.com/Mulesoft_Careersite/job/California---San-Francisco/SMB-Account-Executive-Data-Foundation--Informatica---MuleSoft-_JR347125"
+    ],
+    "shard": "wd12",
+    "site": "Mulesoft_Careersite",
+    "include_global": true,
+    "india_wide": true
+  },
+  {
+    "provider": "static",
+    "slug": "ntt-data-services",
+    "company": "NTT DATA Services",
+    "url": "https://careers-inc.nttdata.com/search/?q=&locationsearch=India",
+    "evidence": [
+      "https://careers-inc.nttdata.com/search/?q=&locationsearch=India",
+      "https://careers-inc.nttdata.com/job/Noida-Software-Development-Analyst-UP/1450115700/",
+      "https://careers-inc.nttdata.com/job/PAN-India-Oracle-EBS-12_2-Developer-KA/1446667400/"
+    ]
+  },
+  {
+    "provider": "static",
+    "slug": "homelane",
+    "company": "Homelane",
+    "url": "https://sentinel.homelane.com/jobs",
+    "evidence": [
+      "https://sentinel.homelane.com/jobs",
+      "https://sentinel.homelane.com/jobs/HL_40"
+    ]
+  },
+  {
+    "provider": "oracle",
+    "company": "SAIC (USA)",
+    "slug": "eihu",
+    "region": "us8",
+    "site": "CX",
+    "evidence": [
+      "https://jobs.saic.com/",
+      "https://eihu.fa.us8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs",
+      "https://eihu.fa.us8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/2618274",
+      "https://eihu.fa.us8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/2618825"
+    ]
+  },
+  {
+    "provider": "smartrecruiters",
+    "company": "WiseTech Global",
+    "slug": "WiseTechGlobal",
+    "include_global": true,
+    "evidence": [
+      "https://careers.smartrecruiters.com/WiseTechGlobal",
+      "https://www.wisetechglobal.com/careers/current-openings/",
+      "https://jobs.smartrecruiters.com/WiseTechGlobal/6000000001643406-logistics-coordinator-intern",
+      "https://jobs.smartrecruiters.com/WiseTechGlobal/6000000001570519-e2open-area-sales-director-us-remote-central-and-east-coast-"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Wayfair",
+    "slug": "wayfair",
+    "url": "https://www.wayfair.com/careers/sitemapfile1.xml",
+    "evidence": [
+      "https://www.wayfair.com/careers/sitemapfile1.xml",
+      "https://www.wayfair.com/careers/job/growth-marketing-manager---perigold/2-21630",
+      "https://www.wayfair.com/careers/job/seasonal-warehouse-associate/2-21627"
+    ]
+  },
+  {
+    "provider": "static",
+    "company": "Traveloka",
+    "slug": "traveloka",
+    "url": "https://careers.traveloka.com/jobs",
+    "evidence": [
+      "https://careers.traveloka.com/jobs",
+      "https://careers.traveloka.com/jobs/mj000424-software-engineer-customer-care",
+      "https://careers.traveloka.com/jobs/mj000425-software-engineer-flight-tdm"
+    ]
+  },
+  {
+    "provider": "workable",
+    "company": "Altoros",
+    "slug": "altoros",
+    "evidence": [
+      "https://www.altoros.com",
+      "https://apply.workable.com/altoros/"
+    ]
+  },
+  {
+    "provider": "workable",
+    "company": "Baremetrics",
+    "slug": "baremetrics",
+    "evidence": [
+      "https://baremetrics.com",
+      "https://apply.workable.com/baremetrics/"
+    ]
+  },
+  {
+    "provider": "workable",
+    "company": "Darwinbox",
+    "slug": "dbox",
+    "evidence": [
+      "https://darwinbox.com/careers",
+      "https://apply.workable.com/dbox/"
+    ]
+  },
+  {
+    "provider": "workable",
+    "company": "Oxagile",
+    "slug": "oxagile",
+    "evidence": [
+      "https://www.oxagile.com",
+      "https://apply.workable.com/oxagile/?lng=en"
+    ]
   }
 ]

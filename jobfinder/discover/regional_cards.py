@@ -17,6 +17,7 @@ SAP = {
     "jobs.ltts.com": "L&T Technology Services",
     "careers.ltm.com": "LTIMindtree (LTI / Mindtree merged)",
     "careers.mastek.com": "Mastek",
+    "careers-inc.nttdata.com": "NTT DATA Services",
     "careers.tatamotors.com": "Tata Motors",
     "careers.trentlimited.com": "Trent (Westside / Zudio)",
 }

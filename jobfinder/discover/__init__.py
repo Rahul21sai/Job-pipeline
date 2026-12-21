@@ -81,6 +81,15 @@ def workday_search_terms(profile) -> list[str]:
 SEARCH_QUERIES = ("software engineer", "ai engineer")
 
 
+# Several supplied products have no separate careers board. These searches
+# supplement city queries on the same approved tenant and share its source ID.
+_PRODUCT_TERMS = {
+    ("redhat", "wd5", "jobs", "Red Hat"): "Ansible",
+    ("broadcom", "wd1", "External_Career", "Broadcom"): "VMware",
+    ("salesforce", "wd12", "External_Career_Site", "Salesforce"): "Informatica",
+}
+
+
 def _workday_india(tenant, shard, site, company):
     """Workday matches 'India' inside 'Indiana' and job descriptions too."""
     try:
@@ -150,7 +159,9 @@ def employer_tasks(profile, config_module, notes):
     places = workday_search_terms(profile)
     for tenant, shard, site, company in seeds:
         key = workday.board_key(tenant, shard, site, company)
-        for place in places:
+        product = _PRODUCT_TERMS.get((tenant, shard, site, company))
+        terms = [*places, product] if product and product not in places else places
+        for place in terms:
             tasks.append((f"{key}:{place}",
                           lambda t=tenant, s=shard, si=site, c=company, p=place:
                           workday.jobs(t, s, si, c, p, configured_board=True)))

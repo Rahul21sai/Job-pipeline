@@ -140,3 +140,20 @@ The company counter measures supplied records with at least one qualifying job. 
 | Inshorts and Indus Net Technologies | Use the approved Zoho and Freshteam career pages and reject unrelated tenants. |
 
 The live collector reads the reviewed registry. Run `python -m tools.reconcile_sources` after an import, check the job counts by source, then verify the corresponding filters under `/openings`. Keep directory leads, restricted pages, empty searches and failed checks separate in the review report.
+
+## Verifying company and team coverage
+
+The hourly schedule retains the employer and URL supplied by the board. An opening can match more than one workbook label. Use the unique URLs in the openings index to count listings, and use the label count to measure how much of the supplied inventory has matches.
+
+| Source | What the hourly check verifies |
+| --- | --- |
+| CGI and MTOAG | Read the public listing page. Require a separate posting URL, the correct employer and visible role information. CGI also requires the tenant and matching position ID. Keep a malformed MTOAG location blank. |
+| EPAM, TeamGantt and OpenXcell | Recheck a bounded set of known details. EPAM requires a matching schema ID, dates, location and visible Apply control. TeamGantt and OpenXcell require both current index membership and application evidence. New posting identifiers require further discovery. |
+| Gnani.ai, CoinSwitch and ByteDance | Check the employer brand and individual job identifiers. Shared group or sister-brand listings cannot be assigned to an employer by association alone. |
+| HomeLane and NTT DATA Services | Use the employer's public board and the first India results page of the Services board, respectively. |
+| Wayfair and Traveloka | Rotate through employer-published detail links. A partial result preserves verified cards when the per-run limit is reached. |
+| Red Hat, Salesforce and Broadcom | Add product searches to each existing tenant. Match a workbook product only when the reviewed job title and URL agree. Preserve each job's original location. |
+| MuleSoft, GMI Cloud, WiseTech Global and SAIC | Use approved Workday, Ashby, SmartRecruiters and Oracle tenants. Distinguish MuleSoft from Salesforce's general board. SAIC (USA) requires a US location on the public requisition. |
+| Altoros, Baremetrics, Darwinbox and Oxagile | Check the employer name on Workable even with zero listings. An empty response with the right identity is a monitored board and contributes no job. |
+
+Verify each newly matched employer through `/api/openings?employer=...`, following offsets until the reported count is reached. Compare canonical URLs with the current catalog. Confirm the latest completed sweep in Source Health and read the schedule from `/api/collection`. Record timeouts, empty results, partial results and restricted pages separately. Last seen and date posted are different fields.

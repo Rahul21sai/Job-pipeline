@@ -44,10 +44,19 @@ class Board:
             from . import darwinbox
             return darwinbox.jobs(self.slug, self.company)
         if self.provider == "oracle":
-            return oracle_hcm.jobs(f"{self.slug}.fa.{self.region}.oraclecloud.com", self.site,
-                                   self.company, limit=100)
+            roles = oracle_hcm.jobs(f"{self.slug}.fa.{self.region}.oraclecloud.com", self.site,
+                                    self.company, limit=100)
+            if self.slug == "eihu":
+                # The public Oracle board also publishes overseas posts.
+                return [role for role in roles if any(
+                    place.strip().endswith(", United States")
+                    for place in (role.location or "").split(";"))]
+            return roles
         if self.provider == "static":
             from . import alternate_hosted, enterprise_cards, globant, hosted_careers, phenom, static_jobs
+            from . import reviewed_careers
+            if self.slug in reviewed_careers.TARGETS:
+                return reviewed_careers.jobs(self.url, self.company, self.slug)
             if self.slug in enterprise_cards.TARGETS:
                 return enterprise_cards.jobs(self.url, self.company, self.slug)
             if self.slug == "globant":
@@ -97,6 +106,10 @@ def _board(raw):
         return Board(provider, slug, company, url=target[1])
     if provider == "oracle":
         site = field("site")
+        if slug == "eihu":
+            if (slug, field("region"), site, company) != ("eihu", "us8", "CX", "SAIC (USA)"):
+                return None
+            return Board(provider, slug, company, site=site, region="us8")
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", slug) or not re.fullmatch(r"CX_\d+", site):
             return None
         region = raw.get("region", "ocs")

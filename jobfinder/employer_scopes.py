@@ -91,6 +91,35 @@ for _source, _country, _prefix in (
          r"Oracle Solution Architect|Technology Advisory|Technology Risk|Technology Consultant)\b")
 
 
+# Product names in a search response can appear only in the requirements.
+# Restrict matches to reviewed tenants and explicit product or service titles.
+_add("workday:redhat", "Red Hat", "https://redhat.wd5.myworkdayjobs.com/jobs/job/",
+     "Ansible (Red Hat)", "https://www.ansible.com", r"\bAnsible\b")
+_add("workday:broadcom", "Broadcom", "https://broadcom.wd1.myworkdayjobs.com/External_Career/job/",
+     "VMware", "https://careers.vmware.com", r"\bVMware (?:vSphere|Cloud Foundation|Tanzu)\b")
+_add("workday:broadcom", "Broadcom", "https://broadcom.wd1.myworkdayjobs.com/External_Career/job/",
+     "VMware Tanzu", "https://careers.vmware.com", r"\bVMware Tanzu\b")
+_add("workday:tencent", "Tencent", "https://tencent.wd1.myworkdayjobs.com/Tencent_Careers/job/",
+     "Tencent Games", "https://www.tencentgames.com",
+     r"\b(?:PUBG MOBILE|PUBGM|Tencent Games|TiMi Studio|Level Infinite|Game Research & Development|"
+     r"Game Backend Development|Game Designer|Casual Games Studio)\b|^PUBGM")
+_add("smartrecruiters:SAPITBusinessSysteme", "SAP", "https://jobs.smartrecruiters.com/SAPITBusinessSysteme/",
+     "SAP SE (Services/Consulting)", "https://www.sap.com",
+     r"\b(?:Consultant|Consulting|Application Services|Professional Services)\b")
+for _src, _employer, _path in (
+        ("workday:salesforce", "Salesforce", "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/"),
+        ("workday:salesforce.mulesoft", "MuleSoft", "https://salesforce.wd12.myworkdayjobs.com/Mulesoft_Careersite/job/"),
+        ("himalayas:salesforce", "Salesforce", "https://himalayas.app/companies/salesforce/jobs/")):
+    _add(_src, _employer, _path, "Informatica", "https://www.informatica.com",
+         r"\b(?:Informatica (?:Cloud|Sales|Account)|MuleSoft\s*[,/+&]\s*Informatica|Informatica\s*\+\s*MuleSoft)\b")
+# The legal employer was confirmed in the individual detail, not inferred
+# from consulting as a job family across Deloitte member firms.
+for _detail in ("IFS-Cloud-Solution-Architect/350292", "Workday-HCM-Functional-Senior-Consultant/350288",
+                "Delivery-Management-Engineer-III/350274"):
+    _add("static:deloitte-us", "Deloitte", "https://apply.deloitte.com/en_US/careers/JobDetail/" + _detail,
+         "Deloitte Consulting LLP (Services)", "https://www.deloitte.com", r"^US E-Consulting Services\b")
+
+
 def owners(row, registry, tenants):
     """Require the approved parent tenant, literal job URL prefix and original company seed."""
     source = row["source"]

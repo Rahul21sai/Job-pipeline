@@ -640,10 +640,14 @@ def _check_details(rows, base):
 
 def jobs(url, company, slug) -> list[JobPosting]:
     """Fetch the single registered page through the robots-aware, DNS-pinned transport."""
+    from . import employer_details
+
     if config.hosted():
         raise ListingError("Static listing checks run only in the local workspace.")
     if find_spec("protego") is None:
         raise ListingError("Static listing checks require the optional Protego dependency.")
+    if slug in employer_details.TARGETS:
+        return _check_details(employer_details.jobs(url, company, slug), config.ROOT / "private/company-review")
     if employer_rss.supports(url):
         return _check_details(employer_rss.jobs(url, company, slug), config.ROOT / "private/company-review")
     page = crawl_pages.Page(slug, company, url, "", "", "")
