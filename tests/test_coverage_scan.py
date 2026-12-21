@@ -27,6 +27,18 @@ def by_id(data):
     return {row["id"]: row for row in data["targets"] + data["feeds"]}
 
 
+def test_source_health_uses_openings_geography_for_cities_and_remote_restrictions():
+    from jobfinder import employer_jobs
+
+    places = ["Patna, Bihar", "Thane, Maharashtra", "Ghaziabad, Uttar Pradesh",
+              "Remote - India", "Remote except India", "Indianapolis", "Remote - APAC"]
+    audit = coverage._Audit({}, {"example": "Example"})
+    audit.observe("example", [posting(str(i), city) for i, city in enumerate(places, 1)], None)
+    row = audit.report()["feeds"][0]
+    assert row["jobs"] == len(places)
+    assert row["india"] == sum(map(employer_jobs._in_india, places)) == 4
+
+
 def test_no_probe_or_db_on_read_even_after_corrupt_report(monkeypatch):
     monkeypatch.setattr(ats_boards, "greenhouse", lambda _: pytest.fail("unexpected network"))
     assert not coverage.status()["running"]

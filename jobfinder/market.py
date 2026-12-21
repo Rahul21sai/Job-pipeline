@@ -174,6 +174,11 @@ def remote_from_bengaluru(location, description=""):
     return bool(places & {"bengaluru", "bangalore"}) or places == {"india"}
 
 
+def is_india_location(location):
+    """Use the same location-only rule for Fresh openings and source health."""
+    return market_area(location) in ("india", "remote_india")
+
+
 def market_area(location, description="", *, distinguish_worldwide=False):
     """Return the geography explicitly supported by the work-location field.
 

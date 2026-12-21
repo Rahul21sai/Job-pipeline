@@ -546,7 +546,7 @@ def snapshot(*, timeout=10):
 
 @lru_cache(maxsize=8192)
 def _in_india(location):
-    return market.market_area(location) in ("india", "remote_india")
+    return market.is_india_location(location)
 
 
 @lru_cache(maxsize=8192)

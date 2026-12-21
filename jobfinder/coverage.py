@@ -15,7 +15,7 @@ import httpx
 import requests
 
 from . import config, discover, market, store, workbench
-from .discover import ats_boards, board_registry, extra_registry, internal_boards, workday
+from .discover import ats_boards, board_registry, extra_registry, workday
 from .discover.base import JobPosting, canonical_job_url, dedupe
 from .profile import load_profile
 
@@ -249,7 +249,7 @@ class _Audit:
         else:
             state = "jobs" if postings else "empty"
         return {**row, "state": state, "jobs": len(postings),
-                "india": sum(internal_boards._is_india(j.location) for j in postings),
+                "india": sum(market.is_india_location(j.location) for j in postings),
                 "checked_at": max(stamp for _, _, _, stamp in checks),
                 "detail": " ".join(dict.fromkeys(errors))}
 
